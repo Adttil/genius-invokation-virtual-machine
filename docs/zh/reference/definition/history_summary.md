@@ -77,7 +77,9 @@ static void handle(const D& definition, givm::history_summary_state state, const
 
 ## 更新与读取
 
-通知处理开始时先更新订阅它的摘要，再调用普通响应，因此普通响应读取的历史包含当前通知。通知暂停和继续不会重复记录。离场通知先完成自身效果，再更新普通离场历史；伤害后摘要只记录实际发布的段事件，使用 `defeated` 判断实际击倒。
+通知处理开始时先更新订阅它的摘要，再调用普通响应，因此普通响应读取的历史包含当前通知。通知暂停和继续不会重复记录。离场通知先完成自身效果，再更新普通离场历史。
+
+[`after_damage`](events/after_damage.md) 每段对每个受伤目标通知一次。统计击倒次数时检查每条通知的 `defeated`。同一结算点内同一目标的各段通知共享伤害汇总，直接累加各次通知的 `value` 会重复计算跨段的伤害。统计反应次数可订阅 [`after_elemental_reaction`](events/after_elemental_reaction.md)。
 
 不同摘要不应依赖彼此对同一事件的更新先后；需要联合更新的数据应放在同一摘要中。
 

@@ -103,6 +103,11 @@ namespace givm::detail
         std::size_t last_boundary = no_boundary;
     };
 
+    struct damage_domain
+    {
+        std::size_t segment_target_count = 0;
+    };
+
     class execution_context
     {
     public:
@@ -123,7 +128,7 @@ namespace givm::detail
             damage_events_.clear();
             hand_entry_events_.clear();
             mixed_events_.clear();
-            damage_events_.push(substack());
+            damage_events_.push(damage_domain{}, substack());
             hand_entry_events_.push(substack());
             mixed_events_.push(event_domain{}, substack());
         }

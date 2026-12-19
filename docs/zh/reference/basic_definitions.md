@@ -44,7 +44,7 @@
 
 ## 结晶与护盾
 
-`shield_3_3_0_source` 的静态对象为 `shield_3_3_0`。默认结晶反应使本段伤害增加 1，并在反应目标的对方生成一点护盾；已有同定义护盾时累加一点，通常最多两点。若其他效果已使层数超过两点，重复结晶不会降低已有层数。独立附着引发结晶时仍生成护盾，但不产生伤害或反应加伤。加伤和后续效果可以通过各自的取消标记控制。
+`shield_3_3_0_source` 的静态对象为 `shield_3_3_0`。默认结晶反应使触发它的本次伤害增加 1，并在反应目标的对方生成一点护盾。已有同定义护盾时累加一点，通常最多两点。若其他效果已使层数超过两点，重复结晶不会降低已有层数。独立附着引发结晶时仍生成护盾，但不产生伤害或反应加伤。加伤和后续效果可以通过各自的取消标记控制。
 
 护盾响应 [`damage_effect`](definition/events/damage_effect.md)，在数值及倍率计算后抵消己方出战角色受到的非穿透伤害，每抵消一点消耗一层。它不抵消对后台角色的伤害或穿透伤害，层数为零时移除并发送 [`combat_status_removed`](definition/events/combat_status_removed.md)。生成时机遵循 [`deal_damage`](definition/commands/deal_damage.md) 的默认反应实体规则，不追溯影响引发它的伤害。
 
@@ -52,7 +52,7 @@
 
 `frozen_3_3_0_source` 的静态对象为 `frozen_3_3_0`。该附属具有 `control` 标签，供 [`is_controlled`](executor/definition_library/is_controlled.md) 判断角色是否受控；技能和主动特技的选择方应据此限制使用，Debug 提交时自动检查，Release 由调用方保证合法。
 
-默认冻结反应使本段伤害增加 1，并在本段扣血、击倒及附着处理后，向仍存活的反应目标施加冻结。新的冻结不追溯影响产生它的伤害，可影响后续同段伤害。`cancel_reaction_bonus` 和 `cancel_default_effects` 分别取消默认加伤与冻结生成；目标具有 `control_immunity` 时，只阻止控制附属的施加，不撤销已发生的反应或默认加伤。
+默认冻结反应使触发它的本次伤害增加 1，并在本次扣血及附着处理后，向生命非零的反应目标施加冻结。新的冻结不追溯影响产生它的伤害，可影响后续同段伤害。`cancel_reaction_bonus` 和 `cancel_default_effects` 分别取消默认加伤与冻结生成。目标具有 `control_immunity` 时，只阻止控制附属的施加，不撤销已发生的反应或默认加伤。
 
 冻结在 [`damage_calculation`](definition/events/damage_calculation.md) 中检查最终伤害类型：自己的角色受到物理或火伤害时，伤害饱和增加 2，并立即通过 [`remove_attachment`](definition/commands/remove_attachment.md) 移除自身，再继续本次数值广播和后续倍率、护盾处理。因此即使最终被护盾抵挡，也已解除冻结。其他类型不触发这一效果；移除冻结不移除角色身上的其他控制附属。
 

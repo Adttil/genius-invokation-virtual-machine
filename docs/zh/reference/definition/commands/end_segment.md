@@ -12,9 +12,9 @@ struct end_segment {};
 
 ## 注意
 
-本命令不执行已经登记的延迟程序，也不结束响应程序。程序继续执行下一条命令；普通响应调用方在程序返回后按登记顺序处理各段的后续工作。需要在当前位置完成这些工作时，使用 [`settle`](settle.md)。
+段收尾处理濒死，确认本段的击倒结果及 [`after_damage`](../events/after_damage.md) 的通知顺序。后续段继续累计同一目标的伤害。已登记的普通通知和延迟程序留到结算点处理。需要在当前位置完成这些工作时，使用 [`settle`](settle.md)。
 
-没有记录的空段不产生额外效果。末段由普通响应或延迟程序的调用者收尾，[`add_normal_effect`](../../executor/definition_compile_context/add_effect.md) 不自动追加本命令。初始化和回合根程序须使用 `settle` 明确完成其登记的后续工作。
+没有记录的空段不产生额外效果。普通效果（含延迟执行）和实际执行的预览效果在返回前自动完成末段及结算。初始化和回合根程序须使用 `settle` 明确完成其登记的后续工作。
 
 立即效果共享外层段，不能包含 `end_segment` 或 `settle`。在 Debug 和 Release 的库编译中都返回 `effect_command_not_allowed` 诊断，不进入运行期检查。
 

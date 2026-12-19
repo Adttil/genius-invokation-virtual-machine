@@ -17,4 +17,4 @@ using damage_target = std::variant<character_id, relative_character_target>;
 
 两种分支都能配合 [`character_selection`](../commands/character_selection.md) 选择范围。需要命中多个独立的精确目标时，响应可以通过同一个 [`deal_damage_input`](../command_inputs/deal_damage_input.md) 提交包含多条 `damage` 的数组。
 
-每段初始描述先定位角色，再广播一次 `damage_preparation`，其中的 `target` 为可修改的 `character_id`。范围根据修饰后的角色展开；`damage_calculation`、`damage_effect` 和 `after_damage` 则分别针对每条具体伤害，`target` 都是只读 `character_id`。
+每条伤害描述先确定目标范围，再逐个目标广播 `damage_preparation`，其中的 `target` 为可修改的 `character_id`。后续 `damage_calculation`、`damage_effect` 分别处理每次命中。[`after_damage`](after_damage.md) 每段对每个实际受伤目标通知一次。这三个事件的 `target` 都是只读 `character_id`。

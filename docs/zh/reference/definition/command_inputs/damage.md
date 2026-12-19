@@ -24,4 +24,4 @@ struct damage
 
 普通目标不会自动转移到其他存活角色。同段零生命但仍 `alive` 的角色继续参与伤害计算和反应；确认击倒后跳过。明确使用 `prioritized` 才会从锚点开始按循环顺序寻找第一名 `alive && health > 0` 的角色，此选择不改变出战位置。
 
-`value` 是基础伤害，倍率默认 1；分母不能为零。每个命中分别参与伤害修饰及反应，同段通知按目标合并。具体计算规则见 [`deal_damage`](../commands/deal_damage.md)。
+`value` 是基础伤害，倍率默认 1，分母不能为零。每个命中分别参与伤害修饰及反应。伤害按目标汇总，逐段通知。具体计算规则见 [`deal_damage`](../commands/deal_damage.md)。

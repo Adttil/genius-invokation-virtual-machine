@@ -191,7 +191,7 @@ namespace givm::detail
                 auto& state = character.state();
                 const auto health = state.health;
                 state.health = health - std::min(health, event.value);
-                record_damage(context, event, state.health == 0);
+                record_damage(context, event, health != 0 && state.health == 0);
                 if constexpr(Observed)
                 {
                     if(state.health == health) return apply_reaction(library, table, context, random);

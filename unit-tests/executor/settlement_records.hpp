@@ -1,5 +1,6 @@
 #include <array>
 #include <cstdint>
+#include <initializer_list>
 #include <string_view>
 #include <tuple>
 #include <vector>
@@ -144,6 +145,53 @@ namespace
         REQUIRE(state == execution_state::finished);
     }
 
+    struct attribution_log
+    {
+        std::vector<damage> first_segment;
+        std::vector<damage> next_segment;
+        bool settle_between = false;
+        std::vector<after_damage> events;
+        std::vector<elemental_reaction> reactions;
+    };
+
+    struct attribution_observer_source
+    {
+        static constexpr auto category = givm::definition_category::character;
+        struct definition_type { attribution_log* log; normal_effect damage; };
+        attribution_log* log;
+        std::string_view name() const { return "AttributionObserver"; }
+        definition_type compile(definition_compile_context& context) const
+        {
+            if(log->next_segment.empty()) return { log, context.add_normal_effect(deal_damage{}) };
+            if(log->settle_between) return { log, context.add_normal_effect(deal_damage{}, settle{}, deal_damage{}) };
+            return { log, context.add_normal_effect(deal_damage{}, end_segment{}, deal_damage{}) };
+        }
+        static character_state query(const definition_type&, const character_initial_state&)
+        {
+            return { .max_health = 10, .health = 10 };
+        }
+        static normal_effect handle(const definition_type& data, round_started&,
+            handle_context<skill_view>& context, std::uint32_t = 0)
+        {
+            if(data.log->next_segment.empty())
+                return context.invoke(data.damage, deal_damage_input{ data.log->first_segment });
+            return context.invoke(data.damage, deal_damage_input{ data.log->first_segment },
+                deal_damage_input{ data.log->next_segment });
+        }
+        static normal_effect handle(const definition_type& data, after_damage& event,
+            handle_context<skill_view>&, std::uint32_t = 0)
+        {
+            data.log->events.push_back(event);
+            return {};
+        }
+        static normal_effect handle(const definition_type& data, after_elemental_reaction& event,
+            handle_context<skill_view>&, std::uint32_t = 0)
+        {
+            data.log->reactions.push_back(event.reaction.slot());
+            return {};
+        }
+    };
+
     struct hand_log
     {
         std::vector<definition_id<givm::definition_category::card>> definitions;
@@ -251,6 +299,216 @@ TEST_CASE("damage records aggregate within a segment and dispatch nonfatal targe
     CHECK(log.damage_targets == std::vector<std::size_t>{ 1, 0 });
     CHECK(log.damage_values == std::vector<std::uint32_t>{ 2, 2 });
     CHECK(log.defeated == std::vector<bool>{ false, true });
+}
+
+TEST_CASE("damage summaries retain the first recorded source for each target until settlement", "[settlement][records][source]")
+{
+    const auto mode = GENERATE(compile_mode::normal, compile_mode::observed);
+    const damage_source_id first_source = skill_id{ source, 0 };
+    const character_id ally{ player_id{ 0 }, 1 };
+    const damage_source_id later_source = ally;
+    attribution_log log{ .first_segment = {
+        damage{ .source = first_source, .target = target(0), .value = 1, .type = damage_type::physical },
+        damage{ .source = later_source, .target = target(0), .value = 3, .type = damage_type::physical } } };
+    const auto check = [&](std::initializer_list<after_damage> expected, std::uint32_t health = 10)
+    {
+        const auto observer = givm::test::with_passive_skill(attribution_observer_source{ &log });
+        const givm::test::initialized_character_source victim{ "AttributionVictim", { .max_health = 10, .health = health } };
+        const auto [library, ids] = givm::test::compile_definitions_with_program(mode,
+            std::tuple{ start_round{}, settle{}, end_game{ game_result::both_loss } }, std::tuple{}, observer, victim);
+        givm::table table{ { .self_player = player_id{ 0 } }, { .active_character = source }, { .active_character = target(0) } };
+        const auto id = ids.get_id<givm::definition_category::character>(victim.name());
+        load_deck(table, library, { .characters = { ids.get_id<givm::definition_category::character>(observer.name()), id } },
+            { .characters = { id, id } });
+        executor_driver execution;
+        execution.start(library, table);
+        finish(execution, library, table);
+        REQUIRE(log.events.size() == expected.size());
+        std::size_t i = 0;
+        for(const auto& summary : expected)
+        {
+            CAPTURE(i);
+            const auto& event = log.events[i++];
+            CHECK(event.source == summary.source);
+            CHECK(event.target == summary.target);
+            CHECK(event.value == summary.value);
+            CHECK(event.type == summary.type);
+            CHECK(event.flags.value() == summary.flags.value());
+            CHECK(event.reaction == summary.reaction);
+            CHECK(event.defeated == summary.defeated);
+            CHECK(event.first_swirlable_element == summary.first_swirlable_element);
+            CHECK(event.first_swirled_element == summary.first_swirled_element);
+            CHECK(event.first_swirled_element_by_character_or_summon == summary.first_swirled_element_by_character_or_summon);
+        }
+    };
+
+    SECTION("different sources merge into one summary")
+    {
+        check({ { first_source, target(0), 4, damage_type::physical, {} } });
+    }
+    SECTION("a zero damage first hit establishes the source")
+    {
+        log.first_segment[0].value = 0;
+        check({ { first_source, target(0), 3, damage_type::physical, {} } });
+    }
+    SECTION("a lethal later hit preserves the first source")
+    {
+        log.first_segment[1].value = 9;
+        check({ { first_source, target(0), 10, damage_type::physical, {}, {}, true } });
+    }
+    SECTION("each target retains its own first source")
+    {
+        log.first_segment.insert(log.first_segment.begin() + 1,
+            damage{ .source = later_source, .target = target(1), .value = 2, .type = damage_type::physical });
+        log.first_segment.push_back(damage{ .source = first_source, .target = target(1), .value = 1, .type = damage_type::physical });
+        check({ { first_source, target(0), 4, damage_type::physical, {} },
+            { later_source, target(1), 3, damage_type::physical, {} } });
+    }
+    SECTION("only a settlement point resets attribution and damage totals")
+    {
+        log.first_segment.pop_back();
+        log.next_segment = {
+            damage{ .source = later_source, .target = target(0), .value = 2, .type = damage_type::physical },
+            damage{ .source = first_source, .target = target(0), .value = 1, .type = damage_type::physical } };
+        SECTION("end segment")
+        {
+            const after_damage summary{ first_source, target(0), 4, damage_type::physical, {} };
+            check({ summary, summary });
+        }
+        SECTION("settle")
+        {
+            log.settle_between = true;
+            check({ { first_source, target(0), 1, damage_type::physical, {} },
+                { later_source, target(0), 3, damage_type::physical, {} } });
+        }
+    }
+    SECTION("two plus one damage shares a total but only the second segment reports defeat")
+    {
+        log.first_segment = { damage{ .source = first_source, .target = target(0), .value = 2, .type = damage_type::physical } };
+        log.next_segment = { damage{ .source = later_source, .target = target(0), .value = 1, .type = damage_type::physical } };
+        check({ { first_source, target(0), 3, damage_type::physical, {} },
+            { first_source, target(0), 3, damage_type::physical, {}, {}, true } }, 3);
+    }
+    SECTION("each segment orders both players' targets by first hit with defeated targets last")
+    {
+        log.first_segment = {
+            damage{ .source = first_source, .target = target(0), .value = 1, .type = damage_type::physical },
+            damage{ .source = first_source, .target = ally, .value = 1, .type = damage_type::physical },
+            damage{ .source = later_source, .target = target(1), .value = 2, .type = damage_type::physical,
+                .flags = damage_flag_bits::normal_attack } };
+        log.next_segment = {
+            damage{ .source = later_source, .target = target(0), .value = 9, .type = damage_type::physical },
+            damage{ .source = first_source, .target = target(1), .value = 3, .type = damage_type::pyro,
+                .flags = damage_flag_bits::elemental_skill },
+            damage{ .source = later_source, .target = ally, .value = 2, .type = damage_type::physical } };
+        const after_damage allied{ first_source, ally, 3, damage_type::physical, {} };
+        const after_damage mixed{ later_source, target(1), 5, damage_type_mask{ damage_type::physical } | damage_type::pyro,
+            damage_flags{ damage_flag_bits::normal_attack } | damage_flag_bits::elemental_skill, {}, false, element::pyro };
+        check({ { first_source, target(0), 10, damage_type::physical, {} }, allied, mixed,
+            mixed, allied, { first_source, target(0), 10, damage_type::physical, {}, {}, true } });
+    }
+}
+
+TEST_CASE("copied damage notifications isolate nested damage to the same target", "[settlement][records][nested]")
+{
+    attribution_log log{ .first_segment = {
+        damage{ .source = skill_id{ source, 0 }, .target = target(0), .value = 4, .type = damage_type::physical } } };
+    const auto observer = givm::test::with_passive_skill(attribution_observer_source{ &log });
+    const givm::test::initialized_character_source victim{ "Victim" };
+    const auto [library, ids] = givm::test::compile_definitions_with_program(compile_mode::observed, std::tuple{
+        deal_damage{ .target = { relative_player::opponent, 0 }, .value = 2, .type = damage_type::physical },
+        end_segment{}, start_round{},
+        deal_damage{ .target = { relative_player::opponent, 0 }, .value = 1, .type = damage_type::physical },
+        settle{}, end_game{ game_result::both_loss } }, std::tuple{}, observer, victim);
+    givm::table table{ { .self_player = player_id{ 0 } }, { .active_character = source }, { .active_character = target(0) } };
+    load_deck(table, library, { .characters = { ids.get_id<definition_category::character>(observer.name()) } },
+        { .characters = { ids.get_id<definition_category::character>(victim.name()) } });
+    executor_driver execution;
+    execution.start(library, table);
+    for(int i = 0; i != 3; ++i)
+        REQUIRE(execution.advance(library, table, zero_random) == execution_state::health_reduced);
+    REQUIRE(log.events.size() == 1);
+    CHECK(log.events[0].value == 3);
+    auto copy = execution;
+    auto copy_table = table;
+    const auto resume = [&](executor_driver& branch, givm::table& state)
+    {
+        log.events.clear();
+        finish(branch, library, state);
+        REQUIRE(log.events.size() == 2);
+        CHECK(log.events[0].value == 4);
+        CHECK(log.events[0].source == skill_id{ source, 0 });
+        CHECK(log.events[1].value == 3);
+        CHECK(log.events[1].source == source);
+        CHECK(state[target(0)].state().health == 3);
+    };
+    resume(execution, table);
+    resume(copy, copy_table);
+}
+
+TEST_CASE("damage notifications share reactions across segments without replaying reaction events", "[settlement][records][reaction]")
+{
+    const auto mode = GENERATE(compile_mode::normal, compile_mode::observed);
+    const auto aura = GENERATE(element_aura::dendro, element_aura::cryo_dendro);
+    attribution_log log{
+        .first_segment = { damage{ .source = source, .target = target(0), .value = 2, .type = damage_type::pyro } },
+        .next_segment = { damage{ .source = source, .target = target(0), .value = 1, .type = damage_type::pyro } } };
+    const auto observer = givm::test::with_passive_skill(attribution_observer_source{ &log });
+    const givm::test::initialized_character_source victim{ "Victim", { .max_health = 10, .health = 10, .aura = aura } };
+    const auto [library, ids] = givm::test::compile_definitions_with_program(mode,
+        std::tuple{ start_round{}, settle{}, end_game{ game_result::both_loss } }, std::tuple{}, observer, victim);
+    givm::table table{ { .self_player = player_id{ 0 } }, { .active_character = source }, { .active_character = target(0) } };
+    load_deck(table, library, { .characters = { ids.get_id<definition_category::character>(observer.name()) } },
+        { .characters = { ids.get_id<definition_category::character>(victim.name()) } });
+    executor_driver execution;
+    execution.start(library, table);
+    finish(execution, library, table);
+    const bool melt = aura == element_aura::cryo_dendro;
+    CHECK(log.reactions == (melt ? std::vector{ elemental_reaction::melt, elemental_reaction::burning }
+        : std::vector{ elemental_reaction::burning }));
+    REQUIRE(log.events.size() == 2);
+    for(const auto& event : log.events)
+    {
+        CHECK(event.value == (melt ? 6 : 4));
+        CHECK(event.reaction[elemental_reaction::burning]);
+        CHECK(event.reaction[elemental_reaction::melt] == melt);
+        CHECK(event.reaction.count() == log.reactions.size());
+    }
+}
+
+TEST_CASE("first elemental hits and swirls use hit order and the source of each swirl", "[settlement][records][reaction]")
+{
+    const auto mode = GENERATE(compile_mode::normal, compile_mode::observed);
+    const deck_card_id card{ player_id{ 0 }, 0 };
+    const skill_id skill{ source, 0 };
+    attribution_log log{
+        .first_segment = { damage{ .source = card, .target = target(0), .value = 1, .type = damage_type::anemo } },
+        .next_segment = {
+            damage{ .source = card, .target = target(0), .value = 1, .type = damage_type::pyro },
+            damage{ .source = skill, .target = target(0), .value = 1, .type = damage_type::anemo },
+            damage{ .source = source, .target = target(0), .value = 1, .type = damage_type::cryo },
+            damage{ .source = source, .target = target(0), .value = 1, .type = damage_type::anemo } } };
+    const auto observer = givm::test::with_passive_skill(attribution_observer_source{ &log });
+    const givm::test::initialized_character_source victim{ "Victim", { .max_health = 10, .health = 10, .aura = element_aura::electro } };
+    const givm::test::named_definition_source<definition_category::card> trigger{ "Trigger" };
+    const auto [library, ids] = givm::test::compile_definitions_with_program(mode,
+        std::tuple{ start_round{}, settle{}, end_game{ game_result::both_loss } }, std::tuple{}, observer, victim, trigger);
+    givm::table table{ { .self_player = player_id{ 0 } }, { .active_character = source }, { .active_character = target(0) } };
+    load_deck(table, library, { .cards = { ids.get_id<definition_category::card>(trigger.name()) },
+        .characters = { ids.get_id<definition_category::character>(observer.name()) } },
+        { .characters = { ids.get_id<definition_category::character>(victim.name()) } });
+    executor_driver execution;
+    execution.start(library, table);
+    finish(execution, library, table);
+    CHECK(log.reactions == std::vector{ elemental_reaction::swirl_electro, elemental_reaction::swirl_pyro, elemental_reaction::swirl_cryo });
+    REQUIRE(log.events.size() == 2);
+    for(const auto& event : log.events)
+    {
+        CHECK(event.source == card);
+        CHECK(event.first_swirlable_element == element::pyro);
+        CHECK(event.first_swirled_element == element::electro);
+        CHECK(event.first_swirled_element_by_character_or_summon == element::pyro);
+    }
 }
 
 TEST_CASE("segment sealing revisits saved characters killed by later dying responses", "[settlement][dying]")

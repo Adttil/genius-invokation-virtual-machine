@@ -415,12 +415,16 @@ namespace givm
     struct after_damage
     {
         static constexpr event_category category = event_category::normal;
+        const damage_source_id source;
         const character_id target;
         const std::uint32_t value;
         const damage_type_mask type;
         const damage_flags flags;
         const elemental_reaction_mask reaction{};
         const bool defeated = false;
+        const element first_swirlable_element = element::none;
+        const element first_swirled_element = element::none;
+        const element first_swirled_element_by_character_or_summon = element::none;
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(after_damage);
     };
 

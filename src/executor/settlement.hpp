@@ -134,26 +134,64 @@ namespace givm::detail
         std::memcpy(queue.data() + offset, &saved, sizeof(T));
     }
 
+    constexpr std::size_t damage_index(character_id target) noexcept
+    {
+        return std::size_t{ target.index() } * 2 + target.player_id().index();
+    }
+
+    struct damage_slots
+    {
+        std::size_t& target_count;
+        unsigned char* begin;
+
+        damage_slot& operator[](std::size_t index) const noexcept
+        {
+            return *std::launder(reinterpret_cast<damage_slot*>(begin + index * record_extent(sizeof(damage_slot))));
+        }
+
+        damage_slot& operator[](character_id target) const noexcept { return (*this)[damage_index(target)]; }
+    };
+
+    inline damage_slots current_damage_slots(frame_stack& queue) noexcept
+    {
+        const auto frame = queue.top<damage_domain, substack_t>();
+        return { get<0>(frame).segment_target_count,
+            queue.data() + queue.size() - substack_tail_size - get<1>(frame).size() };
+    }
+
     inline void record_damage(execution_context& context, const damage_effect& result, bool pending_dying)
     {
-        const auto reaction = result.reaction ? result.reaction.get<entity_category::reaction>().slot() : elemental_reaction::none;
-        const auto begin = current_segment(context).damage;
         auto& queue = context.damage_events();
-        const auto end = queue.size() - substack_tail_size;
-        for(auto offset = begin; offset != end; offset += record_extent(sizeof(damage_notification_record)))
+        const auto storage = get<1>(queue.top<damage_domain, substack_t>());
+        const auto index = damage_index(result.target);
+        while(storage.size() <= index * record_extent(sizeof(damage_slot))) storage.push(damage_slot{});
+        const auto slots = current_damage_slots(queue);
+        auto& record = slots[index];
+        if(not record.in_segment)
         {
-            auto& record = queue_record<damage_notification_record>(queue, offset);
-            if(record.target != result.target) continue;
-            const auto maximum = std::numeric_limits<std::uint32_t>::max();
-            record.value = maximum - record.value < result.value ? maximum : record.value + result.value;
-            record.type |= result.type;
-            record.flags |= result.flags;
-            record.reaction |= reaction;
-            record.pending_dying |= pending_dying;
-            return;
+            slots[slots.target_count++].ordered_target = result.target;
+            record.in_segment = true;
+            if(record.type.none()) record.source = result.source;
         }
-        append_queue_record(queue, damage_notification_record{
-            result.target, result.value, result.type, result.flags, reaction, false, pending_dying });
+        const auto maximum = std::numeric_limits<std::uint32_t>::max();
+        record.value = maximum - record.value < result.value ? maximum : record.value + result.value;
+        record.type |= result.type;
+        record.flags |= result.flags;
+        record.pending_dying |= pending_dying;
+        if(record.first_swirlable_element == element::none && result.type <= damage_type::electro)
+            record.first_swirlable_element = element_from_damage_type(result.type);
+        if(not result.reaction) return;
+        const auto reaction = result.reaction.get<entity_category::reaction>().slot();
+        record.reaction |= reaction;
+        if(reaction >= elemental_reaction::swirl_cryo && reaction <= elemental_reaction::swirl_electro)
+        {
+            const auto swirled = static_cast<element>(static_cast<unsigned>(reaction)
+                - static_cast<unsigned>(elemental_reaction::swirl_cryo));
+            if(record.first_swirled_element == element::none) record.first_swirled_element = swirled;
+            if(record.first_swirled_element_by_character_or_summon == element::none
+                && (result.source.holds<character_id>() || result.source.holds<skill_id>() || result.source.holds<summon_id>()))
+                record.first_swirled_element_by_character_or_summon = swirled;
+        }
     }
 
     inline void record_hand_entry(execution_context& context, hand_card_id card, hand_entry_kind kind, bool overflow)
@@ -164,7 +202,6 @@ namespace givm::detail
     struct segment_seal_progress
     {
         std::size_t cursor;
-        std::size_t current;
         execution_position resume;
         execution_position response_completion;
     };
@@ -173,7 +210,7 @@ namespace givm::detail
     {
         std::size_t cursor;
         std::size_t hand_end;
-        std::size_t damage_begin;
+        std::size_t nonfatal_end;
         std::size_t damage_end;
     };
 
@@ -322,15 +359,16 @@ namespace givm::detail
             execution_context& context, random_fn& random)
         {
             const auto progress = get<0>(context.stack().top<segment_seal_progress>());
-            auto& record = queue_record<damage_notification_record>(context.damage_events(), progress.current);
-            const auto target = table[record.target];
+            const auto slots = current_damage_slots(context.damage_events());
+            const auto id = slots[progress.cursor - 1].ordered_target;
+            const auto target = table[id];
             if(target && target.state().alive && target.state().health == 0)
             {
                 auto& state = target.state();
                 state.alive = false;
                 state.energy = 0;
                 state.aura = element_aura::none;
-                record.defeated = true;
+                slots[id].defeated = true;
             }
             return continue_seal(library, table, context, random);
         }
@@ -339,41 +377,39 @@ namespace givm::detail
             execution_context& context, random_fn& random)
         {
             auto& progress = get<0>(context.stack().top<segment_seal_progress>());
+            const auto slots = current_damage_slots(context.damage_events());
             for(;;)
             {
-                const auto end = context.damage_events().size() - substack_tail_size;
-                for(; progress.cursor != end; progress.cursor += record_extent(sizeof(damage_notification_record)))
+                while(progress.cursor != slots.target_count)
                 {
-                    auto& record = queue_record<damage_notification_record>(context.damage_events(), progress.cursor);
+                    const auto id = slots[progress.cursor++].ordered_target;
+                    auto& record = slots[id];
                     if(not record.pending_dying) continue;
                     record.pending_dying = false;
-                    progress.current = progress.cursor;
-                    progress.cursor += record_extent(sizeof(damage_notification_record));
-                    const auto target = table[record.target];
-                    if(not target || not target.state().alive || target.state().health != 0) break;
-                    const auto event = character_will_be_defeated{ record.target };
+                    const auto target = table[id];
+                    if(not target || not target.state().alive || target.state().health != 0) continue;
+                    const auto event = character_will_be_defeated{ id };
                     const auto targets = collect_all_broadcast_targets<character_will_be_defeated>(library, table);
                     return queued_broadcast<character_will_be_defeated>::start(library, table, context, random,
                         event, targets, finish_dying, progress.response_completion);
                 }
-                if(progress.cursor != end) continue;
-                const auto begin = current_segment(context);
-                bool pending = false;
-                bool defeated = false;
-                for(auto offset = begin.damage; offset != end; offset += record_extent(sizeof(damage_notification_record)))
+                // A dying response can deal new lethal damage to a target already visited.
+                std::size_t defeated_count = 0;
+                for(std::size_t i = 0; i != slots.target_count; ++i)
                 {
-                    const auto& record = queue_record<damage_notification_record>(context.damage_events(), offset);
-                    pending |= record.pending_dying;
-                    defeated |= record.defeated;
+                    const auto& record = slots[slots[i].ordered_target];
+                    if(record.pending_dying) { progress.cursor = i; break; }
+                    defeated_count += record.defeated;
                 }
-                if(pending) { progress.cursor = begin.damage; continue; }
-                if(defeated)
+                if(progress.cursor != slots.target_count) continue;
+                if(defeated_count != 0)
                 {
                     const auto player0 = all_defeated(table, player_id{ 0 });
                     const auto player1 = all_defeated(table, player_id{ 1 });
                     if(player0 || player1) return context.end_game(player0 && player1 ? game_result::both_loss
                         : player0 ? game_result::player_1_win : game_result::player_0_win);
                 }
+                const auto begin = current_segment(context);
                 const auto hand_end = context.hand_entry_events().size() - substack_tail_size;
                 for(auto offset = begin.hand_entry; offset != hand_end; offset += record_extent(sizeof(hand_entry_record)))
                 {
@@ -382,11 +418,27 @@ namespace givm::detail
                 }
                 const auto resume = progress.resume;
                 context.stack().pop<segment_seal_progress>();
-                if(end != begin.damage || hand_end != begin.hand_entry || mixed_end(context) != begin.mixed)
+                if(slots.target_count != 0 || hand_end != begin.hand_entry || mixed_end(context) != begin.mixed)
                 {
+                    constexpr auto header_size = record_extent(sizeof(segment_end_record));
+                    const auto payload_size = record_extent(slots.target_count * sizeof(character_id));
+                    const auto nonfatal_count = slots.target_count - defeated_count;
                     const auto boundary = append_record(context, segment_end_record{
-                        { process_segment, record_extent(sizeof(segment_end_record)) },
-                        begin.damage, end, begin.hand_entry, hand_end });
+                        { process_segment, header_size + payload_size },
+                        begin.hand_entry, hand_end, nonfatal_count, slots.target_count });
+                    auto* targets = context.mixed_events().data() + boundary + header_size;
+                    std::size_t nonfatal = 0;
+                    auto fatal = nonfatal_count;
+                    for(std::size_t i = 0; i != slots.target_count; ++i)
+                    {
+                        const auto id = slots[i].ordered_target;
+                        auto& record = slots[id];
+                        const auto index = record.defeated ? fatal++ : nonfatal++;
+                        std::memcpy(targets + index * sizeof(character_id), &id, sizeof(id));
+                        record.in_segment = false;
+                        record.defeated = false;
+                    }
+                    slots.target_count = 0;
                     current_domain(context).last_boundary = boundary;
                 }
                 return context.jump(resume);
@@ -396,7 +448,7 @@ namespace givm::detail
         static execution_state seal(const definition_library& library, unrestricted_table& table,
             execution_context& context, random_fn& random, execution_position resume, execution_position completion)
         {
-            context.stack().push(segment_seal_progress{ current_segment(context).damage, 0, resume, completion });
+            context.stack().push(segment_seal_progress{ 0, resume, completion });
             return continue_seal(library, table, context, random);
         }
 
@@ -405,8 +457,10 @@ namespace givm::detail
         {
             const auto progress = get<0>(context.stack().top<settlement_progress>());
             const auto record = read_record<segment_end_record>(context, progress.current);
-            context.stack().push(segment_dispatch_progress{
-                record.hand_begin, record.hand_end, record.damage_begin, record.damage_end });
+            const auto damage_begin = progress.current + record_extent(sizeof(segment_end_record));
+            context.stack().push(segment_dispatch_progress{ record.hand_begin, record.hand_end,
+                damage_begin + record.nonfatal_count * sizeof(character_id),
+                damage_begin + record.target_count * sizeof(character_id) });
             return dispatch_hand_entries(library, table, context, random);
         }
 
@@ -431,7 +485,8 @@ namespace givm::detail
                     card_drawn{ record.card, record.overflow }, targets,
                     dispatch_hand_entries, context.position() + sizeof(execute_fn));
             }
-            progress.cursor = progress.damage_begin;
+            const auto frames = context.stack().top<frame<settlement_progress>, frame<segment_dispatch_progress>>();
+            progress.cursor = get<0>(get<0>(frames)).current + record_extent(sizeof(segment_end_record));
             return dispatch_damage<false>(library, table, context, random);
         }
 
@@ -440,30 +495,28 @@ namespace givm::detail
             execution_context& context, random_fn& random)
         {
             auto& progress = get<0>(context.stack().top<segment_dispatch_progress>());
-            while(progress.cursor != progress.damage_end)
+            if(progress.cursor != (Defeated ? progress.damage_end : progress.nonfatal_end))
             {
-                const auto record = queue_record<damage_notification_record>(context.damage_events(), progress.cursor);
-                progress.cursor += record_extent(sizeof(damage_notification_record));
-                if(record.defeated != Defeated) continue;
-                const after_damage event{ record.target, record.value, record.type, record.flags,
-                    record.reaction, record.defeated };
+                const auto target = read_record<character_id>(context, progress.cursor);
+                progress.cursor += sizeof(character_id);
+                const auto& record = current_damage_slots(context.damage_events())[target];
+                const after_damage event{ record.source, target, record.value, record.type, record.flags,
+                    record.reaction, Defeated, record.first_swirlable_element, record.first_swirled_element,
+                    record.first_swirled_element_by_character_or_summon };
                 const auto targets = collect_all_broadcast_targets<after_damage>(library, table);
                 if constexpr(Defeated)
                 {
                     get<0>(get<0>(context.stack().top<frame<settlement_progress>, frame<segment_dispatch_progress>>())).cause_defeated = true;
                     context.stack().push(notification_continuation{ dispatch_damage<true>, context.position() });
                     prepare_broadcast<after_damage>(targets, event, table, context.stack(), context.position());
-                    context.stack().push(defeated_attachment_progress{ record.target });
+                    context.stack().push(defeated_attachment_progress{ target });
                     return clear_defeated_attachments(library, table, context, random);
                 }
                 else return queued_broadcast<after_damage>::start(library, table, context, random, event, targets,
                     dispatch_damage<false>, context.position() + sizeof(execute_fn));
             }
             if constexpr(not Defeated)
-            {
-                progress.cursor = progress.damage_begin;
                 return dispatch_damage<true>(library, table, context, random);
-            }
             else
             {
                 context.stack().pop<segment_dispatch_progress>();

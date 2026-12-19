@@ -19,15 +19,23 @@ namespace givm::detail
     inline constexpr std::size_t settlement_instruction_count = 6;
     inline constexpr std::size_t settlement_extent = settlement_instruction_count * sizeof(execute_fn);
 
-    struct damage_notification_record
+    struct damage_slot
     {
-        character_id target;
-        std::uint32_t value;
+        // Indexed by character for the entire domain.
+        damage_source_id source;
+        std::uint32_t value = 0;
         damage_type_mask type;
         damage_flags flags;
         elemental_reaction_mask reaction;
-        bool defeated = false;
-        bool pending_dying = false;
+        element first_swirlable_element = element::none;
+        element first_swirled_element = element::none;
+        element first_swirled_element_by_character_or_summon = element::none;
+        bool in_segment : 1 = false;
+        bool pending_dying : 1 = false;
+        bool defeated : 1 = false;
+
+        // Indexed independently by first-hit order within the open segment.
+        character_id ordered_target;
     };
 
     enum class hand_entry_kind : std::uint8_t { added, drawn };
@@ -52,10 +60,11 @@ namespace givm::detail
     struct segment_end_record
     {
         mixed_record_header header;
-        std::size_t damage_begin;
-        std::size_t damage_end;
         std::size_t hand_begin;
         std::size_t hand_end;
+        // Followed by target IDs, with defeated targets last.
+        std::size_t nonfatal_count;
+        std::size_t target_count;
     };
 
     struct deferred_record
@@ -87,7 +96,6 @@ namespace givm::detail
 
     struct segment_begin
     {
-        std::size_t damage;
         std::size_t hand_entry;
         std::size_t mixed;
     };
@@ -111,13 +119,13 @@ namespace givm::detail
     inline void clear_current_domain(execution_context& context)
     {
         auto domain = current_domain(context);
-        context.damage_events().pop<substack_t>();
+        context.damage_events().pop<damage_domain, substack_t>();
         context.hand_entry_events().pop<substack_t>();
         auto& records = context.mixed_events();
         records.pop<event_domain, substack_t>();
         domain.last_boundary = no_boundary;
         // The empty replacements fit in the capacity of the frames just removed.
-        context.damage_events().push(substack());
+        context.damage_events().push(damage_domain{}, substack());
         context.hand_entry_events().push(substack());
         records.push(domain, substack());
     }
@@ -156,15 +164,13 @@ namespace givm::detail
         const auto& domain = current_domain(context);
         if(domain.last_boundary == no_boundary)
         {
-            const auto& damage = context.damage_events();
             const auto& hand_entry = context.hand_entry_events();
             return {
-                damage.size() - substack_tail_size - get<0>(damage.top<substack_t>()).size(),
                 hand_entry.size() - substack_tail_size - get<0>(hand_entry.top<substack_t>()).size(),
                 mixed_begin(context) };
         }
         const auto boundary = read_record<segment_end_record>(context, domain.last_boundary);
-        return { boundary.damage_end, boundary.hand_end, domain.last_boundary + boundary.header.extent };
+        return { boundary.hand_end, domain.last_boundary + boundary.header.extent };
     }
 
     template<bool Independent>
@@ -172,7 +178,7 @@ namespace givm::detail
     {
         if constexpr(Independent)
         {
-            context.damage_events().push(substack());
+            context.damage_events().push(damage_domain{}, substack());
             context.hand_entry_events().push(substack());
             context.mixed_events().push(event_domain{}, substack());
         }
@@ -183,7 +189,7 @@ namespace givm::detail
     {
         if constexpr(Independent)
         {
-            context.damage_events().pop<substack_t>();
+            context.damage_events().pop<damage_domain, substack_t>();
             context.hand_entry_events().pop<substack_t>();
             context.mixed_events().pop<event_domain, substack_t>();
         }

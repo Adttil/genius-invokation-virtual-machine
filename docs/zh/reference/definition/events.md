@@ -23,7 +23,7 @@
 
 一次广播开始时确定候选响应者及顺序。之后新建的实体不加入本次广播；已在候选中但随后失效的实体在轮到时跳过。各响应在轮到时读取当前牌桌与事件，前面的响应及其效果可能影响后面的判断。后续广播重新确定自己的候选响应者。
 
-全部普通实体响应及其返回的效果程序完成后，最后更新订阅本通知的[历史摘要](history_summary.md)。普通响应读取的摘要不包含当前通知的更新；嵌套通知若已经完成，其记录可以先于外层通知出现。
+结算点处理通知时，先更新订阅本通知的[历史摘要](history_summary.md)，再调用普通响应。普通响应读取的摘要已包含当前通知的更新。
 
 具体命令可以规定单实体响应或其他范围，例如 `this_skill_use` 只交给所用技能。订阅能力见 [`subscribed_events`](subscribed_events.md)；具有响应能力不表示一定会参与每次广播。
 
@@ -93,19 +93,19 @@
 | [`damage_preparation`](events/damage_preparation.md) | 伤害来源、目标、元素与标志的属性修饰 |
 | [`damage_calculation`](events/damage_calculation.md) | 伤害计算事件 |
 | [`damage_effect`](events/damage_effect.md) | 扣除生命前的伤害结算事件 |
-| [`after_damage`](events/after_damage.md) | 伤害及其元素附着结算完成后的通知 |
+| [`after_damage`](events/after_damage.md) | 按段发送的伤害后通知，同一结算点各段共享目标的伤害汇总 |
 | [`healing`](events/healing.md) | 角色恢复生命前的治疗调整事件 |
 | [`healed`](events/healed.md) | 角色治疗完成后的通知 |
 | [`elemental_reaction_will_occur`](events/elemental_reaction_will_occur.md) | 反应判定后修改附着结果和默认后续的内联事件 |
-| [`after_elemental_reaction`](events/after_elemental_reaction.md) | 元素反应处理完成后的通知 |
+| [`after_elemental_reaction`](events/after_elemental_reaction.md) | 每次实际发生的元素反应完成后的通知 |
 
 ## 角色与实体
 
 | | |
 | --- | --- |
 | [`active_character_changed`](events/active_character_changed.md) | 出战角色设置完成后的通知 |
-| [`character_will_be_defeated`](events/character_will_be_defeated.md) | 角色被击倒前的事件 |
-| [`character_revived`](events/character_revived.md) | 角色被击倒后的通知 |
+| [`character_will_be_defeated`](events/character_will_be_defeated.md) | 段收尾时确认击倒前的濒死事件 |
+| [`character_revived`](events/character_revived.md) | 已击倒角色复苏后的通知 |
 | [`support_removed`](events/support_removed.md) | 支援移除后向其他有效实体广播的通知 |
 | [`this_support_state_change`](events/this_support_state_change.md) | 支援状态修改后的自身通知 |
 | [`summon_removed`](events/summon_removed.md) | 召唤物移除后向其他有效实体广播的通知 |
