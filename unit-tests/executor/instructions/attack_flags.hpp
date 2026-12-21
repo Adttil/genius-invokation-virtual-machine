@@ -24,6 +24,34 @@ namespace
     static_assert(combined_damage.contains(givm::damage_flag_bits::skill_damage));
     static_assert(combined_damage.contains(givm::damage_flag_bits::normal_attack));
 
+    static_assert([]
+    {
+        using skill = givm::skill_flag_bits;
+        using damage = givm::damage_flag_bits;
+        constexpr std::array properties{ skill::normal_attack, skill::elemental_skill,
+            skill::elemental_burst, skill::charged_attack, skill::plunging_attack };
+        constexpr std::array effects{ damage::normal_attack, damage::elemental_skill,
+            damage::elemental_burst, damage::charged_attack, damage::plunging_attack };
+        for(unsigned mask = 0; mask < (1u << properties.size()); ++mask)
+        {
+            givm::skill_flags flags;
+            givm::damage_flags expected{ damage::skill_damage };
+            for(std::size_t i = 0; i != properties.size(); ++i)
+                if(mask & (1u << i))
+                {
+                    flags.set(properties[i]);
+                    expected.set(effects[i]);
+                }
+            if(flags.to_damage_flags().value() != expected.value()) return false;
+        }
+        return true;
+    }());
+
+    struct burst_attachment : givm::test::named_definition_source<givm::definition_category::attachment>
+    {
+        auto tags() const { return std::array{ "elemental_burst", "always_charged", "always_plunging" }; }
+    };
+
     struct attack_log
     {
         std::vector<givm::skill_flags> costs;
@@ -242,6 +270,22 @@ namespace
             REQUIRE(givm_test::is_action_selection(advance(executor, library, table)));
         }
     }
+}
+
+TEST_CASE("skill and attachment definitions keep distinct skill properties", "[attack-flags][compile-mode]")
+{
+    const auto mode = GENERATE(givm::compile_mode::normal, givm::compile_mode::observed);
+    attack_log log;
+    const auto [original, ids] = givm::test::compile_definitions_with_program(mode, std::tuple{}, std::tuple{},
+        attack_source{ &log, false }, burst_attachment{ { "Burst" } },
+        givm::test::named_definition_source<givm::definition_category::attachment>{ "Plain" });
+    const auto library = original;
+    using enum givm::definition_category;
+    using flag = givm::skill_flag_bits;
+    CHECK(library.skill_flags(ids.get_id<skill>("Elemental")).value() == givm::skill_flags{ flag::elemental_skill }.value());
+    CHECK(library.skill_flags(ids.get_id<attachment>("Burst")).value() ==
+        (flag::elemental_burst | flag::charged_attack | flag::plunging_attack).value());
+    CHECK(library.skill_flags(ids.get_id<attachment>("Plain")).value() == 0);
 }
 
 TEST_CASE("normal attack previews preserve prepayment charged and plunging flags through damage", "[attack-flags][compile-mode]")

@@ -26,7 +26,7 @@ class tag_mask;
 
 构造时指定可用标签数量；之后使用的标签 ID 必须来自对应映射，并在这个数量范围内。
 
-内部使用 [`small_bitset<192>`](../utils/small_bitset.md)：最多 192 个标签位时使用内联存储，超过时分配整个位集。编译准备阶段的 ID 映射与运行期定义库共用 `tag_mask`。
+通过 [`take`](tag_mask/take.md) 可以只读借用前若干个标签位。
 
 ## 示例
 

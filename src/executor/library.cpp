@@ -159,11 +159,6 @@ namespace givm
                 equipment_tags_[index] = id_map.get_tag_id(equipment_tag_names[index]);
             }
         }
-        constexpr std::array<std::string_view, 5> skill_tag_names{
-            "normal_attack", "elemental_skill", "elemental_burst", "always_charged", "always_plunging"
-        };
-        for(size_t index = 0; index != skill_tags_.size(); ++index)
-            if(id_map.has_tag(skill_tag_names[index])) skill_tags_[index] = id_map.get_tag_id(skill_tag_names[index]);
         if(id_map.has_tag("hidden_skill")) hidden_skill_tag_ = id_map.get_tag_id("hidden_skill");
         if(id_map.has_tag("normal_as_plunging")) normal_as_plunging_tag_ = id_map.get_tag_id("normal_as_plunging");
         if(id_map.has_tag("preparing_skill")) preparing_skill_tag_ = id_map.get_tag_id("preparing_skill");
@@ -286,19 +281,6 @@ namespace givm
         }
     }
 
-    tag_mask definition_library::make_tag_mask(
-        const std::vector<std::string_view>& tags,
-        const issued_id_map& id_map
-    )
-    {
-        tag_mask result{ id_map.tag_names().size() };
-        for(std::string_view tag : tags)
-        {
-            result.set(id_map.get_tag_id(tag));
-        }
-        return result;
-    }
-
     detail::compile_definitions definition_library::prepare_definitions(const definition_source_library& sources, const issued_id_map& ids)
     {
         detail::compile_definitions result;
@@ -313,14 +295,37 @@ namespace givm
             definitions.reserve(count);
             bucket.names.resize(count);
             bucket.data.resize(count);
-            bucket.tags.resize(count);
+            bucket.tag_words.resize(count * (tag_count() / 64 + (tag_count() % 64 != 0)));
             for(const auto& entry : sources.bucket_for<TCategory>().entries)
             {
                 if(not ids.has<TCategory>(entry.name)) continue;
                 const auto id = ids.get_id<TCategory>(entry.name);
                 definitions.push_back({ &entry.source, id, &entry.declarations, &bucket });
                 bucket.names[id.value()] = entry.name;
-                bucket.tags[id.value()] = make_tag_mask(entry.declarations.tags, ids);
+                for(const auto name : entry.declarations.tags)
+                {
+                    const auto tag = ids.get_tag_id(name);
+                    bucket.tag_word(id.value(), tag) |= std::uint64_t{ 1 } << (tag.value() % 64);
+                }
+            }
+            if constexpr(TCategory == definition_category::skill || TCategory == definition_category::attachment)
+            {
+                auto& flags = TCategory == definition_category::skill ? skill_flags_ : attachment_skill_flags_;
+                flags.resize(count);
+                constexpr std::pair<std::string_view, skill_flag_bits> skill_tags[]{
+                    { "normal_attack", skill_flag_bits::normal_attack },
+                    { "elemental_skill", skill_flag_bits::elemental_skill },
+                    { "elemental_burst", skill_flag_bits::elemental_burst },
+                    { "always_charged", skill_flag_bits::charged_attack },
+                    { "always_plunging", skill_flag_bits::plunging_attack }
+                };
+                for(const auto& [name, bit] : skill_tags)
+                {
+                    if(not ids.has_tag(name)) continue;
+                    const auto tag = ids.get_tag_id(name);
+                    for(std::size_t i = 0; i != count; ++i)
+                        if(has_tag(definition_id<TCategory>{ i }, tag)) flags[i].set(bit);
+                }
             }
             std::ranges::sort(definitions, {}, [](const auto& definition) { return definition.id.value(); });
             if constexpr(detail::definition_views<TCategory>::size() != 0)

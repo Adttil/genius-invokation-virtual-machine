@@ -3,8 +3,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <concepts>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <limits>
 #include <optional>
@@ -53,7 +55,8 @@ namespace givm::detail
     {
         std::vector<std::string_view> names;
         std::vector<definition_data> data;
-        std::vector<tag_mask> tags;
+        // Each row holds one 64-tag chunk for all definitions of this category.
+        std::vector<std::uint64_t> tag_words;
         detail::definition_views<TCategory>::template apply<definition_handle_groups> handle_fns;
 #ifdef _MSC_VER
         [[msvc::no_unique_address]]
@@ -61,6 +64,11 @@ namespace givm::detail
         [[no_unique_address]]
 #endif
         typename supported_queries<TCategory>::template apply<definition_query_vectors> queries;
+
+        auto& tag_word(this auto& self, std::size_t index, tag_id tag) noexcept
+        {
+            return self.tag_words[tag.value() / 64 * self.names.size() + index];
+        }
     };
 
     template<auto... TCategories>
@@ -174,7 +182,8 @@ namespace givm
           input_markers_{ other.input_markers_ }, debug_programs_{ other.debug_programs_ }, debug_library_identity_{ other.debug_library_identity_ },
 #endif
           tag_names_{ other.tag_names_ }, public_tag_count_{ other.public_tag_count_ },
-          equipment_tags_{ other.equipment_tags_ }, skill_tags_{ other.skill_tags_ },
+          equipment_tags_{ other.equipment_tags_ }, skill_flags_{ other.skill_flags_ },
+          attachment_skill_flags_{ other.attachment_skill_flags_ },
           hidden_skill_tag_{ other.hidden_skill_tag_ }, normal_as_plunging_tag_{ other.normal_as_plunging_tag_ },
           preparing_skill_tag_{ other.preparing_skill_tag_ }, control_tag_{ other.control_tag_ },
           control_immunity_tag_{ other.control_immunity_tag_ },
@@ -214,7 +223,9 @@ namespace givm
         template<definition_category Category>
         tag_mask_view public_tags(definition_id<Category> id) const noexcept
         {
-            return bucket_for<Category>().tags[id.value()].take(public_tag_count_);
+            const auto& bucket = bucket_for<Category>();
+            const auto* words = public_tag_count_ == 0 ? nullptr : bucket.tag_words.data() + id.value();
+            return tag_mask_view{ words, public_tag_count_, bucket.names.size() };
         }
 
         definition_id<definition_category::reaction> default_reaction_id(elemental_reaction slot) const noexcept
@@ -428,13 +439,8 @@ namespace givm
         requires (Category == definition_category::skill || Category == definition_category::attachment)
         givm::skill_flags skill_flags(definition_id<Category> id) const noexcept
         {
-            givm::skill_flags result;
-            constexpr std::array bits{ skill_flag_bits::normal_attack, skill_flag_bits::elemental_skill,
-                                       skill_flag_bits::elemental_burst, skill_flag_bits::charged_attack,
-                                       skill_flag_bits::plunging_attack };
-            for(size_t index = 0; index != skill_tags_.size(); ++index)
-                if(skill_tags_[index] && has_tag(id, skill_tags_[index].get())) result.set(bits[index]);
-            return result;
+            if constexpr(Category == definition_category::skill) return skill_flags_[id.value()];
+            else return attachment_skill_flags_[id.value()];
         }
 
         bool is_hidden_skill(skill_definition_id id) const noexcept
@@ -488,19 +494,23 @@ namespace givm
         template<definition_category TDefinitionType>
         bool has_tag(definition_id<TDefinitionType> id, tag_id tag) const
         {
-            return bucket_for<TDefinitionType>().tags[id.value()].has(tag);
+            assert(tag.value() < tag_count());
+            const auto word = bucket_for<TDefinitionType>().tag_word(id.value(), tag);
+            return (word & (std::uint64_t{ 1 } << (tag.value() % 64))) != 0;
         }
 
         template<definition_category TDefinitionType>
         bool has_all_tags(definition_id<TDefinitionType> id, std::span<const tag_id> tags) const
         {
-            return bucket_for<TDefinitionType>().tags[id.value()].has_all(tags);
+            for(auto tag : tags) if(not has_tag(id, tag)) return false;
+            return true;
         }
 
         template<definition_category TDefinitionType>
         bool has_any_tag(definition_id<TDefinitionType> id, std::span<const tag_id> tags) const
         {
-            return bucket_for<TDefinitionType>().tags[id.value()].has_any(tags);
+            for(auto tag : tags) if(has_tag(id, tag)) return true;
+            return false;
         }
 
         template<definition_category TDefinitionType>
@@ -510,7 +520,7 @@ namespace givm
             std::span<const tag_id> excluded_tags = {}
         ) const
         {
-            return bucket_for<TDefinitionType>().tags[id.value()].matches(required_tags, excluded_tags);
+            return has_all_tags(id, required_tags) && not has_any_tag(id, excluded_tags);
         }
 
         template<class TEvent, entity_category Entity, definition_category TDefinitionType>
@@ -632,11 +642,6 @@ namespace givm
         void prepare_history_layouts(const detail::compile_definitions& definitions, const issued_id_map& ids, compile_mode mode,
             std::vector<compile_error>& errors, detail::program_input_records& input_records);
 
-        static tag_mask make_tag_mask(
-            const std::vector<std::string_view>& tags,
-            const issued_id_map& id_map
-        );
-
         detail::compile_definitions prepare_definitions(const definition_source_library& sources, const issued_id_map& ids);
 
         void complete_dynamic_queries();
@@ -715,7 +720,8 @@ namespace givm
         std::vector<std::string_view> tag_names_;
         std::size_t public_tag_count_ = 0;
         std::array<optional_tag_id, static_cast<size_t>(givm::equipment_type::none)> equipment_tags_{};
-        std::array<optional_tag_id, 5> skill_tags_{};
+        std::vector<givm::skill_flags> skill_flags_;
+        std::vector<givm::skill_flags> attachment_skill_flags_;
         optional_tag_id hidden_skill_tag_{};
         optional_tag_id normal_as_plunging_tag_{};
         optional_tag_id preparing_skill_tag_{};

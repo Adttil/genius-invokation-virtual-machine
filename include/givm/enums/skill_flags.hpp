@@ -36,13 +36,8 @@ namespace givm
 
         [[nodiscard]] constexpr damage_flags to_damage_flags() const noexcept
         {
-            damage_flags result{ damage_flag_bits::skill_damage };
-            if(contains(skill_flag_bits::normal_attack)) result.set(damage_flag_bits::normal_attack);
-            if(contains(skill_flag_bits::elemental_skill)) result.set(damage_flag_bits::elemental_skill);
-            if(contains(skill_flag_bits::elemental_burst)) result.set(damage_flag_bits::elemental_burst);
-            if(contains(skill_flag_bits::charged_attack)) result.set(damage_flag_bits::charged_attack);
-            if(contains(skill_flag_bits::plunging_attack)) result.set(damage_flag_bits::plunging_attack);
-            return result;
+            // The five skill properties occupy bits 4 through 8 in damage_flags.
+            return damage_flags::from_bits((bits_ & 0x1fu) << 4) | damage_flag_bits::skill_damage;
         }
 
         friend constexpr skill_flags operator|(skill_flags lhs, skill_flag_bits rhs) noexcept

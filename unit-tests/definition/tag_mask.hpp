@@ -60,12 +60,13 @@ namespace givm_test::definition::tag_mask
         const auto count = GENERATE(std::size_t{ 191 }, 192, 193);
         const auto mode = GENERATE(givm::compile_mode::normal, givm::compile_mode::observed);
         std::vector<std::string> names;
-        for(std::size_t index = 0; index < count; ++index) names.push_back("tag_" + std::to_string(index));
+        for(std::size_t index = 0; index < count; ++index) names.push_back("tag_" + std::to_string(1000 + index));
         std::vector<std::string_view> visible;
         for(const auto& name : names) visible.push_back(name);
         const tagged_card card{ { "WideTagsCard" }, { visible.front(), visible[count / 2], visible.back(), "private" } };
+        const tagged_card other{ { "OtherCard" }, { visible[1], visible[63], visible[64], visible[128] } };
         auto sources = givm_test::make_source_library();
-        REQUIRE(sources.add(card));
+        REQUIRE(sources.add(card, other));
         const auto [library, ids] = givm_test::require_success(givm::compile(
             sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, mode, visible));
         const auto id = ids.get_id<givm::definition_category::card>(card.name());
@@ -81,6 +82,22 @@ namespace givm_test::definition::tag_mask
         CHECK(library.has_tag(id, private_tag));
         CHECK_FALSE(library.public_tags(id).has(private_tag));
         CHECK(std::ranges::equal(library.public_tags(id), expected));
+        const auto other_id = ids.get_id<givm::definition_category::card>(other.name());
+        const std::array required{ ids.get_tag_id(visible[63]), ids.get_tag_id(visible[64]), ids.get_tag_id(visible[128]) };
+        const std::array excluded{ ids.get_tag_id(visible.back()), private_tag };
+        CHECK(library[other_id].has_all_tags(required));
+        CHECK_FALSE(library[other_id].has_any_tag(excluded));
+        CHECK(library[other_id].matches_tags(required, excluded));
+        CHECK_FALSE(library[id].has_any_tag(required));
+        CHECK(library[id].has_all_tags(excluded));
+        CHECK_FALSE(library[id].matches_tags(required, excluded));
+        CHECK(library.public_tags(id).has_any(excluded));
+        CHECK_FALSE(library.public_tags(id).has_all(excluded));
+        CHECK(library.public_tags(other_id).matches(required, excluded));
+        CHECK(std::ranges::count(library.public_tags(other_id), true) == 4);
+        const auto first = library.public_tags(other_id).begin();
+        for(auto tag : required) CHECK(first[tag.value()]);
+        CHECK_FALSE(first[excluded.front().value()]);
         const auto expression = std::string{ visible.back() } + " & private & !" + std::string{ visible[1] };
         CHECK(ids.query_by_tag<givm::definition_category::card>(expression) == std::vector{ id });
         CHECK(ids.query_by_tag<givm::definition_category::card>("private & !" + std::string{ visible.back() }).empty());

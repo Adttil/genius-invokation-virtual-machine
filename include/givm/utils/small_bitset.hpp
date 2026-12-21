@@ -14,7 +14,14 @@ namespace givm
     template<std::size_t InlineBits>
     class small_bitset;
 
-    class bitset_view
+    namespace detail
+    {
+        template<class Words>
+        class basic_bitset_view;
+    }
+
+    template<class Words>
+    class detail::basic_bitset_view
     {
     public:
         class iterator
@@ -76,14 +83,21 @@ namespace givm
             }
 
         private:
-            friend class bitset_view;
-            constexpr iterator(const std::uint64_t* words, std::size_t index) noexcept : words_{ words }, index_{ index } {}
+            friend class basic_bitset_view;
+            constexpr iterator(Words words, std::size_t index) noexcept : words_{ words }, index_{ index } {}
 
-            const std::uint64_t* words_ = nullptr;
+            Words words_{};
             std::size_t index_ = 0;
         };
 
-        constexpr bitset_view() noexcept = default;
+        constexpr basic_bitset_view() noexcept = default;
+
+        constexpr basic_bitset_view(Words words, std::size_t size) noexcept
+            : words_{ words }, size_{ size } {}
+
+        template<class Other>
+        constexpr explicit basic_bitset_view(const basic_bitset_view<Other>& other) noexcept
+            : words_{ other.words_ }, size_{ other.size_ } {}
 
         constexpr std::size_t size() const noexcept { return size_; }
         constexpr bool empty() const noexcept { return size_ == 0; }
@@ -96,6 +110,17 @@ namespace givm
             return (words_[index / 64] & (std::uint64_t{ 1 } << (index % 64))) != 0;
         }
 
+    protected:
+        template<class> friend class basic_bitset_view;
+        Words words_{};
+        std::size_t size_ = 0;
+    };
+
+    class bitset_view : public detail::basic_bitset_view<const std::uint64_t*>
+    {
+    public:
+        constexpr bitset_view() noexcept = default;
+
         constexpr bitset_view take(std::size_t count) const noexcept
         {
             assert(count <= size_);
@@ -106,10 +131,7 @@ namespace givm
         template<std::size_t> friend class small_bitset;
 
         constexpr bitset_view(const std::uint64_t* words, std::size_t size) noexcept
-            : words_{ words }, size_{ size } {}
-
-        const std::uint64_t* words_ = nullptr;
-        std::size_t size_ = 0;
+            : basic_bitset_view{ words, size } {}
     };
 
     template<std::size_t InlineBits>

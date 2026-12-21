@@ -2,6 +2,7 @@
 #define GIVM_DEFINITION_TAG_MASK_HPP
 
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include "../table.hpp"
 #include "../utils/small_bitset.hpp"
@@ -33,8 +34,20 @@ namespace givm
 
     private:
         friend class tag_mask;
+        friend class definition_library;
         constexpr explicit tag_mask_view(bitset_view bits) noexcept : bits_{ bits } {}
-        bitset_view bits_;
+        constexpr tag_mask_view(const std::uint64_t* words, std::size_t size, std::size_t stride) noexcept
+            : bits_{ { words, stride }, size } {}
+
+        struct tag_words
+        {
+            const std::uint64_t* data;
+            std::size_t stride = 1;
+
+            constexpr std::uint64_t operator[](std::size_t index) const noexcept { return data[index * stride]; }
+            constexpr bool operator==(const tag_words&) const noexcept = default;
+        };
+        detail::basic_bitset_view<tag_words> bits_;
     };
 
     class tag_mask
