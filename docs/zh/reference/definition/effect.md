@@ -26,7 +26,7 @@ using preview_effect = effect<event_category::preview>;
 
 ## 注意
 
-非空入口由 [`definition_compile_context::add_normal_effect`](../executor/definition_compile_context/add_effect.md) 产生，可以用于该定义库及其副本，不能用于另一份独立编译的定义库。入口通过 [`event_category`](event_category.md) 区分类别，同类别入口可以用于不同事件与实体；调用方须通过 [`handle_context::invoke`](../executor/handle_context/invoke.md) 提供完整匹配的输入。空入口表示“不进入任何后续效果”。需要结束对局的响应可将 [`end_game`](commands/end_game.md) 编入其程序。
+非空入口由 [`definition_compile_context::add_effect<Category>`](../executor/definition_compile_context/add_effect.md) 或同类别的具名函数产生，可以用于该定义库及其副本，不能用于另一份独立编译的定义库。入口通过 [`event_category`](event_category.md) 区分类别，同类别入口可以用于不同事件与实体；无需动态输入时可直接返回入口。需要输入时，响应函数通过 [`handle_context::invoke`](../executor/handle_context/invoke.md) 提供完整匹配的输入并立即返回其结果。空入口表示“不进入任何后续效果”。需要结束对局的响应可将 [`end_game`](commands/end_game.md) 编入其程序。
 
 ## 非成员函数
 

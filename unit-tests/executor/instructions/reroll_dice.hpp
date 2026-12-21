@@ -54,7 +54,7 @@ namespace
         }
         template<class TEvent>
             requires(std::same_as<TEvent, givm::dice_added> || std::same_as<TEvent, givm::dice_removed>
-                || std::same_as<TEvent, givm::dice_converted> || std::same_as<TEvent, givm::dice_roll_preparation>)
+                || std::same_as<TEvent, givm::dice_roll_preparation>)
         static givm::normal_effect handle(const definition_type& data,
             TEvent&, givm::handle_context<givm::support_view>&, std::uint32_t = 0)
         {

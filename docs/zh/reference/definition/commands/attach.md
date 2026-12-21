@@ -46,7 +46,7 @@ struct attach
 
 在目标范围查找首个有效、定义 ID 相同的实体：
 
-- 没有匹配实体时，使用裁剪后的状态创建实体。装备替换遵守 [add_attachment](add_attachment.md) 的规则。
+- 没有匹配实体时，使用裁剪后的状态创建实体并登记 [`attachment_added`](../events/attachment_added.md)。装备替换遵守 [add_attachment](add_attachment.md) 的规则。
 - 已有匹配实体时，仅向该实体发送 [this_attachment_reapply](../events/this_attachment_reapply.md)，携带本次裁剪后的状态；响应可从自身读取原有状态。
 - 返回的响应程序完整结算后，本命令结束。未提供响应或返回空入口时，不再追加实体。多个同定义实体也只通知首个。
 

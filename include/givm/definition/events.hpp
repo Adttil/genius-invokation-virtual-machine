@@ -6,7 +6,6 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
-#include <variant>
 
 #include "../table.hpp"
 #include "../enums/action_speed.hpp"
@@ -19,7 +18,7 @@
 #include "../enums/element_aura.hpp"
 #include "../enums/elemental_dice.hpp"
 #include "../enums/elemental_reaction.hpp"
-#include "../enums/relative_player.hpp"
+#include "character_target.hpp"
 
 namespace givm
 {
@@ -88,38 +87,11 @@ namespace givm
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(dice_removed);
     };
 
-    struct dice_converted
-    {
-        static constexpr event_category category = event_category::normal;
-        const player_id player;
-        const elemental_dice from;
-        const elemental_dice to;
-        const std::uint8_t count;
-        GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(dice_converted);
-    };
-
-    struct changing_secret_points
-    {
-        static constexpr event_category category = event_category::immediate;
-        const player_id player;
-        std::int32_t delta;
-        GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(changing_secret_points);
-    };
-
-    struct secret_points_changed
-    {
-        static constexpr event_category category = event_category::normal;
-        const player_id player;
-        const std::uint32_t previous;
-        const std::uint32_t current;
-        GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(secret_points_changed);
-    };
-
     struct changing_energy
     {
         static constexpr event_category category = event_category::immediate;
         const character_id target;
-        std::int32_t delta;
+        std::int64_t delta;
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(changing_energy);
     };
 
@@ -133,9 +105,14 @@ namespace givm
     };
 
     // Action quotes. Empty target slots hold the null category.
-    using card_target_id = variant_entity_id<entity_category::null, entity_category::character, entity_category::support, entity_category::summon>;
-    using skill_target_id = variant_entity_id<entity_category::null, entity_category::character, entity_category::support, entity_category::summon>;
-    using technique_target_id = variant_entity_id<entity_category::null, entity_category::character, entity_category::support, entity_category::summon>;
+    using action_target_id = variant_entity_id<entity_category::null, entity_category::character,
+        entity_category::support, entity_category::summon>;
+    using action_targets = std::array<action_target_id, 2>;
+
+    constexpr std::size_t action_target_count(const action_targets& targets) noexcept
+    {
+        return not targets[0] ? 0 : not targets[1] ? 1 : 2;
+    }
 
     struct cost_of_switch
     {
@@ -149,7 +126,7 @@ namespace givm
     {
         static constexpr event_category category = event_category::preview;
         const hand_card_id card;
-        const std::array<card_target_id, 2> targets{};
+        const action_targets targets{};
         action_cost_requirement requirement;
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(cost_of_card);
     };
@@ -159,7 +136,7 @@ namespace givm
         static constexpr event_category category = event_category::preview;
         const skill_id skill;
         const skill_flags flags{};
-        const std::array<skill_target_id, 2> targets{};
+        const action_targets targets{};
         action_cost_requirement requirement;
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(cost_of_skill);
     };
@@ -168,7 +145,7 @@ namespace givm
     {
         static constexpr event_category category = event_category::preview;
         const attachment_id technique;
-        const std::array<technique_target_id, 2> targets{};
+        const action_targets targets{};
         action_cost_requirement requirement;
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(cost_of_technique);
     };
@@ -214,14 +191,6 @@ namespace givm
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(deck_card_discarded);
     };
 
-    struct card_candidate_chosen
-    {
-        static constexpr event_category category = event_category::normal;
-        const player_id player;
-        const definition_id<definition_category::card> definition_id;
-        GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(card_candidate_chosen);
-    };
-
     // Elemental tuning events.
     struct elemental_tuning_modification
     {
@@ -247,7 +216,7 @@ namespace givm
     {
         static constexpr event_category category = event_category::normal;
         const hand_card_id card;
-        const std::array<card_target_id, 2> targets;
+        const action_targets targets;
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(this_card_play);
     };
 
@@ -256,7 +225,7 @@ namespace givm
         static constexpr event_category category = event_category::immediate;
         const hand_card_id card;
         const definition_id<definition_category::card> definition_id;
-        const std::array<card_target_id, 2> targets;
+        const action_targets targets;
         const action_speed speed;
         bool effect_cancelled = false;
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(card_will_be_played);
@@ -267,7 +236,7 @@ namespace givm
         static constexpr event_category category = event_category::normal;
         const hand_card_id card;
         const definition_id<definition_category::card> definition_id;
-        const std::array<card_target_id, 2> targets;
+        const action_targets targets;
         const action_speed speed;
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(card_played);
     };
@@ -276,6 +245,7 @@ namespace givm
     {
         static constexpr event_category category = event_category::normal;
         const character_id current;
+        const optional_character_id previous{};
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(active_character_changed);
     };
 
@@ -286,7 +256,7 @@ namespace givm
         static constexpr event_category category = event_category::normal;
         const skill_id skill;
         const skill_flags flags{};
-        const std::array<skill_target_id, 2> targets;
+        const action_targets targets;
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(this_skill_use);
     };
 
@@ -295,7 +265,7 @@ namespace givm
         static constexpr event_category category = event_category::immediate;
         const skill_id skill;
         const skill_flags flags{};
-        const std::array<skill_target_id, 2> targets;
+        const action_targets targets;
         action_speed speed;
         bool effect_cancelled = false;
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(skill_will_be_used);
@@ -305,8 +275,7 @@ namespace givm
     {
         static constexpr event_category category = event_category::normal;
         const skill_id skill;
-        const skill_flags flags{};
-        const std::array<skill_target_id, 2> targets;
+        const action_targets targets;
         const action_speed speed;
         const bool effect_cancelled;
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(skill_used);
@@ -318,7 +287,7 @@ namespace givm
     {
         static constexpr event_category category = event_category::normal;
         const attachment_id technique;
-        const std::array<technique_target_id, 2> targets;
+        const action_targets targets;
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(this_technique_use);
     };
 
@@ -326,7 +295,7 @@ namespace givm
     {
         static constexpr event_category category = event_category::immediate;
         const attachment_id technique;
-        const std::array<technique_target_id, 2> targets;
+        const action_targets targets;
         action_speed speed;
         bool effect_cancelled = false;
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(technique_will_be_used);
@@ -336,40 +305,33 @@ namespace givm
     {
         static constexpr event_category category = event_category::normal;
         const attachment_id technique;
-        const std::array<technique_target_id, 2> targets;
+        const action_targets targets;
         const action_speed speed;
         const bool effect_cancelled;
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(technique_used);
     };
 
-    struct this_prepared_skill_use
+    struct this_action_replacement
     {
         static constexpr event_category category = event_category::normal;
         const attachment_id attachment;
+        const skill_flags flags{};
         action_speed speed = action_speed::combat;
-        GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(this_prepared_skill_use);
+        GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(this_action_replacement);
     };
 
     // Damage events.
     using damage_source_id =
         variant_entity_id<entity_category::hand_card, entity_category::deck_card, entity_category::hand_card_status, entity_category::deck_card_status, entity_category::support, entity_category::summon, entity_category::combat_status, entity_category::character, entity_category::skill, entity_category::attachment>;
 
-    enum class character_selection : std::uint8_t
+    constexpr optional_character_id skill_damage_character(damage_source_id source, damage_flags flags) noexcept
     {
-        character,
-        others,
-        all,
-        prioritized
-    };
-
-    struct relative_character_target
-    {
-        relative_player player = relative_player::self;
-        std::int32_t offset = 0;
-        character_selection selection = character_selection::character;
-    };
-
-    using damage_target = std::variant<character_id, relative_character_target>;
+        if(not flags.contains(damage_flag_bits::skill_damage)) return {};
+        if(source.holds<character_id>()) return source.get<character_id>();
+        if(source.holds<skill_id>()) return source.get<skill_id>().character_id();
+        if(source.holds<attachment_id>()) return source.get<attachment_id>().character_id();
+        return {};
+    }
 
     struct damage_preparation
     {
@@ -425,19 +387,31 @@ namespace givm
         const element first_swirlable_element = element::none;
         const element first_swirled_element = element::none;
         const element first_swirled_element_by_character_or_summon = element::none;
+        const damage_flags first_flags{};
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(after_damage);
     };
 
     // Healing events.
     using effect_source_id = variant_entity_id<entity_category::hand_card, entity_category::deck_card, entity_category::hand_card_status, entity_category::deck_card_status, entity_category::support, entity_category::summon, entity_category::combat_status, entity_category::character, entity_category::skill, entity_category::attachment>;
 
-    using healing_target = std::variant<character_id, relative_character_target>;
-
     enum class healing_kind : std::uint8_t
     {
         normal,
         prevent_defeat,
-        revive
+        revive,
+        distribution,
+        increase_max_health
+    };
+
+    struct healing_preparation
+    {
+        static constexpr event_category category = event_category::immediate;
+        const effect_source_id source;
+        const character_id target;
+        const std::uint32_t expected_value;
+        const healing_kind kind;
+        bool cancelled = false;
+        GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(healing_preparation);
     };
 
     struct healing
@@ -446,6 +420,7 @@ namespace givm
         const effect_source_id source;
         const character_id target;
         std::uint32_t value;
+        const healing_kind kind = healing_kind::normal;
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(healing);
     };
 
@@ -456,6 +431,7 @@ namespace givm
         const character_id target;
         const std::uint32_t value;
         const healing_kind kind = healing_kind::normal;
+        const std::uint32_t expected_value = value;
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(healed);
     };
 
@@ -479,6 +455,7 @@ namespace givm
         const element_application_cause cause = element_application_cause::effect;
         element_aura new_aura = element_aura::none;
         bool cancel_default_effects = false;
+        const damage_flags flags{};
         player_id source_player() const noexcept { return givm::source_player(source); }
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(elemental_reaction_will_occur);
     };
@@ -492,6 +469,7 @@ namespace givm
         const element_aura reacted_aura;
         const reaction_id reaction;
         const element_application_cause cause = element_application_cause::effect;
+        const damage_flags flags{};
         player_id source_player() const noexcept { return givm::source_player(source); }
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(after_elemental_reaction);
     };
@@ -502,6 +480,13 @@ namespace givm
         static constexpr event_category category = event_category::immediate;
         const character_id target;
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(character_will_be_defeated);
+    };
+
+    struct this_character_defeated
+    {
+        static constexpr event_category category = event_category::normal;
+        const after_damage damage;
+        GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(this_character_defeated);
     };
 
     struct character_revived
@@ -596,6 +581,13 @@ namespace givm
     struct this_attachment_remove
     {
         static constexpr event_category category = event_category::normal;
+    };
+
+    struct attachment_added
+    {
+        static constexpr event_category category = event_category::normal;
+        const attachment_id attachment;
+        GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(attachment_added);
     };
 
     struct attachment_removed

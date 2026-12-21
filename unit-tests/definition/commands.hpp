@@ -23,13 +23,13 @@ TEST_CASE("commands share runtime sequences", "[definition][command]")
     const std::array<givm::any_command, 2> static_program{
         givm::draw_cards{ .position = 0, .count = 1 }, givm::modify_combat_status_state{}
     };
-    CHECK(std::get<givm::draw_cards>(static_program.front()).count == 1);
-    CHECK(std::holds_alternative<givm::modify_combat_status_state>(static_program.back()));
+    CHECK(static_program.front().get<givm::draw_cards>().count == 1);
+    CHECK(static_program.back().holds<givm::modify_combat_status_state>());
 
     std::vector<givm::any_command> sequence;
     sequence.emplace_back(givm::draw_cards{ .position = 0, .count = 3 });
     sequence.emplace_back(givm::modify_combat_status_state{});
-    CHECK(std::get<givm::draw_cards>(sequence.front()).count == 3);
-    CHECK(std::holds_alternative<givm::modify_combat_status_state>(sequence.back()));
+    CHECK(sequence.front().get<givm::draw_cards>().count == 3);
+    CHECK(sequence.back().holds<givm::modify_combat_status_state>());
 }
 }

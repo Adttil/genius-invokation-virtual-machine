@@ -10,8 +10,7 @@
 struct damage
 {
     damage_source_id source;
-    damage_target target;
-    character_selection selection = character_selection::character;
+    character_target target;
     std::uint32_t value;
     std::uint16_t multiplier_numerator = 1;
     std::uint16_t multiplier_denominator = 1;
@@ -20,7 +19,7 @@ struct damage
 };
 ```
 
-来源可以是牌、角色、技能、召唤物等实体 ID。`target` 为角色 ID 时，以该角色为锚点，使用本对象的 `selection`；默认 `character` 只命中这个 ID。相对目标使用 [`relative_character_target`](../events/relative_character_target.md) 自己的 `selection`。
+来源可以是牌、角色、技能、召唤物等实体 ID。[`character_target`](../events/character_target.md) 同时指定定位方式和选择范围。`.target = id` 只命中该角色，`.target = { id, character_selection::others }` 选择同队其他角色。相对位置在命令执行时确定。
 
 普通目标不会自动转移到其他存活角色。同段零生命但仍 `alive` 的角色继续参与伤害计算和反应；确认击倒后跳过。明确使用 `prioritized` 才会从锚点开始按循环顺序寻找第一名 `alive && health > 0` 的角色，此选择不改变出战位置。
 

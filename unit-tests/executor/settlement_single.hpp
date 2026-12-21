@@ -67,29 +67,30 @@ namespace
     struct prepared_source
     {
         static constexpr auto category = givm::definition_category::attachment;
-        struct definition_type { call_log* log; givm::normal_effect body; };
+        struct definition_type { call_log* log; givm::normal_effect body; givm::normal_effect remove; };
         call_log* log;
         std::string_view name() const { return "SingleSettlementPreparation"; }
         definition_type compile(givm::definition_compile_context& context) const
         {
+            const auto remove = context.add_normal_effect(givm::remove_attachment{});
             if(log->switch_during_effect)
                 return { log, context.add_normal_effect(givm::modify_energy{},
                     givm::set_active_character{ .target = { givm::relative_player::self, 1 } },
-                    givm::return_response{ .index = 7 }) };
-            return { log, context.add_normal_effect(givm::modify_energy{}, givm::return_response{ .index = 7 }) };
+                    givm::return_response{ .index = 7 }), remove };
+            return { log, context.add_normal_effect(givm::modify_energy{}, givm::return_response{ .index = 7 }), remove };
         }
-        static givm::normal_effect handle(const definition_type& data, givm::this_prepared_skill_use& event,
+        static givm::normal_effect handle(const definition_type& data, givm::this_action_replacement& event,
             givm::handle_context<givm::attachment_view>& context, std::uint32_t index)
         {
             using namespace givm;
-            CHECK_FALSE(context.entity().is_valid());
+            CHECK(context.entity().is_valid());
             CHECK(event.attachment == context.entity().id());
             data.log->indices.push_back(index);
             data.log->energy.push_back(context.table()[actor].state().energy);
             if(index != 0)
             {
                 CHECK(event.speed == (data.log->switch_during_effect ? action_speed::combat : action_speed::fast));
-                return {};
+                return context.invoke(data.remove, remove_attachment_input{ context.entity().id() });
             }
             const std::vector<character_id> targets(4096, actor);
             event.speed = data.log->switch_during_effect ? action_speed::combat : action_speed::fast;
@@ -129,7 +130,7 @@ namespace
     givm::table make_table(const givm::definition_library& library, const givm::issued_id_map& ids)
     {
         givm::table table{ { .self_player = owner },
-            { .active_character = actor, .can_plunge = true }, { .active_character = opponent } };
+            { .active_character = actor, .plunging = givm::plunging_status::eligible }, { .active_character = opponent } };
         load_deck(table, library,
             { .characters = { ids.get_id<givm::definition_category::character>("SingleSettlementDriver") } },
             { .characters = { ids.get_id<givm::definition_category::character>("SingleSettlementOpponent") } });
@@ -160,7 +161,7 @@ TEST_CASE("single response retains its original event and settles before continu
     }
 }
 
-TEST_CASE("consumed prepared effect continues and preserves its selected speed", "[settlement][single-response]")
+TEST_CASE("action replacement continues and preserves its selected speed until it removes itself", "[settlement][single-response]")
 {
     call_log log{ .prepared = true };
     const auto [library, ids] = givm::test::compile_definitions_with_program(givm::compile_mode::normal,
@@ -173,7 +174,7 @@ TEST_CASE("consumed prepared effect continues and preserves its selected speed",
     CHECK(log.indices == std::vector<std::uint32_t>{ 0, 7 });
     CHECK(log.energy == std::vector<std::uint32_t>{ 0, 4096 });
     CHECK(table.state().active_player == owner);
-    CHECK(table[owner].state().can_plunge);
+    CHECK(table[owner].state().plunging == givm::plunging_status::eligible);
 }
 
 TEST_CASE("prepared combat effect keeps plunge eligibility gained by its character switch", "[settlement][single-response]")
@@ -184,7 +185,7 @@ TEST_CASE("prepared combat effect keeps plunge eligibility gained by its charact
         givm::test::with_passive_skill(driver_source{ &log }), summon_source{ &log }, prepared_source{ &log },
         givm::test::initialized_character_source{ "SingleSettlementOpponent" });
     givm::table table{ { .self_player = owner },
-        { .active_character = actor, .can_plunge = true }, { .active_character = opponent } };
+        { .active_character = actor, .plunging = givm::plunging_status::eligible }, { .active_character = opponent } };
     const auto ordinary = ids.get_id<givm::definition_category::character>("SingleSettlementOpponent");
     load_deck(table, library,
         { .characters = { ids.get_id<givm::definition_category::character>("SingleSettlementDriver"), ordinary } },
@@ -195,6 +196,6 @@ TEST_CASE("prepared combat effect keeps plunge eligibility gained by its charact
     CHECK(log.energy == std::vector<std::uint32_t>{ 0, 4096 });
     CHECK(table[owner].state().active_character == givm::character_id{ owner, 1 });
     CHECK(table.state().active_player == opponent.player_id());
-    CHECK(table[owner].state().can_plunge);
+    CHECK(table[owner].state().plunging == givm::plunging_status::eligible);
 }
 }

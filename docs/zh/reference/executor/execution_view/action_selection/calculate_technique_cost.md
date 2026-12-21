@@ -6,7 +6,7 @@
 
 ```cpp
 technique_cost_id calculate_technique_cost(const definition_library& library, const table& card_table,
-    std::span<const technique_target_id> targets = {}) const;
+    std::span<const action_target_id> targets = {}) const;
 ```
 
 对具体的使用特技选择同步报价，并返回保存该报价的标识。

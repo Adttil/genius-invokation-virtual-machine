@@ -4,7 +4,7 @@
 
 定义于头文件 `<givm/definition.hpp>`。
 
-指定伤害、治疗或充能增量修改在定位角色后选择哪些角色。相对目标通过 [`relative_character_target`](../events/relative_character_target.md) 的 `selection` 成员提供；动态伤害使用精确角色 ID 时，由 [`damage::selection`](../command_inputs/deal_damage_input.md) 提供。
+指定伤害、治疗或充能增量修改在定位角色后选择哪些角色。相对目标通过 [`relative_character_target`](../events/relative_character_target.md) 的 `selection` 成员提供；动态伤害和治疗使用具体角色 ID 时，可在构造 [`character_target`](../events/character_target.md) 时指定范围。
 
 ```cpp
 enum class character_selection : std::uint8_t

@@ -23,4 +23,4 @@ struct set_energy_input
 
 ## 注意
 
-本类型仅作为命令输入，不是可订阅的通知。命令不改变充能类型，也不发送充能变化广播。
+绝对赋值不改变充能类型，跳过增量调整。充能实际变化时登记 [`energy_changed`](../events/energy_changed.md)。

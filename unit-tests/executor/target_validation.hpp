@@ -30,8 +30,8 @@ namespace
         }
         static givm::target_validation query(const definition_type& data, const givm::card_target_validation& query)
         {
-            if(query.target_count == 0) return givm::target_validation::valid_incomplete;
-            if(query.target_count != 1) return givm::target_validation::invalid;
+            if(query.target_count() == 0) return givm::target_validation::valid_incomplete;
+            if(query.target_count() != 1) return givm::target_validation::invalid;
             const auto target = query.targets[0].template get_if<givm::entity_category::character>();
             return target != nullptr && data.target_tag && query.library[query.table[*target].definition_id()].has_tag(data.target_tag.get())
                 ? givm::target_validation::valid_complete : givm::target_validation::invalid;
@@ -55,8 +55,8 @@ namespace
         }
         static givm::target_validation query(const definition_type& data, const givm::skill_target_validation& query)
         {
-            if(query.target_count == 0) return givm::target_validation::valid_incomplete;
-            if(query.target_count != 1) return givm::target_validation::invalid;
+            if(query.target_count() == 0) return givm::target_validation::valid_incomplete;
+            if(query.target_count() != 1) return givm::target_validation::invalid;
             const auto target = query.targets[0].template get_if<givm::entity_category::character>();
             return target != nullptr && data.target_tag && query.library[query.table[*target].definition_id()].has_tag(data.target_tag.get())
                 ? givm::target_validation::valid_complete : givm::target_validation::invalid;
@@ -121,8 +121,8 @@ TEST_CASE("action target queries can inspect target definition tags", "[action][
     CHECK(action.card_targets_validate(library, table, 0) == givm::target_validation::valid_incomplete);
     CHECK(action.skill_targets_validate(library, table, 0) == givm::target_validation::valid_incomplete);
 
-    const std::array<givm::card_target_id, 1> allowed{ givm::character_id{ givm::player_id{ 0 }, 0 } };
-    const std::array<givm::card_target_id, 1> rejected{ givm::character_id{ givm::player_id{ 0 }, 1 } };
+    const std::array<givm::action_target_id, 1> allowed{ givm::character_id{ givm::player_id{ 0 }, 0 } };
+    const std::array<givm::action_target_id, 1> rejected{ givm::character_id{ givm::player_id{ 0 }, 1 } };
     CHECK(action.card_targets_validate(library, table, 0, allowed) == givm::target_validation::valid_complete);
     CHECK(action.card_targets_validate(library, table, 0, rejected) == givm::target_validation::invalid);
     CHECK(action.skill_targets_validate(library, table, 0, allowed) == givm::target_validation::valid_complete);

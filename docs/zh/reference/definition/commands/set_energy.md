@@ -57,7 +57,7 @@ struct set_energy_error;
 
 最终写入的 `energy` 为 `min(value, max_energy)`，上限取自命令执行时的角色状态。命令不改变 `energy_tag`，操作普通充能还是替代充能由定义自行决定。
 
-命令只修改牌桌，不发送 [`changing_energy`](../events/changing_energy.md) 或 [`energy_changed`](../events/energy_changed.md)，也不产生专门的观察现场。技能使用不会自动增加充能，需要在技能效果程序中显式安排本命令或 [`modify_energy`](modify_energy.md)。
+绝对赋值跳过 [`changing_energy`](../events/changing_energy.md)，实际改变充能时向当前段登记 [`energy_changed`](../events/energy_changed.md)。技能使用不会自动增加充能，需要在技能效果程序中显式安排本命令或 [`modify_energy`](modify_energy.md)。
 
 ## 示例
 

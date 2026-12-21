@@ -20,7 +20,7 @@ using program_input_error_reason = std::variant<program_input_count_mismatch,
 struct program_input_count_mismatch;
 ```
 
-程序需要的输入对象数量与提交数量不同。
+程序需要的输入对象数量与提交数量不同。未调用 `invoke` 而直接返回需要输入的效果时，提交数量按零处理。
 
 | 名称 | 类型 | 说明 |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ struct program_input_type_mismatch;
 | `command_index` | `std::size_t` | 对应命令在该响应程序中的索引，从零开始；固定参数命令也计入 |
 | `command` | `std::string` | 对应命令名称 |
 | `expected` | `std::string` | 所需输入类型的名称 |
-| `actual` | `std::string` | 实际输入类型的名称，或无法取得 variant 值的说明 |
+| `actual` | `std::string` | 实际输入类型的名称 |
 
 ### `repeated_program_invocation`
 
@@ -71,13 +71,14 @@ struct invalid_response_index;
 enum class invalid_effect;
 ```
 
-不能在当前定义库中使用的程序入口。
+提交的入口无效，或返回的入口与已提交入口不符。
 
 | | |
 | --- | --- |
 | `null_entry` | 向 `invoke` 传入空入口 |
 | `different_library` | 入口来自另一份独立编译的定义库 |
 | `unknown_entry` | 当前定义库不能识别该入口 |
+| `unexpected_return` | 已调用 `invoke`，却从响应返回了其他入口或空入口 |
 
 定义库复制保留入口的对应关系，因此原库的入口可以在其副本中使用。独立重新编译的库即使内容相同，也不能混用入口。
 

@@ -27,6 +27,8 @@
 | [`fixed_defer_program_input`](definition/fixed_defer_program_input.md) | 固定延迟命令的编译用参数 |
 | [`history_scalar_field<T>`](definition/history_summary.md#类) | 历史摘要的标量字段描述 |
 | [`history_array_field<T>`](definition/history_summary.md#类) | 历史摘要的数组字段描述 |
+| [`history_field_descriptor`](definition/history_summary.md#动态字段描述) | 保存标量或数组字段描述 |
+| [`any_command`](definition/any_command.md) | 保存任意一种核心命令 |
 
 ### 名称、ID 与标签
 
@@ -53,8 +55,7 @@
 | --- | --- |
 | [`source_add_error`](definition/source_add_error.md) | 定义源登记诊断的 variant |
 | [`source_preparation_error`](definition/source_preparation_error.md) | 定义选择及 ID 准备诊断的 variant |
-| [`history_field_descriptor`](definition/history_summary.md#类型别名) | 历史摘要字段描述的 variant |
-| [`any_command`](definition/any_command.md) | 核心命令 variant |
+| [`history_summary_layout`](definition/history_summary.md#类型别名) | 一项历史摘要的字段描述列表 |
 | [`definition_data`](definition/definition_data.md) | 已编译定义的数据对象 |
 | [`handle_fn_t`](definition/handle_fn_t.md) | 统一的事件响应函数指针类型 |
 

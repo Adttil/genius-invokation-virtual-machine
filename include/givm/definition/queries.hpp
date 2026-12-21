@@ -96,8 +96,9 @@ namespace givm
         hand_card_view card;
         const givm::table& table;
         const definition_library& library;
-        std::array<card_target_id, 2> targets;
-        std::size_t target_count;
+        action_targets targets{};
+
+        constexpr std::size_t target_count() const noexcept { return action_target_count(targets); }
     };
 
     struct card_equipment_target_validation
@@ -115,8 +116,9 @@ namespace givm
         skill_view skill;
         const givm::table& table;
         const definition_library& library;
-        std::array<skill_target_id, 2> targets;
-        std::size_t target_count;
+        action_targets targets{};
+
+        constexpr std::size_t target_count() const noexcept { return action_target_count(targets); }
     };
 
     struct technique_target_validation
@@ -126,8 +128,9 @@ namespace givm
         attachment_view technique;
         const givm::table& table;
         const definition_library& library;
-        std::array<technique_target_id, 2> targets;
-        std::size_t target_count;
+        action_targets targets{};
+
+        constexpr std::size_t target_count() const noexcept { return action_target_count(targets); }
     };
 
     constexpr character_state query_default(const character_initial_state&) noexcept
@@ -185,7 +188,7 @@ namespace givm
 
     constexpr target_validation query_default(const card_target_validation& query) noexcept
     {
-        return query.target_count == 0 ? target_validation::valid_complete : target_validation::invalid;
+        return query.target_count() == 0 ? target_validation::valid_complete : target_validation::invalid;
     }
 
     constexpr bool query_default(const card_equipment_target_validation&) noexcept
@@ -195,7 +198,7 @@ namespace givm
 
     constexpr target_validation query_default(const skill_target_validation& query) noexcept
     {
-        return query.target_count == 0 ? target_validation::valid_complete : target_validation::invalid;
+        return query.target_count() == 0 ? target_validation::valid_complete : target_validation::invalid;
     }
     constexpr action_cost_requirement query_default(const technique_initial_cost&) noexcept
     {
@@ -204,7 +207,7 @@ namespace givm
 
     constexpr target_validation query_default(const technique_target_validation& query) noexcept
     {
-        return query.target_count == 0 ? target_validation::valid_complete : target_validation::invalid;
+        return query.target_count() == 0 ? target_validation::valid_complete : target_validation::invalid;
     }
 
 }

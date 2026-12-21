@@ -31,7 +31,7 @@ struct defer_program
 
 ## 注意
 
-`defer_program{}` 消费一个动态输入，通过 [`defer_invoke`](../defer_invoke.md) 同时提供目标入口和参数，例如 `context.invoke(parent, defer_invoke(child, input_a, input_b))`。
+`defer_program{}` 消费一个动态输入，通过 [`defer_invoke`](../defer_invoke.md) 同时提供目标入口和参数，例如 `return context.invoke(parent, defer_invoke(child, input_a, input_b));`。
 
 固定形式为 `defer_program{fixed_defer_invoke(child, input_a, input_b)}`。它不消费父程序的输入；编译时检查参数的数量、类型、顺序和嵌套关系，再复制目标入口和全部参数字节，之后不再依赖命令对象。不需要参数时使用 `fixed_defer_invoke(child)`。固定和动态形式均整体指定入口与参数。
 
@@ -43,9 +43,9 @@ struct defer_program
 
 ## 编译检查
 
-`defer_program_error` 包含 `reason cause`，其中 `reason::dynamic_input_in_root` 表示初始化或回合根程序采用了动态形式。根程序仅能使用固定形式；目标程序本身可以需要参数，只要已经通过 `defer_invoke` 完整提供。
+`defer_program_error` 包含 `reason cause`，其中 `reason::dynamic_input_in_root` 表示初始化或回合根程序采用了动态形式。根程序仅能使用固定形式，目标程序所需参数通过 `fixed_defer_invoke` 完整提供。
 
-未定义 `NDEBUG` 时，还检查固定目标入口及参数，包括嵌套延迟参数。不匹配时返回 [`fixed_program_input_error`](../../executor/compile_error_reason.md)，而不是等到延迟程序执行时才报告。
+Debug 和 Release 编译均检查固定入口及参数，包括嵌套延迟参数。不匹配时返回 [`fixed_program_input_error`](../../executor/fixed_program_input_error.md)。响应时的动态输入仅在 Debug 的 [`invoke`](../../executor/handle_context/invoke.md) 中检查，失败时抛出 [`program_input_error`](../../executor/program_input_error.md)。
 
 ## 示例
 

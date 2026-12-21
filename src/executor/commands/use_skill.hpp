@@ -5,7 +5,6 @@
 
 #include <vector>
 
-#include <algorithm>
 #include <utility>
 
 #include "../broadcast.hpp"
@@ -18,6 +17,18 @@
 
 namespace givm::detail
 {
+    inline void begin_character_skill(player_state& state)
+    {
+        state.plunging = state.plunging == plunging_status::eligible
+            ? plunging_status::consuming : plunging_status::none;
+    }
+
+    inline void finish_character_skill(player_state& state)
+    {
+        if(state.plunging == plunging_status::consuming) state.plunging = plunging_status::consumed;
+        else if(state.plunging == plunging_status::consumed) state.plunging = plunging_status::none;
+    }
+
     template<bool ActionSelection>
     inline execution_state finish_skill_effect(
         const definition_library& library, unrestricted_table& table,
@@ -27,6 +38,7 @@ namespace givm::detail
         pop_single_response<this_skill_use, skill_id>(context);
         const auto event = get<0>(context.stack().top<skill_used>());
         context.stack().pop<skill_used>();
+        finish_character_skill(table[event.skill.character_id().player_id()].state());
         append_event_record(context, event);
         if constexpr(ActionSelection) context.stack().push(event.speed);
         return context.advance(response_extent<this_skill_use>);
@@ -45,18 +57,39 @@ namespace givm::detail
             throw command_input_error{ "use_skill", invalid_enum_argument{ "speed", static_cast<std::size_t>(event.speed) } };
 #endif
         pop_broadcast<skill_will_be_used>(context);
-        if constexpr(ActionSelection)
-        {
-            if(event.speed == action_speed::combat) table[event.skill.character_id().player_id()].state().can_plunge = false;
-        }
+        begin_character_skill(table[event.skill.character_id().player_id()].state());
+        const auto flags = library.using_skill_flags(std::as_const(table)[event.skill]);
         context.advance(response_extent<skill_will_be_used>);
         context.stack().push(skill_used{
-            .skill = event.skill, .flags = event.flags, .targets = event.targets, .speed = event.speed,
+            .skill = event.skill, .targets = event.targets, .speed = event.speed,
             .effect_cancelled = event.effect_cancelled
         });
-        prepare_single_response(this_skill_use{ .skill = event.skill, .flags = event.flags, .targets = event.targets },
+        prepare_single_response(this_skill_use{ .skill = event.skill, .flags = flags, .targets = event.targets },
             event.skill, table, context, context.position(), false, not event.effect_cancelled);
         return finish_skill_effect<ActionSelection>(library, table, context, random);
+    }
+
+    inline optional_skill_id resolve_skill(const definition_library& library, const unrestricted_table& table,
+        const use_skill_input& input)
+    {
+        const auto player = input.source.player_id();
+        const auto active = table[player].state().active_character;
+        if(not active) return {};
+        const auto character = table[*active];
+        if(not character.state().alive || library.is_controlled(character)) return {};
+        if(input.source.holds<skill_id>())
+        {
+            const auto id = input.source.get<skill_id>();
+            if(id.character_id() != *active || not table[id]) return {};
+            return id;
+        }
+        for(auto skill : character.skills())
+        {
+            if(input.definition ? skill.definition_id() == *input.definition
+                : library.skill_flags(skill.definition_id()).contains(skill_flag_bits::normal_attack))
+                return skill.id();
+        }
+        return {};
     }
 
     template<bool Fixed>
@@ -64,52 +97,41 @@ namespace givm::detail
         const definition_library& library, unrestricted_table& table,
         execution_context& context, random_fn& random)
     {
+        use_skill_input input;
         if constexpr(Fixed)
         {
             const auto& command = context.instruction_data<1, use_skill>(library);
 #ifndef NDEBUG
             debug_validate_entity(table, table.state().self_player.get(), "use_skill", "self_player");
 #endif
-            const auto player = command.player == relative_player::self
+            input.source = command.player == relative_player::self
                 ? table.state().self_player.get() : other_player(table.state().self_player.get());
+            input.definition = command.definition;
             context.advance(instruction_extent<1, use_skill>);
-            const auto character = table[player].state().active_character;
-            if(not character) return context.advance(response_extent<skill_will_be_used>
-                + response_extent<this_skill_use>);
-#ifndef NDEBUG
-            debug_validate_entity(table, *character, "use_skill", "active_character");
-#endif
-            auto skills = table[*character].skills();
-            const auto found = std::ranges::find_if(skills,
-                [&](const auto skill) { return skill.definition_id() == command.definition.get<definition_category::skill>(); });
-            if(found == skills.end()) return context.advance(response_extent<skill_will_be_used>
-                + response_extent<this_skill_use>);
-            prepare_broadcast(library, skill_will_be_used{
-                .skill = (*found).id(), .flags = library.skill_flags(command.definition.get<definition_category::skill>()),
-                .targets = {}, .speed = action_speed::fast
-            }, table, context.stack(), context.position());
         }
         else
         {
-            const auto effect = get<0>(context.stack().top<use_skill_input>());
+            input = get<0>(context.stack().top<use_skill_input>());
 #ifndef NDEBUG
-            debug_validate_entity(table, effect.skill, "use_skill", "skill");
-            if(table[effect.skill.character_id().player_id()].state().active_character != effect.skill.character_id())
-                throw command_input_error{ "use_skill", invalid_entity_relation{ "skill", invalid_entity_relation::reason::inactive_character } };
+            debug_validate_entity(table, input.source, "use_skill", "source", true);
+            if(input.definition) debug_validate_definition(library, *input.definition, "use_skill", "definition");
 #endif
             context.stack().pop<use_skill_input>();
             context.enter_next();
-            GIVM_ASSERT(table[effect.skill.character_id().player_id()].state().active_character == effect.skill.character_id());
-            prepare_broadcast(library, skill_will_be_used{
-                .skill = effect.skill, .flags = effect.flags, .targets = effect.targets, .speed = action_speed::fast
-            }, table, context.stack(), context.position());
         }
+        const auto skill = resolve_skill(library, table, input);
+        if(not skill || not library[table[*skill].definition_id()].can_handle<this_skill_use, entity_category::skill>())
+            return context.advance(response_extent<skill_will_be_used> + response_extent<this_skill_use>);
+        prepare_broadcast(library, skill_will_be_used{
+            .skill = *skill, .flags = library.using_skill_flags(std::as_const(table)[*skill]),
+            .targets = input.targets, .speed = action_speed::fast
+        }, table, context.stack(), context.position());
         return broadcast_skill_will_be_used<false>(library, table, context, random);
     }
 
     inline void compile(program_writer& writer, const givm::use_skill& command, compile_mode)
     {
-        if(command.definition)
+        if(command.definition || command.normal_attack)
         {
             writer.write(execute_fn{ prepare_skill_command<true> });
             writer.write(command);
@@ -127,7 +149,7 @@ namespace givm::detail
     {
         using reason = use_skill::error_type::reason;
         std::vector<use_skill::error_type> errors;
-        if(not command.definition)
+        if(not command.definition && not command.normal_attack)
         {
             if(kind != program_kind::response)
                 errors.push_back({ .cause = reason::dynamic_input_in_root });
@@ -135,7 +157,9 @@ namespace givm::detail
         }
         if(command.player != relative_player::self && command.player != relative_player::opponent)
             errors.push_back({ .cause = reason::invalid_player, .value = static_cast<std::size_t>(command.player) });
-        if(command.definition.get<definition_category::skill>().value() >= context.definition_count<definition_category::skill>())
+        if(command.definition && command.normal_attack)
+            errors.push_back({ .cause = reason::conflicting_skill_selection });
+        if(command.definition && command.definition.get<definition_category::skill>().value() >= context.definition_count<definition_category::skill>())
             errors.push_back({ .cause = reason::invalid_definition, .value = command.definition.get<definition_category::skill>().value(), .limit = context.definition_count<definition_category::skill>() });
         return errors;
     }
@@ -148,7 +172,7 @@ namespace givm::detail
     template<class TInputTypes>
     constexpr std::size_t input_marker(const use_skill& command) noexcept
     {
-        return not command.definition ? TInputTypes::template index_of<use_skill::input_type>() : std::size_t(-1);
+        return not command.definition && not command.normal_attack ? TInputTypes::template index_of<use_skill::input_type>() : std::size_t(-1);
     }
 }
 

@@ -4,7 +4,7 @@
 
 对照基线为 `b3d6c50`。旧记录的 Context/栈 ABI 称法、源对象生命周期概括、逻辑编译步骤与实际写入顺序在相应位置标明差异。持久化一节记录上层格式的设计方向，不声称核心已经提供现成序列化器。
 
-当前模块边界：definition 保留定义源协议、源库、source view、ID 准备、command、命令 variant、事件与程序入口；executor 提供最终编译的非成员 `givm::compile`，并拥有完整的编译上下文及编译后的定义库。source 协议只需前置声明上下文，程序入口则由 definition 提供完整类型；定义拓展者通过 `definition_source.hpp` 取得完整编译与响应上下文，整库编译通过 `compile.hpp` 使用。入口索引的生成与解释仍由 executor 负责。本文的 `source.compile(context)` 始终指单项源的编译操作，整库编译则通过 `compile(source_library, ...)` 调用。
+当前模块边界：definition 保留定义源协议、源库、source view、ID 准备、命令、`any_command`、事件与程序入口；executor 提供最终编译的非成员 `givm::compile`，并拥有完整的编译上下文及编译后的定义库。source 协议只需前置声明上下文，程序入口则由 definition 提供完整类型；定义拓展者通过 `definition_source.hpp` 取得完整编译与响应上下文，整库编译通过 `compile.hpp` 使用。入口索引的生成与解释仍由 executor 负责。本文的 `source.compile(context)` 始终指单项源的编译操作，整库编译则通过 `compile(source_library, ...)` 调用。
 
 definition source 是一个描述单项游戏规则的 C++ 对象。它可以代表一张卡牌、一个角色、一种状态、一个召唤物或其他一种 definition。核心先读取它的身份与依赖，再调用它编译出不可变的 definition；对局执行规则时只读取编译结果，不再调用原 source 对象。原记录由此概括“source 仍需保持存活，因为源库和编译库可以保存由它提供的非拥有字符串视图”；源对象、字符存储和编译结果的具体拥有边界在下文“注册与生命周期”中分别核对。
 
@@ -214,7 +214,7 @@ template<class... TCommands>
 normal_effect add_normal_effect(TCommands&&... commands);
 ```
 
-`commands` 可为异构 tuple-like、同构 input range、包含 `any_command` 的范围，或直接提供零个及多个命令。头文件包装将命令统一为 `span<const any_command>`，非模板后端在 cpp 中逐项检查和编译，不保存调用方序列或元素引用。编译及编译前允许类型擦除与动态分派；游戏执行仍使用编译出的 opcode，不遍历命令 variant。入口不绑定外层事件类型，所需输入由具体命令值按执行顺序确定；不消费响应输入的命令不占输入位置，编译后入口的输入数量、类型和顺序固定。
+`commands` 可为异构 tuple-like、同构 input range、包含 `any_command` 的范围，或直接提供零个及多个命令。头文件包装将命令统一为 `span<const any_command>`，非模板后端在 cpp 中逐项检查和编译，不保存调用方序列或元素引用。编译及编译前允许类型擦除与动态分派；游戏执行仍使用编译出的 opcode，不遍历 `any_command` 序列。入口不绑定外层事件类型，所需输入由具体命令值按执行顺序确定；不消费响应输入的命令不占输入位置，编译后入口的输入数量、类型和顺序固定。
 
 响应源通过 `context.invoke` 准备一次调用的完整输入。每条动态命令消费一个由 `input_type` 指定的输入帧，固定模式不占输入位置；程序末尾自动返回。Debug 编译记录输入类型标记、对应命令下标以及源和程序位置。调用写入前检查入口、提交方式、重复调用、数量、具体类型与顺序；数组长度不参与类型匹配。失败以 `program_input_error` 报告，Release 移除诊断元数据与检查。输入类型列表从命令的 `input_type` 自动生成，仅固定命令不参与；字段相符的事件可显式别名复用。动态适配器通过 `pack_inputs`、`concat_inputs` 准备并提交拥有型 `program_inputs`，由 C++ 包装提供同样的检查，无需脚本自行处理元数据。
 
@@ -280,7 +280,7 @@ static normal_effect handle(
     handle_context<TEntityView>& context, std::uint32_t = 0);
 ```
 
-`TDefinition` 必须为本源 `compile` 的返回类型。`context.entity()` 是当前响应者，`event` 是本次事件，`context.table()` 只读，通过 `context.random()` 取得随机值，通过 `context.invoke(...)` 提交后续效果。末尾编号表示当前是该实体对本事件的哪次响应，首次为 0。返回类型必须为 `normal_effect`；无后续效果时返回空入口，需要后续操作时一次性提交全部输入并立即返回 `invoke` 的结果。
+`TDefinition` 必须为本源 `compile` 的返回类型。`context.entity()` 是当前响应者，`event` 是本次事件，`context.table()` 与 `context.library()` 只读，通过 `context.random()` 取得随机值，通过 `context.invoke(...)` 提交后续效果。末尾编号表示当前是该实体对本事件的哪次响应，首次为 0。返回类型必须为 `normal_effect`；无后续效果时返回空入口，无动态输入时可直接返回入口，需要动态输入时一次性提交全部输入并立即返回 `invoke` 的结果。
 
 响应类别由事件的 `static constexpr event_category category` 指定。普通和立即响应接收编号，预览响应没有编号。`handle_context<TEntity, Category>` 仅接受同类别效果，统一通过 `invoke(entry, inputs...)` 提交；预览上下文自动缓存输入，且没有随机源接口。类别在编译期确定，不保留运行期方式字段。
 

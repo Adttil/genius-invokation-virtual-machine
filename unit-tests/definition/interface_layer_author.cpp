@@ -32,7 +32,7 @@ namespace givm_test::interface_layers
             static givm::target_validation query(const definition_type&, const givm::skill_target_validation& query)
             {
                 const auto cost = query.library[query.skill.definition_id()].query(givm::skill_initial_cost{});
-                return query.target_count == 0 && cost.energy == 1
+                return query.target_count() == 0 && cost.energy == 1
                     && query.table[query.skill.character().id()].state().energy == 2
                     ? givm::target_validation::valid_complete : givm::target_validation::invalid;
             }

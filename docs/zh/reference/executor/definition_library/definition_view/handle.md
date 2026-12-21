@@ -37,6 +37,8 @@ preview_effect handle(TEvent& event, preview_handle_context<TView>& context) con
 
 响应返回的后续效果入口；没有后续效果时为空入口。
 
+返回入口的调试检查与 [`definition_library::handle`](../handle.md#调试检查) 相同。
+
 ## 注意
 
 [`can_handle<TEvent, TView>()`](can_handle.md) 须为 `true`。实体、牌桌与定义视图须使用配套定义库，响应者遵守[定义源协议](../../../definition/source_protocol.md)中的调用与输入约定。

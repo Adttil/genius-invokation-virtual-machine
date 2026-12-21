@@ -38,7 +38,10 @@ namespace givm
         return {};
     }
 
-    using set_active_character_input = active_character_changed;
+    struct set_active_character_input
+    {
+        character_id current;
+    };
 
     struct set_active_character
     {

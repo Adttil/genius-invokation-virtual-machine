@@ -34,12 +34,12 @@ constexpr bool query_default(const card_equipment_target_validation&) noexcept;
 | [`attachment_state_limit`](queries/attachment_state_limit.md) | `attachment_state`，两个字段均为 `UINT32_MAX`。 |
 | [`character_initial_skill`](queries/character_initial_skill.md) | 无效 ID，表示没有初始技能。 |
 | [`skill_initial_cost`](queries/skill_initial_cost.md) | 零骰子、零充能费用，行动速度为 `action_speed::combat`。 |
-| [`skill_target_validation`](queries/skill_target_validation.md) | `target_count == 0` 时为 `valid_complete`，否则为 `invalid`。 |
+| [`skill_target_validation`](queries/skill_target_validation.md) | `target_count() == 0` 时为 `valid_complete`，否则为 `invalid`。 |
 | [`technique_initial_cost`](queries/technique_initial_cost.md) | 零骰子、零充能费用，行动速度为 `action_speed::combat`。 |
-| [`technique_target_validation`](queries/technique_target_validation.md) | `target_count == 0` 时为 `valid_complete`，否则为 `invalid`。 |
+| [`technique_target_validation`](queries/technique_target_validation.md) | `target_count() == 0` 时为 `valid_complete`，否则为 `invalid`。 |
 | [`card_initial_state`](queries/card_initial_state.md) | `card_state{}`：零骰子、零充能费用，行动速度为 `action_speed::fast`，允许元素调和。 |
 | [`card_state_modification`](queries/card_state_modification.md) | 不修改传入状态。 |
-| [`card_target_validation`](queries/card_target_validation.md) | `target_count == 0` 时为 `valid_complete`，否则为 `invalid`。 |
+| [`card_target_validation`](queries/card_target_validation.md) | `target_count() == 0` 时为 `valid_complete`，否则为 `invalid`。 |
 | [`card_equipment_target_validation`](queries/card_equipment_target_validation.md) | `false`。 |
 
 ## 注意

@@ -49,10 +49,8 @@ struct add_attachment
 attachment 定义的 `weapon`、`artifact`、`talent`、`technique` 标签分别表示武器、圣遗物、天赋和特技；没有这些标签时为普通附属实体。这些类别标签互斥，由定义源保证。
 
 - 普通附属实体直接追加，同一定义可有多个独立实体。
-- 装备类别已被占用时，先移除旧装备，再广播 [attachment_removed](../events/attachment_removed.md)。
-- 离场响应若另行安装同类装备，会继续移除当前占用者，完成其离场响应后再创建本次装备。
-
-若旧装备离场响应使目标获得免控保护，而本次新装备带 `control` 标签，则停止后续添加；已经完成的旧装备移除不撤销。
+- 装备类别已被占用时，先移除旧装备并登记 [`attachment_removed`](../events/attachment_removed.md)。
+- 创建后登记 [`attachment_added`](../events/attachment_added.md)。旧装备的离场响应在结算时执行，此时新装备已经创建。
 
 同类装备至多保留一个。武器类型用 `sword`、`claymore`、`polearm`、`bow` 或 `catalyst` 标签表示，这些标签互斥；角色状态提供允许的武器类型掩码，实际用牌条件由卡牌定义决定。
 

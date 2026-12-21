@@ -21,7 +21,8 @@ namespace givm
             invalid_source_player,
             invalid_source_selection,
             invalid_target_player,
-            invalid_target_selection
+            invalid_target_selection,
+            invalid_kind
         };
 
         reason cause;
@@ -43,6 +44,8 @@ namespace givm
             return "heal: target.player must be self or opponent; got " + std::to_string(error.value);
         case reason::invalid_target_selection:
             return "heal: target.selection must be character, others or all; got " + std::to_string(error.value);
+        case reason::invalid_kind:
+            return "heal: invalid healing kind " + std::to_string(error.value);
         }
         return {};
     }
@@ -52,7 +55,7 @@ namespace givm
         struct item
         {
             effect_source_id source;
-            healing_target target;
+            character_target target;
             std::uint32_t value;
             healing_kind kind = healing_kind::normal;
         };

@@ -8,7 +8,7 @@
 template<class TRandom>
 execution_state use_technique(
     const definition_library& library, table& card_table, TRandom& random_source,
-    const dice_counts& paid_dice, std::span<const technique_target_id> targets = {}
+    const dice_counts& paid_dice, std::span<const action_target_id> targets = {}
 ) const;
 ```
 

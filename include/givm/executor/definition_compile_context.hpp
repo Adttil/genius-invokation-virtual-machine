@@ -161,9 +161,9 @@ namespace givm
             const auto* field = find_history_field(name);
             if(field)
             {
-                if(const auto* key = std::get_if<history_field_key<T>>(field)) return *key;
+                if(const auto* key = field->get_if<T>()) return *key;
                 report(history_field_type_mismatch{ current_summary_name(), std::string{ name }, detail::history_type_name<T>(),
-                    std::visit([](auto key) { return detail::history_type_name<typename decltype(key)::value_type>(); }, *field) });
+                    field->visit([](auto key) { return detail::history_type_name<typename decltype(key)::value_type>(); }) });
             }
             return history_field_key<T>{ 0, std::is_unbounded_array_v<T> ? 0 : 1 };
         }
@@ -172,10 +172,10 @@ namespace givm
         {
             const auto result = find_history_value(summary, name);
             if(not result.first) return history_value_key<bool>{ 0 };
-            return std::visit([&](auto key) -> dynamic_history_value
+            return result.first->visit([&](auto key) -> dynamic_history_value
             {
                 return history_value_key<typename decltype(key)::value_type>{ key.offset() + result.second, key.count() };
-            }, *result.first);
+            });
         }
 
         template<class T>
@@ -184,10 +184,10 @@ namespace givm
             const auto result = find_history_value(summary, name);
             if(result.first)
             {
-                if(const auto* key = std::get_if<history_field_key<T>>(result.first))
+                if(const auto* key = result.first->get_if<T>())
                     return history_value_key<T>{ key->offset() + result.second, key->count() };
                 report(history_field_type_mismatch{ std::string{ summary }, std::string{ name }, detail::history_type_name<T>(),
-                    std::visit([](auto key) { return detail::history_type_name<typename decltype(key)::value_type>(); }, *result.first) });
+                    result.first->visit([](auto key) { return detail::history_type_name<typename decltype(key)::value_type>(); }) });
             }
             return history_value_key<T>{ 0, std::is_unbounded_array_v<T> ? 0 : 1 };
         }

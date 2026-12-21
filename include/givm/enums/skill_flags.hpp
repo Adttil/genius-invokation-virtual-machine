@@ -26,6 +26,11 @@ namespace givm
         {
             return (bits_ & static_cast<std::uint8_t>(bit)) != 0;
         }
+        [[nodiscard]] constexpr bool is_character_skill() const noexcept
+        {
+            return contains(skill_flag_bits::normal_attack) || contains(skill_flag_bits::elemental_skill)
+                || contains(skill_flag_bits::elemental_burst);
+        }
         constexpr void set(skill_flag_bits bit) noexcept { bits_ |= static_cast<std::uint8_t>(bit); }
         constexpr void reset(skill_flag_bits bit) noexcept { bits_ &= static_cast<std::uint8_t>(~static_cast<std::uint8_t>(bit)); }
 

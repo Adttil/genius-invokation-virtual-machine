@@ -8,7 +8,7 @@
 template<class TRandom>
 execution_state play_card(
     const definition_library& library, table& card_table, TRandom& random_source,
-    std::size_t card_index, const dice_counts& paid_dice, std::span<const card_target_id> targets = {}
+    std::size_t card_index, const dice_counts& paid_dice, std::span<const action_target_id> targets = {}
 ) const;
 ```
 

@@ -5,11 +5,20 @@
 定义于头文件 `<givm/definition.hpp>`
 
 ```cpp
-using use_skill_input = this_skill_use;
+struct use_skill_input
+{
+    variant_entity_id<entity_category::skill, entity_category::player> source;
+    optional_skill_definition_id definition{};
+    action_targets targets{};
+};
 ```
 
-直接使用技能的动态输入。技能必须属于当前出战角色；命令不支付技能费用。 配合 [`use_skill`](../commands/use_skill.md) 和 [`handle_context::invoke`](../../executor/handle_context/invoke.md) 使用。
+[`use_skill`](../commands/use_skill.md) 的动态输入。`source` 为 `skill_id` 时直接选择这个技能实体，忽略 `definition`。`source` 为 `player_id` 时，按命令执行时该方的出战角色选技。给出 `definition` 时选首个匹配定义的技能，省略时选首个普通攻击。`targets` 的空槽表示未选目标。
 
-## 注意
+例如，已知技能实体 `skill`、玩家 `player` 及技能定义 `definition` 时，可以分别构造以下输入。
 
-本类型是 [`this_skill_use`](../events/this_skill_use.md) 的别名，成员及其限定与该事件相同。`use_skill::input_type` 指向此类型，响应可以用别名或原事件类型构造输入；将它用于输入不会单独触发广播，结算与通知仍由命令决定。
+```cpp
+givm::use_skill_input direct{ .source = skill };
+givm::use_skill_input by_definition{ .source = player, .definition = definition };
+givm::use_skill_input normal{ .source = player };
+```

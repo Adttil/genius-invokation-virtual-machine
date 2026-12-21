@@ -39,7 +39,7 @@ enum class damage_flag_bits : std::uint16_t
 
 这些标志彼此独立，可以组合。设置技能分类位不会自动设置 `skill_damage`。定义源应按规则明确提供本次伤害需要的全部标志。[`after_damage`](../definition/events/after_damage.md) 合并本次结算中同一目标各次命中的标志。
 
-[`this_prepared_skill_use`](../definition/events/this_prepared_skill_use.md) 的直接伤害由定义源显式设置 `prepared_skill`。执行准备技能不会自动给后续伤害添加此标志，也不会因此产生普通技能或特技的使用通知。
+[`this_action_replacement`](../definition/events/this_action_replacement.md) 的直接伤害由定义源显式设置 `prepared_skill`。执行准备技能不会自动给后续伤害添加此标志，也不会因此产生普通技能或特技的使用通知。
 
 普通攻击、元素战技和元素爆发标志描述本次命中的性质，可在 [`damage_preparation`](../definition/events/damage_preparation.md) 中修改。它们不改变实际使用的技能，也不改写 [`skill_will_be_used`](../definition/events/skill_will_be_used.md) 或 [`skill_used`](../definition/events/skill_used.md) 中的技能身份。
 

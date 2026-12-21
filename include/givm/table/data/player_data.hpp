@@ -12,6 +12,7 @@
 
 #include "../../enums/elemental_dice.hpp"
 #include "../../enums/elemental_reaction.hpp"
+#include "../../enums/plunging_status.hpp"
 #include "../../utils/debug.hpp"
 #include "../entity_id.hpp"
 #include "../entity_fwd.hpp"
@@ -32,7 +33,8 @@ namespace givm
         std::uint32_t hand_limit = 10;
         std::uint32_t summon_limit = 4;
         std::uint32_t support_limit = 4;
-        bool can_plunge = false;
+        bool can_charge = false;
+        plunging_status plunging = plunging_status::none;
     };
 }
 

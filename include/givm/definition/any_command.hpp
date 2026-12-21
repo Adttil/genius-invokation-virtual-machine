@@ -2,6 +2,8 @@
 #define GIVM_DEFINITION_ANY_COMMAND_HPP
 
 #include <cstddef>
+#include <type_traits>
+#include <utility>
 #include <variant>
 
 #include "../utils/type_list.hpp"
@@ -77,7 +79,33 @@ namespace givm::detail
 
 namespace givm
 {
-    using any_command = detail::command_types::apply<std::variant>;
+    class any_command
+    {
+    public:
+        constexpr any_command() = default;
+
+        template<class T> requires requires { detail::command_types::index_of<std::remove_cvref_t<T>>(); }
+        constexpr any_command(T&& command) : value_{ std::forward<T>(command) }
+        {}
+
+        template<class T>
+        constexpr bool holds() const noexcept { return std::holds_alternative<T>(value_); }
+
+        template<class T>
+        constexpr auto* get_if(this auto& self) noexcept { return std::get_if<T>(&self.value_); }
+
+        template<class T>
+        constexpr auto& get(this auto& self) { return std::get<T>(self.value_); }
+
+        template<class F>
+        constexpr decltype(auto) visit(this auto& self, F&& fn)
+        {
+            return std::visit(std::forward<F>(fn), self.value_);
+        }
+
+    private:
+        detail::command_types::apply<std::variant> value_;
+    };
 }
 
 #endif

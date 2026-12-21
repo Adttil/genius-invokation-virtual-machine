@@ -4,7 +4,7 @@
 
 定义于头文件 `<givm/definition.hpp>`
 
-使出战角色立即使用一次技能，完整处理技能效果及使用后的通知。用于天赋牌等效果，不计算或支付技能本身的费用。
+使出战角色立即使用一次技能，在所属结算域登记使用后通知。用于天赋牌等效果，不计算或支付技能本身的费用。
 
 ```cpp
 struct use_skill_error;
@@ -16,7 +16,8 @@ struct use_skill
     using input_type = use_skill_input;
 
     relative_player player = relative_player::self;
-    optional_optional_definition_id<givm::definition_category::skill> definition{};
+    optional_skill_definition_id definition{};
+    bool normal_attack = false;
 };
 ```
 
@@ -29,26 +30,21 @@ struct use_skill
 
 ## 输入
 
-- 默认构造 `use_skill{}` 使用动态模式，由响应通过 `invoke` 提交一个 [`use_skill_input`](../command_inputs/use_skill_input.md)，明确指定技能实体、技能性质及目标。
-- 显式指定 `definition` 时使用固定模式，不消费响应输入。在命令执行时，使用 `player` 指定一方的当前出战角色上首个匹配定义的技能。`player` 默认选择本方，沿用 [`relative_player`](relative_player.md) 的含义。
+- 固定指定 `definition` 时，使用 `player` 当前出战角色中首个匹配该定义的技能。
+- 固定指定 `normal_attack = true` 时，使用该角色首个具有 `normal_attack` 标签的技能。这两种固定模式互斥，`player` 默认选择本方，两个目标槽均为空。
+- 默认构造的 `use_skill{}` 使用[动态输入](../command_inputs/use_skill_input.md)，可以直接指定技能实体，也可以按玩家选择出战角色上的指定定义或普通攻击。
 
-固定模式下，若该方尚未指定出战角色，或其出战角色没有匹配定义的技能，本命令无效果，也不发送技能使用前后的通知。命令不会创建技能或借用后台角色的技能。
-
-固定模式从 [`definition_library::skill_flags`](../../executor/definition_library/skill_flags.md) 读取技能的固有分类，两个目标位置为空；需要传入技能目标时使用动态模式。动态模式保留输入的 `flags`，可通过同一查询取得固有分类。命令不会自动根据骰子数量或切换记录添加重击、下落攻击性质。
-
-动态输入必须指定实际存在、且属于该方当前出战角色的技能实体。无论哪种模式，实际使用的技能都须支持 `this_skill_use`，其所属角色须存活并未被控制；需要目标时须提供合法目标。命令不进行费用计算、支付或目标合法性查询，这些使用前提由定义源保证。
+执行时若没有存活的出战角色、角色受控制、指定技能不在该角色上，或技能无法响应 `this_skill_use`，则跳过本命令且不发送使用通知。隐藏技能可由本命令使用。需要目标时，由定义源提供合法目标。
 
 ## 结算
 
-1. 广播 [`skill_will_be_used`](../events/skill_will_be_used.md)，完成其全部响应程序。
-2. 若技能效果未被取消，仅向该技能发送 [`this_skill_use`](../events/this_skill_use.md)，完整执行其效果程序。
-3. 广播 [`skill_used`](../events/skill_used.md)，完成其全部响应程序后结束命令。技能效果被取消时仍发送此通知。
+1. 立即广播 [`skill_will_be_used`](../events/skill_will_be_used.md)。速度初始为 `fast`，可由响应修改。
+2. 未取消时执行该技能的 [`this_skill_use`](../events/this_skill_use.md) 及其结算。取消效果仍计作一次角色技能使用。
+3. 将 [`skill_used`](../events/skill_used.md) 登记到当前结算域，随后继续下一条命令。通知保存最终速度，外层行动速度和行动权由外层决定。
 
-因此，天赋牌的 `this_card_play` 程序包含本命令时，技能效果和所有 `skill_used` 响应会先完成；牌的其余效果继续执行，全部结束后才广播 [`card_played`](../events/card_played.md)。
+连续调用两次 `use_skill` 时，若需要第一项技能的使用后响应在第二项技能改变下落攻击资格前完成，普通效果可先用 [`settle`](settle.md) 完成当前结算。若要让已有事件先于本次技能结算，可将技能命令放入 [`defer_program`](defer_program.md) 指定的普通效果中。延迟执行时才按当时的出战角色与控制状态判断能否使用。
 
-技能使用不会自动增加充能。需要获得充能的技能应在自身效果程序中显式安排 [`modify_energy`](modify_energy.md)，其执行位置由程序中的命令顺序决定。
-
-本命令的 `skill_will_be_used::speed` 初始为 `action_speed::fast`，响应可修改它，`skill_used` 保留修改后的值。该值不会改变外层行动的速度、当前行动玩家或下落攻击机会。天赋牌是否为战斗行动仍由牌的费用及出牌流程决定；本命令不读取技能费用。
+固定和动态模式均根据技能标签、玩家在行动前保存的重击资格及使用时的下落攻击状态计算性质。技能不会自动获得充能，定义可通过 [`modify_energy`](modify_energy.md) 指定充能及其时机。
 
 ## 编译检查
 
@@ -63,6 +59,7 @@ struct use_skill_error;
 | | |
 | --- | --- |
 | `dynamic_input_in_root` | 初始化或回合根流程使用了动态输入模式；该模式只允许出现在响应程序中 |
+| `conflicting_skill_selection` | 同时指定了 `definition` 和 `normal_attack` |
 | `invalid_player` | `player` 不是 `relative_player::self` 或 `relative_player::opponent` |
 | `invalid_definition` | `definition` 的定义 ID 数值超出本次编译集合的 `skill_view` 定义数量 |
 
@@ -80,16 +77,15 @@ struct use_skill_error;
 
 ```cpp
 #include <print>
-#include <variant>
 
 #include <givm/definition.hpp>
 
 int main()
 {
     const givm::any_command command{ givm::use_skill{} };
-    const auto& skill_command = std::get<givm::use_skill>(command);
+    const auto& skill_command = command.get<givm::use_skill>();
     std::println("默认选择本方: {}", skill_command.player == givm::relative_player::self);
-    std::println("使用动态输入: {}", not skill_command.definition);
+    std::println("使用动态输入: {}", not skill_command.definition && not skill_command.normal_attack);
 }
 ```
 

@@ -61,8 +61,8 @@
 | [`set_energy`](commands/set_energy.md) | 角色充能的赋值命令 |
 | [`modify_energy`](commands/modify_energy.md) | 按有符号增量修改单角色或多个角色充能的命令 |
 | [`deal_damage`](commands/deal_damage.md) | 造成单体或范围伤害，按目标汇总并逐段通知 |
-| [`heal`](commands/heal.md) | 调整治疗量、恢复生命并通知实际恢复值 |
-| [`increase_max_health`](commands/increase_max_health.md) | 增加生命上限，恢复相同数量生命并通知 |
+| [`heal`](commands/heal.md) | 逐目标处理治疗，通知预期和实际恢复量 |
+| [`increase_max_health`](commands/increase_max_health.md) | 增加生命上限，可附带一次治疗 |
 | [`apply_element`](commands/apply_element.md) | 元素附着命令 |
 
 ## 支援、召唤物、状态与装备
@@ -103,11 +103,11 @@
 
 | | |
 | --- | --- |
-| [`any_command`](any_command.md) | 命令 variant |
+| [`any_command`](any_command.md) | 保存任意一种核心命令 |
 | [`relative_player`](commands/relative_player.md) | 相对于当前效果本方的一方 |
 | [`relative_character_target`](events/relative_character_target.md) | 执行时解析的角色位置 |
 | [`relative_attachment_target`](commands/attachment_target.md) | 按相对角色位置与定义或装备类别定位的附属实体 |
-| [`attachment_target`](commands/attachment_target.md) | 动态输入中的附属实体定位 variant |
+| [`attachment_target`](commands/attachment_target.md) | 动态输入中的附属实体定位 |
 | [`equipment_target`](commands/attachment_target.md) | 按角色 ID 与装备类别定位的当前装备 |
 | [`character_selection`](commands/character_selection.md) | 选择定位角色、其他角色或全部角色 |
 | [`action_argument`](../executor/action_argument.md) | 行动输入参数 |

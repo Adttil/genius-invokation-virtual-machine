@@ -119,6 +119,12 @@ TEST_CASE("apply_element exposes aura changes and both reaction events", "[apply
         incoming = givm::element::pyro;
         expected_aura = givm::element_aura::dendro;
     }
+    SECTION("superconduct, electro-charged and swirl applied without damage leave the standby unharmed")
+    {
+        initial_aura = givm::element_aura::electro;
+        incoming = GENERATE(givm::element::cryo, givm::element::hydro, givm::element::anemo);
+        expected_aura = givm::element_aura::none;
+    }
     SECTION("reaction replacement preserves default aura consumption")
     {
         initial_aura = givm::element_aura::hydro;
@@ -141,15 +147,17 @@ TEST_CASE("apply_element exposes aura changes and both reaction events", "[apply
     givm::table table{ { .self_player = givm::player_id{ 0 } },
         { .active_character = givm::character_id{ givm::player_id{ 0 }, 0 } },
         { .active_character = givm::character_id{ givm::player_id{ 1 }, 0 } } };
+    const auto victim_id = ids.get_id<givm::definition_category::character>(victim.name());
     load_deck(table, library,
         { .characters = { ids.get_id<givm::definition_category::character>(observer.name()) } },
-        { .characters = { ids.get_id<givm::definition_category::character>(victim.name()) } });
+        { .characters = { victim_id, victim_id } });
     givm_test::executor_driver target;
     target.start(library, table);
     zero_random random;
     REQUIRE(target.advance(library, table, random)
         == givm::execution_state::finished);
     CHECK(table[affected].state().aura == expected_aura);
+    CHECK(table[givm::character_id{ givm::player_id{ 1 }, 1 }].state().health == 10);
     if(initial_aura == givm::element_aura::none)
     {
         CHECK(log.order.empty());
@@ -157,10 +165,9 @@ TEST_CASE("apply_element exposes aura changes and both reaction events", "[apply
     else
     {
         CHECK(log.order == std::vector{ 1, 2 });
-        CHECK(log.incoming == givm::element::pyro);
+        CHECK(log.incoming == incoming);
         CHECK(log.reacted_aura == initial_aura);
-        CHECK(log.reaction == (primary_element_from_aura(initial_aura) == givm::element::cryo
-            ? givm::elemental_reaction::melt : givm::elemental_reaction::vaporize));
+        CHECK(log.reaction == givm::reaction_from_aura(initial_aura, incoming));
         CHECK(log.cause == givm::element_application_cause::effect);
     }
 }

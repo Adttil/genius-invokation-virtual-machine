@@ -46,14 +46,11 @@
 | [`dice_roll_preparation`](events/dice_roll_preparation.md) | 本回合投骰前的准备事件 |
 | [`dice_added`](events/dice_added.md) | 元素骰增加完成后的通知 |
 | [`dice_removed`](events/dice_removed.md) | 元素骰移除或支付后的通知 |
-| [`dice_converted`](events/dice_converted.md) | 元素骰种类转换后的通知 |
 
 ## 资源与费用
 
 | | |
 | --- | --- |
-| [`changing_secret_points`](events/changing_secret_points.md) | 秘传点数变化前的调整事件 |
-| [`secret_points_changed`](events/secret_points_changed.md) | 秘传点数变化后的通知 |
 | [`changing_energy`](events/changing_energy.md) | 角色充能变化前的调整事件 |
 | [`energy_changed`](events/energy_changed.md) | 角色充能变化后的通知 |
 | [`cost_of_switch`](events/cost_of_switch.md) | 主动切换出战角色的费用计算事件 |
@@ -74,7 +71,6 @@
 | [`this_deck_card_discard`](events/this_deck_card_discard.md) | 仅向牌堆牌自身发送的舍弃效果事件 |
 | [`hand_card_discarded`](events/hand_card_discarded.md) | 手牌自身舍弃效果完成后的全场通知 |
 | [`deck_card_discarded`](events/deck_card_discarded.md) | 牌堆牌自身舍弃效果完成后的全场通知 |
-| [`card_candidate_chosen`](events/card_candidate_chosen.md) | 候选牌定义选定后的通知 |
 | [`elemental_tuning_modification`](events/elemental_tuning_modification.md) | 修饰元素调和的转换结果 |
 | [`elemental_tuning_completed`](events/elemental_tuning_completed.md) | 元素调和完成后的通知 |
 | [`card_will_be_played`](events/card_will_be_played.md) | 手牌效果生效前的事件 |
@@ -83,7 +79,7 @@
 | [`skill_will_be_used`](events/skill_will_be_used.md) | 技能效果生效前的事件 |
 | [`this_skill_use`](events/this_skill_use.md) | 执行所选技能自身效果 |
 | [`skill_used`](events/skill_used.md) | 技能使用完成后的通知 |
-| [`this_prepared_skill_use`](events/this_prepared_skill_use.md) | 消耗准备技能附属并执行其自身效果 |
+| [`this_action_replacement`](events/this_action_replacement.md) | 附属代替玩家执行一次行动 |
 
 ## 伤害、治疗与元素
 
@@ -94,7 +90,8 @@
 | [`damage_calculation`](events/damage_calculation.md) | 伤害计算事件 |
 | [`damage_effect`](events/damage_effect.md) | 扣除生命前的伤害结算事件 |
 | [`after_damage`](events/after_damage.md) | 按段发送的伤害后通知，同一结算点各段共享目标的伤害汇总 |
-| [`healing`](events/healing.md) | 角色恢复生命前的治疗调整事件 |
+| [`healing_preparation`](events/healing_preparation.md) | 修正治疗量前可取消治疗的立即事件 |
+| [`healing`](events/healing.md) | 角色恢复生命前的治疗量修正事件 |
 | [`healed`](events/healed.md) | 角色治疗完成后的通知 |
 | [`elemental_reaction_will_occur`](events/elemental_reaction_will_occur.md) | 反应判定后修改附着结果和默认后续的内联事件 |
 | [`after_elemental_reaction`](events/after_elemental_reaction.md) | 每次实际发生的元素反应完成后的通知 |
@@ -105,11 +102,13 @@
 | --- | --- |
 | [`active_character_changed`](events/active_character_changed.md) | 出战角色设置完成后的通知 |
 | [`character_will_be_defeated`](events/character_will_be_defeated.md) | 段收尾时确认击倒前的濒死事件 |
+| [`this_character_defeated`](events/this_character_defeated.md) | 击倒清理时逐个通知被移除的附属 |
 | [`character_revived`](events/character_revived.md) | 已击倒角色复苏后的通知 |
 | [`support_removed`](events/support_removed.md) | 支援移除后向其他有效实体广播的通知 |
 | [`this_support_state_change`](events/this_support_state_change.md) | 支援状态修改后的自身通知 |
 | [`summon_removed`](events/summon_removed.md) | 召唤物移除后向其他有效实体广播的通知 |
 | [`combat_status_removed`](events/combat_status_removed.md) | 出战状态移除后向其他有效实体广播的通知 |
+| [`attachment_added`](events/attachment_added.md) | 新建角色附属实体或装备时登记的通知 |
 | [`attachment_removed`](events/attachment_removed.md) | 角色附属实体或装备移除后向其他有效实体广播的通知 |
 | [`this_summon_resummon`](events/this_summon_resummon.md) | 仅向已有召唤物发送的重复请求 |
 | [`this_combat_status_regenerate`](events/this_combat_status_regenerate.md) | 仅向已有出战状态发送的重复请求 |
@@ -121,10 +120,9 @@
 
 | | |
 | --- | --- |
-| [`skill_target_id`](events/skill_target_id.md) | 技能效果的目标标识 |
-| [`card_target_id`](events/card_target_id.md) | 卡牌效果的目标标识 |
+| [`action_target_id`](events/action_target_id.md) | 行动目标标识、目标列表及有效目标数 |
 | [`damage_source_id`](events/damage_source_id.md) | 伤害的来源标识 |
-| [`damage_target`](events/damage_target.md) | 动态伤害的具体或相对目标 |
+| [`character_target`](events/character_target.md) | 动态伤害和治疗的具体或相对目标 |
 | [`effect_source_id`](events/effect_source_id.md) | 治疗等效果的来源标识 |
 | [`element_application_source_id`](events/element_application_source_id.md) | 元素附着的来源标识 |
 
@@ -141,10 +139,9 @@
 | [`technique_will_be_used`](events/technique_will_be_used.md) | 特技使用前广播 |
 | [`this_technique_use`](events/this_technique_use.md) | 特技自身效果 |
 | [`technique_used`](events/technique_used.md) | 特技使用后广播 |
-| [`technique_target_id`](events/technique_target_id.md) | 特技目标 |
 
 ## 治疗种类
 
 | 名称 | 说明 |
 | --- | --- |
-| [`healing_kind`](events/healing_kind.md) | 普通治疗、免于击倒恢复和复苏 |
+| [`healing_kind`](events/healing_kind.md) | 普通治疗、免于击倒恢复、复苏、生命分配和增加生命上限附带的治疗 |

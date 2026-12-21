@@ -172,9 +172,9 @@ namespace
             const TEvent&, const givm::table&, const givm::definition_library&)
         {
             if constexpr(std::same_as<TEvent, givm::history_summary_initialization>)
-                state[std::get<givm::history_field_key<std::uint32_t>>(data.hits)] = 0;
+                state[data.hits.get<std::uint32_t>()] = 0;
             else
-                ++state[std::get<givm::history_field_key<std::uint32_t>>(data.hits)];
+                ++state[data.hits.get<std::uint32_t>()];
         }
     };
 
@@ -193,7 +193,7 @@ namespace
         auto history_summary_dependencies() const { return std::array{ std::string_view{ "DynamicEnabled" } }; }
         definition_type compile(givm::definition_compile_context& context) const
         {
-            return { std::get<givm::history_value_key<std::uint32_t>>(context.resolve_history_field("DynamicEnabled", "hits")),
+            return { context.resolve_history_field("DynamicEnabled", "hits").get<std::uint32_t>(),
                 context.add_normal_effect(std::tuple{ givm::replace_cards{ givm::player_id{ 0 } } }), observed };
         }
         static givm::normal_effect handle(const definition_type& data,

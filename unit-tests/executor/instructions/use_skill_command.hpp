@@ -29,11 +29,12 @@ namespace
         std::vector<std::string> events;
         givm::skill_id skill{};
         givm::skill_flags flags{};
-        std::array<givm::skill_target_id, 2> targets{};
+        std::array<givm::action_target_id, 2> targets{};
         givm::action_speed card_speed = givm::action_speed::fast;
         bool record = false;
         bool cancelled = false;
         bool empty_effect = false;
+        bool select_definition = false;
         std::uint32_t cost_broadcasts = 0;
         std::uint32_t payments = 0;
     };
@@ -96,7 +97,7 @@ namespace
             givm::skill_used& event, givm::handle_context<givm::skill_view>& context, std::uint32_t = 0)
         {
             CHECK(event.skill == data.log->skill);
-            CHECK(event.flags.value() == data.log->flags.value());
+            CHECK(context.library().used_skill_flags(context.table()[event.skill]).value() == data.log->flags.value());
             CHECK(event.targets == data.log->targets);
             CHECK(event.effect_cancelled == data.log->cancelled);
             CHECK(event.speed != data.log->card_speed);
@@ -186,9 +187,9 @@ namespace
         }
         static givm::target_validation query(const definition_type& data, const givm::card_target_validation& query)
         {
-            if(not data.dynamic) return query.target_count == 0 ? givm::target_validation::valid_complete
+            if(not data.dynamic) return query.target_count() == 0 ? givm::target_validation::valid_complete
                 : givm::target_validation::invalid;
-            return query.target_count == 2 ? givm::target_validation::valid_complete
+            return query.target_count() == 2 ? givm::target_validation::valid_complete
                 : givm::target_validation::valid_incomplete;
         }
         static givm::normal_effect handle(const definition_type& data,
@@ -196,9 +197,16 @@ namespace
         {
             data.log->events.push_back("card-effect");
             if(data.dynamic)
+            {
+                if(data.log->select_definition)
+                    return context.invoke(data.effect, givm::use_skill_input{
+                        .source = owner, .definition = context.table()[data.log->skill].definition_id(),
+                        .targets = event.targets
+                    });
                 return context.invoke(data.effect, givm::use_skill_input{
-                    .skill = data.log->skill, .flags = data.log->flags, .targets = event.targets
+                    .source = data.log->skill, .targets = event.targets
                 });
+            }
             return context.invoke(data.effect);
         }
     };
@@ -219,10 +227,11 @@ TEST_CASE("use_skill commands finish all skill responses before the card notific
     "[use_skill][command][play_card][compile-mode]")
 {
     const auto mode = GENERATE(givm::compile_mode::normal, givm::compile_mode::observed);
-    const bool dynamic = GENERATE(false, true);
+    const auto selection = GENERATE(0, 1, 2);
+    const bool dynamic = selection != 0;
     const auto speed = GENERATE(givm::action_speed::fast, givm::action_speed::combat);
     const auto effect = GENERATE(0, 1, 2);
-    command_log log{ .card_speed = speed, .cancelled = effect == 2, .empty_effect = effect == 1 };
+    command_log log{ .card_speed = speed, .cancelled = effect == 2, .empty_effect = effect == 1, .select_definition = selection == 2 };
     const command_skill_source skill{ &log };
     const command_observer_source observer{ &log };
     const command_character_source own_character{ "CommandOwner", false };
@@ -235,18 +244,18 @@ TEST_CASE("use_skill commands finish all skill responses before the card notific
         givm::begin_action{}
     }, std::tuple{}, skill, observer, own_character, other_character, card, filler);
     const auto filler_id = ids.get_id<givm::definition_category::card>(filler.name());
-    givm::table table{ { .self_player = owner }, { .active_character = actor, .can_plunge = true },
-        { .active_character = enemy, .can_plunge = true } };
+    givm::table table{ { .self_player = owner }, { .active_character = actor, .plunging = givm::plunging_status::eligible },
+        { .active_character = enemy, .plunging = givm::plunging_status::eligible } };
     load_deck(table, library,
         { .cards = { filler_id, filler_id, ids.get_id<givm::definition_category::card>(card.name()) },
             .characters = { ids.get_id<givm::definition_category::character>(own_character.name()) } },
         { .cards = { filler_id, filler_id },
             .characters = { ids.get_id<givm::definition_category::character>(other_character.name()) } });
     log.skill = (*table[dynamic ? actor : enemy].skills().begin()).id();
-    log.flags = dynamic ? givm::skill_flag_bits::elemental_burst | givm::skill_flag_bits::charged_attack
-        | givm::skill_flag_bits::plunging_attack : givm::skill_flags{ givm::skill_flag_bits::normal_attack };
-    log.targets = dynamic ? std::array<givm::skill_target_id, 2>{ enemy, actor }
-        : std::array<givm::skill_target_id, 2>{};
+    log.flags = givm::skill_flag_bits::normal_attack | givm::skill_flag_bits::plunging_attack;
+    if(dynamic) log.flags.set(givm::skill_flag_bits::charged_attack);
+    log.targets = dynamic ? std::array<givm::action_target_id, 2>{ enemy, actor }
+        : std::array<givm::action_target_id, 2>{};
     givm_test::executor_driver execution;
     execution.start(library, table);
     omni_random random;
@@ -258,7 +267,7 @@ TEST_CASE("use_skill commands finish all skill responses before the card notific
     payment[givm::elemental_dice::omni] = 1;
     log.record = true;
     execution.submitted(action.play_card(library, table, random, 0, payment,
-        dynamic ? std::span<const givm::card_target_id>{ log.targets } : std::span<const givm::card_target_id>{}));
+        dynamic ? std::span<const givm::action_target_id>{ log.targets } : std::span<const givm::action_target_id>{}));
     REQUIRE(givm_test::is_card_selection(advance(execution, library, table, random)));
     CHECK(log.events == std::vector<std::string>{ "card-effect", "will" });
     CHECK_FALSE(table[played].is_valid());
@@ -289,8 +298,8 @@ TEST_CASE("use_skill commands finish all skill responses before the card notific
         CHECK(current_table[opponent].state().dice.total() == 4);
         CHECK(current_table[actor].state().energy == 3);
         CHECK(current_table[enemy].state().energy == 3);
-        CHECK(current_table[opponent].state().can_plunge);
-        CHECK(current_table[owner].state().can_plunge == (speed == givm::action_speed::fast));
+        CHECK(current_table[dynamic ? owner : opponent].state().plunging == givm::plunging_status::none);
+        CHECK(current_table[dynamic ? opponent : owner].state().plunging == givm::plunging_status::eligible);
         CHECK(current_table.state().active_player == (speed == givm::action_speed::fast ? owner : opponent));
         CHECK(current_table.state().self_player == owner);
     };

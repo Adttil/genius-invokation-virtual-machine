@@ -187,12 +187,12 @@ TEST_CASE("switch notifications prioritize the new active character in both comp
         CHECK(executor.view_in<givm::execution_state::active_character_changed>().character()
             == givm::character_id{ player, 1 });
         CHECK(table[player].state().active_character == givm::character_id{ player, 0 });
-        CHECK_FALSE(table[player].state().can_plunge);
+        CHECK(table[player].state().plunging == givm::plunging_status::none);
         CHECK(responses.empty());
     }
     REQUIRE(executor.advance(library, table, random) == givm::execution_state::finished);
     CHECK(responses == std::vector<givm::character_id>{ { player, 1 }, { player, 0 } });
     CHECK(table[player].state().active_character == givm::character_id{ player, 1 });
-    CHECK(table[player].state().can_plunge);
+    CHECK(table[player].state().plunging == givm::plunging_status::eligible);
 }
 }

@@ -29,4 +29,4 @@ struct modify_energy_input
 
 增量作用于命令实际执行时的当前充能；结果限制在零和角色当前 `max_energy` 之间，包括 `INT64_MIN`、`INT64_MAX` 在内的增量都不会导致算术回绕。
 
-本类型仅作为命令输入，不是可订阅的通知。命令不改变或筛选充能类型，也不发送充能变化广播；普通充能与替代充能的目标筛选由定义负责。
+每次处理存活目标时均从原始 `delta` 开始广播 [`changing_energy`](../events/changing_energy.md)。某个目标的增量修正只作用于本次变化。充能实际变化时登记 [`energy_changed`](../events/energy_changed.md)。普通充能与替代充能的目标筛选由定义负责。

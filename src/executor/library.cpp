@@ -127,12 +127,14 @@ namespace givm::detail
             }
             if constexpr(std::same_as<std::remove_cvref_t<decltype(command)>, return_response>)
                 compile_effect_return(writer, command, category);
+            else if constexpr(requires { compile(writer, command, mode, context); })
+                compile(writer, command, mode, context);
             else compile(writer, command, mode);
         };
         for(const auto& command : commands)
         {
-            std::visit(append_command, command);
-            if(std::holds_alternative<return_response>(command)) break;
+            command.visit(append_command);
+            if(command.holds<return_response>()) break;
         }
         return inputs_count;
     }
@@ -157,9 +159,14 @@ namespace givm
                 equipment_tags_[index] = id_map.get_tag_id(equipment_tag_names[index]);
             }
         }
-        constexpr std::array<std::string_view, 3> skill_tag_names{ "normal_attack", "elemental_skill", "elemental_burst" };
+        constexpr std::array<std::string_view, 5> skill_tag_names{
+            "normal_attack", "elemental_skill", "elemental_burst", "always_charged", "always_plunging"
+        };
         for(size_t index = 0; index != skill_tags_.size(); ++index)
             if(id_map.has_tag(skill_tag_names[index])) skill_tags_[index] = id_map.get_tag_id(skill_tag_names[index]);
+        if(id_map.has_tag("hidden_skill")) hidden_skill_tag_ = id_map.get_tag_id("hidden_skill");
+        if(id_map.has_tag("normal_as_plunging")) normal_as_plunging_tag_ = id_map.get_tag_id("normal_as_plunging");
+        if(id_map.has_tag("preparing_skill")) preparing_skill_tag_ = id_map.get_tag_id("preparing_skill");
         if(id_map.has_tag("control")) control_tag_ = id_map.get_tag_id("control");
         if(id_map.has_tag("control_immunity")) control_immunity_tag_ = id_map.get_tag_id("control_immunity");
         if(id_map.has_tag("remove_at_zero_usages"))
@@ -222,7 +229,7 @@ namespace givm
             std::size_t field_index = 0;
             for(auto&& member : source.rtti_->history.layout(source.source_, context))
             {
-                std::visit([&](auto&& declaration)
+                member.visit([&](auto&& declaration)
                 {
                     using T = typename std::remove_cvref_t<decltype(declaration)>::value_type;
                     constexpr auto size = sizeof(std::remove_extent_t<T>);
@@ -253,7 +260,7 @@ namespace givm
                             overflow && std::is_unbounded_array_v<T> ? 0 : count } });
                         if(not overflow) layout.size = offset + size * count;
                     }
-                }, member);
+                });
                 ++field_index;
             }
         }
@@ -408,8 +415,8 @@ namespace givm
                 { compile_stage::program, source_, program_kind::response, program_count_++, {} }, input_records_, category
             );
         input_records_.programs[index].inputs_count = inputs_count;
-        if(std::ranges::none_of(commands, [](const auto& command)
-            { return std::holds_alternative<return_response>(command); }))
+        if(std::ranges::none_of(commands, [](const any_command& command)
+            { return command.holds<return_response>(); }))
             detail::compile_effect_return(writer, return_response{ return_response::null }, category);
         return result;
     }

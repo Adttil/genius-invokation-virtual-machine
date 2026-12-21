@@ -3,6 +3,7 @@
 
 #include "../program_writer.hpp"
 
+#include <algorithm>
 #include <vector>
 
 #ifndef NDEBUG
@@ -20,110 +21,191 @@
 
 namespace givm::detail
 {
-    template<bool Fixed, character_selection Selection = character_selection::character>
-    inline execution_state execute_energy_modification(
-        const definition_library& library, unrestricted_table& table, execution_context& context, random_fn&)
+    template<class TEvent>
+    bool has_energy_response(const definition_compile_context& context)
     {
-        const auto modify = [&](character_id target, std::int64_t delta)
+        // The selected definitions already have their final subscriptions, including dynamic sources.
+        const bool subscribed = [&]<entity_category... Entities>(variant_entity_id<Entities...>)
         {
-            auto& state = table[target].state();
-            if(not state.alive) return;
-            const auto previous = static_cast<std::int64_t>(state.energy);
-            if(delta <= -previous)
-                state.energy = 0;
-            else if(delta >= static_cast<std::int64_t>(state.max_energy) - previous)
-                state.energy = state.max_energy;
-            else
-                state.energy = static_cast<std::uint32_t>(previous + delta);
-            if(state.energy != previous) append_event_record(context, energy_changed{ target,
-                static_cast<std::uint32_t>(previous), state.energy });
-        };
-        if constexpr(Fixed)
-        {
-            const auto& command = context.instruction_data<1, modify_energy>(library);
-            context.advance(instruction_extent<1, modify_energy>);
-            if constexpr(Selection == character_selection::character)
-            {
-                const auto target = resolve_character_target<false>(table, command.target);
-                if(target) modify(*target, command.delta);
-            }
-            else
-            {
-                const auto self = table.state().self_player.get();
-#ifndef NDEBUG
-                debug_validate_entity(table, self, "modify_energy", "self_player");
-#endif
-                GIVM_ASSERT(self.index() < 2);
-                const auto self_index = self.index();
-                [[assume(self_index < 2)]];
-                const auto player = table[command.target.player == relative_player::self ? self : other_player(self)];
-                const auto characters = player.template characters<false>();
-                const auto count = characters.size();
-                if(count == 0 || not player.state().active_character) return continue_execution;
-
-#ifndef NDEBUG
-                debug_validate_entity(table, *player.state().active_character, "modify_energy", "active_character", true);
-#endif
-                std::size_t anchor = 0;
-                if constexpr(Selection == character_selection::others)
-                {
-                    const auto shift = static_cast<std::int64_t>(command.target.offset) % static_cast<std::int64_t>(count);
-                    const auto normalized = shift < 0 ? count - static_cast<std::size_t>(-shift)
-                                                     : static_cast<std::size_t>(shift);
-                    anchor = player.state().active_character.get().index() + normalized;
-                    if(anchor >= count) anchor -= count;
-                }
-                for(std::size_t index = 0; index != count; ++index)
-                {
-                    if constexpr(Selection == character_selection::others)
-                        if(index == anchor) continue;
-                    const auto character = characters[index];
-                    if(character && character.state().health != 0)
-                        modify(character.id(), command.delta);
-                }
-            }
-        }
-        else
-        {
-            const auto [targets, delta] = context.stack().top<character_id[], std::int64_t>();
-#ifndef NDEBUG
-            for(std::size_t index = 0; index != targets.size(); ++index)
-                debug_validate_entity(table, targets[index], "modify_energy", "targets[" + std::to_string(index) + "]");
-#endif
-            for(const auto target : targets)
-            {
-                const auto character = table[target];
-                GIVM_ASSERT(character.is_valid());
-                modify(target, delta);
-            }
-            context.stack().pop<character_id[], std::int64_t>();
-            context.enter_next();
-        }
-        return continue_execution;
+            return (... || std::ranges::any_of(context.definitions<definition_category_of<Entities>>(),
+                [](const auto& definition) { return definition.template can_handle<TEvent, Entities>(); }));
+        }(handler_id<TEvent>{});
+        if constexpr(requires { history_subscribed_events::index_of<TEvent>(); })
+            return subscribed || std::ranges::any_of(context.definitions<definition_category::history_summary>(),
+                [](const auto& definition) { return definition.template can_handle<TEvent>(); });
+        else return subscribed;
     }
 
-    inline void compile(program_writer& writer, const givm::modify_energy& command, compile_mode)
+    template<bool Adjust, bool Notify>
+    struct energy_modification_driver
     {
-        if(command.target.offset == std::numeric_limits<std::int32_t>::max())
-            writer.write(execute_fn{ execute_energy_modification<false> });
-        else
+        struct range_progress
         {
+            player_id player;
+            std::size_t count;
+            std::size_t anchor;
+            std::int64_t delta;
+            std::size_t cursor = 0;
+        };
+
+        static void commit(unrestricted_table& table, execution_context& context, changing_energy event)
+        {
+            auto& state = table[event.target].state();
+            if(not state.alive) return;
+            const auto previous = static_cast<std::int64_t>(state.energy);
+            if(event.delta <= -previous)
+                state.energy = 0;
+            else if(event.delta >= static_cast<std::int64_t>(state.max_energy) - previous)
+                state.energy = state.max_energy;
+            else
+                state.energy = static_cast<std::uint32_t>(previous + event.delta);
+            if constexpr(Notify)
+                if(state.energy != previous) append_event_record(context, energy_changed{ event.target,
+                    static_cast<std::uint32_t>(previous), state.energy });
+        }
+
+        static void change(const definition_library& library, unrestricted_table& table,
+            execution_context& context, changing_energy event)
+        {
+            if constexpr(Adjust) prepare_broadcast(library, event, table, context.stack(), context.position());
+            else commit(table, context, event);
+        }
+
+        template<character_selection Selection>
+        static execution_state next_range(const definition_library& library, unrestricted_table& table,
+            execution_context& context, range_progress& range)
+        {
+            const auto characters = table[range.player].template characters<false>();
+            while(range.cursor != range.count)
+            {
+                const auto index = range.cursor++;
+                if constexpr(Selection == character_selection::others)
+                    if(index == range.anchor) continue;
+                const auto character = characters[index];
+                if(not character || not character.state().alive || character.state().health == 0) continue;
+                change(library, table, context, { character.id(), range.delta });
+                if constexpr(Adjust) return continue_execution;
+            }
+            if constexpr(Adjust) context.stack().pop<range_progress>();
+            return context.advance(Adjust * response_extent<changing_energy>);
+        }
+
+        static execution_state next_input(const definition_library& library, unrestricted_table& table,
+            execution_context& context, std::size_t& cursor)
+        {
+            const auto input = [&]
+            {
+                if constexpr(Adjust)
+                    return get<0>(context.stack().top<frame<character_id[], std::int64_t>, frame<std::size_t>>());
+                else return context.stack().top<character_id[], std::int64_t>();
+            }();
+            const auto targets = get<0>(input);
+            while(cursor != targets.size())
+            {
+                const auto target = targets[cursor++];
+                if(not table[target].state().alive) continue;
+                change(library, table, context, { target, get<1>(input) });
+                if constexpr(Adjust) return continue_execution;
+            }
+            if constexpr(Adjust) context.stack().pop<std::size_t>();
+            context.stack().pop<character_id[], std::int64_t>();
+            return context.advance(Adjust * response_extent<changing_energy>);
+        }
+
+        template<bool Fixed, character_selection Selection>
+        static execution_state prepare(const definition_library& library, unrestricted_table& table,
+            execution_context& context, random_fn&)
+        {
+            if constexpr(Fixed)
+            {
+                const auto& command = context.instruction_data<1, modify_energy>(library);
+                context.advance(instruction_extent<1, modify_energy>);
+                const auto anchor = resolve_character_target<false>(table, command.target);
+                if(not anchor) return context.advance(Adjust * response_extent<changing_energy>);
+                if constexpr(Selection == character_selection::character)
+                {
+                    if(not table[*anchor].state().alive) return context.advance(Adjust * response_extent<changing_energy>);
+                    change(library, table, context, { *anchor, command.delta });
+                    return continue_execution;
+                }
+                else
+                {
+                    const auto player = anchor.get().player_id();
+                    const auto count = table[player].template characters<false>().size();
+                    range_progress range{ player, count, anchor.get().index(), command.delta };
+                    if constexpr(Adjust)
+                    {
+                        context.stack().push(range);
+                        return next_range<Selection>(library, table, context, get<0>(context.stack().top<range_progress>()));
+                    }
+                    else return next_range<Selection>(library, table, context, range);
+                }
+            }
+            else
+            {
+#ifndef NDEBUG
+                const auto targets = get<0>(context.stack().top<character_id[], std::int64_t>());
+                for(std::size_t index = 0; index != targets.size(); ++index)
+                    debug_validate_entity(table, targets[index], "modify_energy", "targets[" + std::to_string(index) + "]");
+#endif
+                context.enter_next();
+                std::size_t cursor = 0;
+                if constexpr(Adjust)
+                {
+                    context.stack().push(cursor);
+                    return next_input(library, table, context, get<0>(context.stack().top<std::size_t>()));
+                }
+                else return next_input(library, table, context, cursor);
+            }
+        }
+
+        template<bool Fixed, character_selection Selection>
+        static execution_state apply(const definition_library& library, unrestricted_table& table,
+            execution_context& context, random_fn& random)
+        {
+            if(not continue_broadcast<changing_energy>(library, table, context, random)) return continue_execution;
+            const auto event = get<0>(context.stack().top<changing_energy, response_return>());
+            pop_broadcast<changing_energy>(context);
+            commit(table, context, event);
+            if constexpr(not Fixed)
+                return next_input(library, table, context, get<0>(context.stack().top<std::size_t>()));
+            else if constexpr(Selection == character_selection::character)
+                return context.advance(response_extent<changing_energy>);
+            else return next_range<Selection>(library, table, context, get<0>(context.stack().top<range_progress>()));
+        }
+
+        template<bool Fixed, character_selection Selection = character_selection::character>
+        static void write(program_writer& writer, const modify_energy& command)
+        {
+            writer.write(execute_fn{ prepare<Fixed, Selection> });
+            if constexpr(Fixed) writer.write(command);
+            if constexpr(Adjust) compile_broadcast<changing_energy>(writer, apply<Fixed, Selection>);
+        }
+
+        static void compile(program_writer& writer, const modify_energy& command)
+        {
+            if(command.target.offset == std::numeric_limits<std::int32_t>::max()) return write<false>(writer, command);
             switch(command.target.selection)
             {
-            case character_selection::character:
-                writer.write(execute_fn{ execute_energy_modification<true> });
-                break;
-            case character_selection::others:
-                writer.write(execute_fn{ execute_energy_modification<true, character_selection::others> });
-                break;
-            case character_selection::all:
-                writer.write(execute_fn{ execute_energy_modification<true, character_selection::all> });
-                break;
-            case character_selection::prioritized:
-                std::unreachable();
+            case character_selection::character: return write<true>(writer, command);
+            case character_selection::others: return write<true, character_selection::others>(writer, command);
+            case character_selection::all: return write<true, character_selection::all>(writer, command);
+            case character_selection::prioritized: std::unreachable();
             }
-            writer.write(command);
         }
+    };
+
+    inline void compile(program_writer& writer, const modify_energy& command, compile_mode,
+        const definition_compile_context& context)
+    {
+        const bool notify = has_energy_response<energy_changed>(context);
+        if(has_energy_response<changing_energy>(context))
+        {
+            if(notify) energy_modification_driver<true, true>::compile(writer, command);
+            else energy_modification_driver<true, false>::compile(writer, command);
+        }
+        else if(notify) energy_modification_driver<false, true>::compile(writer, command);
+        else energy_modification_driver<false, false>::compile(writer, command);
     }
 }
 

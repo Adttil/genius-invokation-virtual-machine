@@ -22,7 +22,7 @@ constexpr std::array<std::size_t, 1> draw_positions_1{ 0 };
 
 namespace
 {
-    using skill_targets = std::array<givm::skill_target_id, 2>;
+    using skill_targets = std::array<givm::action_target_id, 2>;
 
     struct skill_log
     {
@@ -88,14 +88,14 @@ namespace
         }
         static givm::target_validation query(const definition_type& data, const givm::skill_target_validation& query)
         {
-            data.log->target_counts.push_back(query.target_count);
+            data.log->target_counts.push_back(query.target_count());
             data.log->validated_targets.push_back(query.targets);
             CHECK(query.table[query.skill.id()].definition_id() == query.skill.definition_id());
-            if(query.target_count == 0) return givm::target_validation::valid_complete_or_continue;
-            const auto current = query.targets[query.target_count - 1].template get_if<givm::entity_category::character>();
+            if(query.target_count() == 0) return givm::target_validation::valid_complete_or_continue;
+            const auto current = query.targets[query.target_count() - 1].template get_if<givm::entity_category::character>();
             if(current == nullptr || current.get().player_id() == query.skill.player().id())
                 return givm::target_validation::invalid;
-            return query.target_count == 1 ? givm::target_validation::valid_incomplete
+            return query.target_count() == 1 ? givm::target_validation::valid_incomplete
                 : givm::target_validation::valid_complete;
         }
         static givm::normal_effect handle(
@@ -231,6 +231,13 @@ namespace
             data.log->events.push_back("dice");
             data.log->resources_at_broadcast.push_back(resources(context.table()));
             if(data.log->nested) return context.invoke(data.dice_removed);
+            return {};
+        }
+        static givm::immediate_effect handle(
+            const definition_type&, givm::changing_energy&,
+            givm::handle_context<givm::skill_view, givm::event_category::immediate>&, std::uint32_t = 0)
+        {
+            FAIL("skill payment must bypass energy adjustment");
             return {};
         }
         static givm::normal_effect handle(
@@ -422,7 +429,7 @@ TEST_CASE("deck loading initializes indexed skills once and only active skills b
     CHECK(cost.requirement.energy == 0);
     CHECK(cost.requirement.speed == givm::action_speed::combat);
     CHECK(action.skill_targets_validate(library, table, 1) == givm::target_validation::valid_complete);
-    const std::array<givm::skill_target_id, 1> invalid_targets{ character.id() };
+    const std::array<givm::action_target_id, 1> invalid_targets{ character.id() };
     CHECK(action.skill_targets_validate(library, table, 1, invalid_targets) == givm::target_validation::invalid);
     target.submitted(action.use_skill_with_cached_cost(library, table, random, quote_1, {}));
     REQUIRE(givm_test::is_action_selection(advance(target, library, table, random)));
@@ -460,9 +467,9 @@ TEST_CASE("skill targets validate incrementally and submission ignores targets b
     REQUIRE(givm_test::is_action_selection(advance(target, library, table, random)));
     const auto action = target.view_in<givm::execution_state::action_selection0>();
     const auto skill = action.skill_id(0);
-    const givm::skill_target_id opponent = givm::character_id{ givm::player_id{ 1 }, 0 };
-    const givm::skill_target_id own = givm::character_id{ givm::player_id{ 0 }, 0 };
-    const std::array<givm::skill_target_id, 3> targets{ opponent, opponent, own };
+    const givm::action_target_id opponent = givm::character_id{ givm::player_id{ 1 }, 0 };
+    const givm::action_target_id own = givm::character_id{ givm::player_id{ 0 }, 0 };
+    const std::array<givm::action_target_id, 3> targets{ opponent, opponent, own };
     const auto calls = random.calls;
     CHECK(action.skill_targets_validate(library, table, 0, targets) == givm::target_validation::valid_complete);
     CHECK(action.skill_targets_validate(library, table, 0) == givm::target_validation::valid_complete_or_continue);

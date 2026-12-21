@@ -8,7 +8,7 @@
 template<class TRandom>
 execution_state use_skill(
     const definition_library& library, table& card_table, TRandom& random_source,
-    std::size_t skill_index, const dice_counts& paid_dice, std::span<const skill_target_id> targets = {}
+    std::size_t skill_index, const dice_counts& paid_dice, std::span<const action_target_id> targets = {}
 ) const;
 ```
 

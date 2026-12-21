@@ -174,7 +174,9 @@ namespace givm
           input_markers_{ other.input_markers_ }, debug_programs_{ other.debug_programs_ }, debug_library_identity_{ other.debug_library_identity_ },
 #endif
           tag_names_{ other.tag_names_ }, public_tag_count_{ other.public_tag_count_ },
-          equipment_tags_{ other.equipment_tags_ }, skill_tags_{ other.skill_tags_ }, control_tag_{ other.control_tag_ },
+          equipment_tags_{ other.equipment_tags_ }, skill_tags_{ other.skill_tags_ },
+          hidden_skill_tag_{ other.hidden_skill_tag_ }, normal_as_plunging_tag_{ other.normal_as_plunging_tag_ },
+          preparing_skill_tag_{ other.preparing_skill_tag_ }, control_tag_{ other.control_tag_ },
           control_immunity_tag_{ other.control_immunity_tag_ },
           remove_at_zero_usages_tag_{ other.remove_at_zero_usages_tag_ }, default_reactions_{ other.default_reactions_ },
           buckets_{ other.buckets_ },
@@ -381,20 +383,20 @@ namespace givm
 #ifndef NDEBUG
             if(not field) throw history_access_error{ history_field_not_found{ std::string{ this->name(id) }, std::string{ name } } };
 #endif
-            return std::visit([&](auto key) -> dynamic_history_value
+            return field->visit([&](auto key) -> dynamic_history_value
             {
                 return history_value_key<typename decltype(key)::value_type>{ key.offset() + layout.offset, key.count() };
-            }, *field);
+            });
         }
 
         template<class T>
         history_value_key<T> history_field(definition_id<definition_category::history_summary> id, std::string_view name) const
         {
             const auto field = history_field(id, name);
-            const auto* key = std::get_if<history_value_key<T>>(&field);
+            const auto* key = field.get_if<T>();
 #ifndef NDEBUG
             if(not key) throw history_access_error{ history_field_type_mismatch{ std::string{ this->name(id) }, std::string{ name },
-                detail::history_type_name<T>(), std::visit([](auto value) { return detail::history_type_name<typename decltype(value)::value_type>(); }, field) } };
+                detail::history_type_name<T>(), field.visit([](auto value) { return detail::history_type_name<typename decltype(value)::value_type>(); }) } };
 #endif
             return *key;
         }
@@ -422,14 +424,39 @@ namespace givm
             return givm::equipment_type::none;
         }
 
-        givm::skill_flags skill_flags(definition_id<definition_category::skill> id) const noexcept
+        template<definition_category Category>
+        requires (Category == definition_category::skill || Category == definition_category::attachment)
+        givm::skill_flags skill_flags(definition_id<Category> id) const noexcept
         {
             givm::skill_flags result;
             constexpr std::array bits{ skill_flag_bits::normal_attack, skill_flag_bits::elemental_skill,
-                                       skill_flag_bits::elemental_burst };
+                                       skill_flag_bits::elemental_burst, skill_flag_bits::charged_attack,
+                                       skill_flag_bits::plunging_attack };
             for(size_t index = 0; index != skill_tags_.size(); ++index)
                 if(skill_tags_[index] && has_tag(id, skill_tags_[index].get())) result.set(bits[index]);
             return result;
+        }
+
+        bool is_hidden_skill(skill_definition_id id) const noexcept
+        {
+            return hidden_skill_tag_ && has_tag(id, *hidden_skill_tag_);
+        }
+
+        bool is_preparing_skill(attachment_definition_id id) const noexcept
+        {
+            return preparing_skill_tag_ && has_tag(id, *preparing_skill_tag_);
+        }
+
+        template<class T>
+        requires (std::same_as<T, skill_view> || std::same_as<T, attachment_view>)
+        givm::skill_flags using_skill_flags(T source) const noexcept
+        {
+            return attack_flags(source.player(), skill_flags(source.definition_id()), false);
+        }
+
+        givm::skill_flags used_skill_flags(skill_view skill) const noexcept
+        {
+            return attack_flags(skill.player(), skill_flags(skill.definition_id()), true);
         }
 
         bool is_control(definition_id<definition_category::attachment> id) const noexcept
@@ -521,7 +548,11 @@ namespace givm
             const auto& bucket = bucket_for<TDefinitionType>();
             const size_t index = id.value();
             const auto handle_fn = get_handle_fn<TEvent, TView>(id);
-            return handle_fn(bucket.data[index], event, context, response_index);
+            const auto result = handle_fn(bucket.data[index], event, context, response_index);
+#ifndef NDEBUG
+            context.invoker_.validate_return(result);
+#endif
+            return result;
         }
 
         template<class TEvent, definition_category TDefinitionType, class TView>
@@ -530,7 +561,11 @@ namespace givm
             handle_context<TView, event_category::preview>& context) const
         {
             const auto& bucket = bucket_for<TDefinitionType>();
-            return get_handle_fn<TEvent, TView>(id)(bucket.data[id.value()], event, context);
+            const auto result = get_handle_fn<TEvent, TView>(id)(bucket.data[id.value()], event, context);
+#ifndef NDEBUG
+            context.invoker_.validate_return(result);
+#endif
+            return result;
         }
 
     private:
@@ -645,6 +680,26 @@ namespace givm
         }
 
     private:
+        givm::skill_flags attack_flags(player_view player, givm::skill_flags flags, bool after) const noexcept
+        {
+            if(not flags.contains(skill_flag_bits::normal_attack)) return flags;
+            const auto& state = player.state();
+            if(state.can_charge) flags.set(skill_flag_bits::charged_attack);
+            if(after ? state.plunging == plunging_status::consumed
+                     : state.plunging == plunging_status::eligible || state.plunging == plunging_status::consuming)
+                flags.set(skill_flag_bits::plunging_attack);
+            else if(normal_as_plunging_tag_ && state.active_character)
+            {
+                for(const auto attachment : player.table()[*state.active_character].attachments())
+                    if(has_tag(attachment.definition_id(), *normal_as_plunging_tag_))
+                    {
+                        flags.set(skill_flag_bits::plunging_attack);
+                        break;
+                    }
+            }
+            return flags;
+        }
+
         static std::expected<definition_compile_result, std::vector<compile_error>> compile_prepared(
             const definition_source_library& sources, const reaction_definition_names& basics, issued_id_map id_map,
             std::span<const any_command> initialization_program, std::span<const any_command> round_program,
@@ -660,7 +715,10 @@ namespace givm
         std::vector<std::string_view> tag_names_;
         std::size_t public_tag_count_ = 0;
         std::array<optional_tag_id, static_cast<size_t>(givm::equipment_type::none)> equipment_tags_{};
-        std::array<optional_tag_id, 3> skill_tags_{};
+        std::array<optional_tag_id, 5> skill_tags_{};
+        optional_tag_id hidden_skill_tag_{};
+        optional_tag_id normal_as_plunging_tag_{};
+        optional_tag_id preparing_skill_tag_{};
         optional_tag_id control_tag_{};
         optional_tag_id control_immunity_tag_{};
         optional_tag_id remove_at_zero_usages_tag_{};

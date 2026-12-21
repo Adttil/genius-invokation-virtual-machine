@@ -500,11 +500,14 @@ namespace givm::genshin_impact
             if constexpr(Slot == elemental_reaction::superconduct || Slot == elemental_reaction::electro_charged
                 || (Slot >= elemental_reaction::swirl_cryo && Slot <= elemental_reaction::swirl_electro))
             {
+                if(event.cause != element_application_cause::damage) return {};
+                const auto character = skill_damage_character(event.source, event.flags);
                 constexpr auto type = Slot >= elemental_reaction::swirl_cryo && Slot <= elemental_reaction::swirl_electro
                     ? static_cast<damage_type>(static_cast<std::size_t>(Slot) - static_cast<std::size_t>(elemental_reaction::swirl_cryo))
                     : damage_type::piercing;
-                return context.invoke(definition.effect, deal_damage_input{ std::array{ damage{ .source = event.source,
-                    .target = event.target, .selection = character_selection::others, .value = 1,
+                return context.invoke(definition.effect, deal_damage_input{ std::array{ damage{
+                    .source = character ? damage_source_id{ *character } : event.source,
+                    .target = { event.target, character_selection::others }, .value = 1,
                     .type = type, .flags = damage_flag_bits::reaction_damage } } });
             }
             else if constexpr(Slot == elemental_reaction::frozen)

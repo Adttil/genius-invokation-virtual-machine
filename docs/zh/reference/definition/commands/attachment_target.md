@@ -13,14 +13,29 @@ struct equipment_target
     equipment_type type;
 };
 
-using attachment_target = std::variant<attachment_id, equipment_target>;
+class attachment_target
+{
+public:
+    constexpr attachment_target() noexcept = default;
+    constexpr attachment_target(attachment_id id) noexcept;
+    constexpr attachment_target(equipment_target target) noexcept;
+    constexpr const attachment_id* absolute() const noexcept;
+    constexpr const equipment_target* equipment() const noexcept;
+    constexpr optional_attachment_id resolve(const table& table) const;
+};
 
 struct relative_attachment_target
 {
     relative_character_target character{};
-    std::variant<optional_definition_id<givm::definition_category::attachment>, equipment_type> selector{};
+    attachment_selector selector{};
+    constexpr optional_attachment_id resolve(const table& table, player_id self) const;
+    constexpr optional_attachment_id resolve(const auto& context) const;
 };
 ```
+
+`attachment_target::resolve(table)` 返回绑定的 ID 或当前装备的 ID，装备槽为空时返回空 ID。`absolute()` 和 `equipment()` 分别返回指向当前定位信息的指针，未采用的分支返回空指针。
+
+`relative_attachment_target::resolve(table, self)` 按相对位置查找符合选择条件的附属实体，未找到时返回空 ID。也可以传入响应上下文。`attachment_selector` 可以从可空或非空的附件定义 ID、装备类别构造。`definition()` 和 `equipment()` 分别返回相应分支的指针，`visit(fn)` 将当前分支传给 `fn`。
 
 ## 动态定位
 

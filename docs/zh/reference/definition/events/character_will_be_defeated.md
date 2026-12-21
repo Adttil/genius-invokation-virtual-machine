@@ -12,7 +12,7 @@ struct character_will_be_defeated;
 
 响应可使用 [`heal`](../commands/heal.md) 的 `healing_kind::prevent_defeat` 恢复生命。广播及全部响应程序完成后，生命非零的目标免于此次击倒。生命仍为零的目标被确认击倒，清空充能和元素附着。
 
-本段濒死处理全部完成后统一判断终局。若对局继续，在结算点处理该目标本段的 [`after_damage`](after_damage.md) 前清理附属。击倒只计入确认击倒的这一段。
+本段濒死处理全部完成后统一判断终局。若对局继续，在结算点处理该目标本段的 [`after_damage`](after_damage.md) 前清理附属，并逐个发送 [`this_character_defeated`](this_character_defeated.md)。击倒只计入确认击倒的这一段。
 
 广播期间可以执行其他程序和等待输入，复制执行器及牌桌后也可独立恢复。观察模式先报告扣血现场，恢复执行后才进入本广播。
 

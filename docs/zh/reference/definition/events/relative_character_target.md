@@ -43,6 +43,6 @@ struct relative_character_target
 
 ## 作用范围
 
-固定伤害、动态伤害、治疗及固定模式的充能增量修改使用本类型作为目标时，均由本类型的 `selection` 确定范围。动态 [`damage`](../command_inputs/damage.md) 使用角色 ID 时，由其自身的 `selection` 成员确定范围。作为来源或传给只接受单角色的命令时，使用默认的 `character`；`prioritized` 仅用于伤害。
+固定伤害、动态伤害、治疗及固定模式的充能增量修改使用本类型作为目标时，均由本类型的 `selection` 确定范围。动态伤害和治疗也可以用具体角色 ID 和范围构造 [`character_target`](character_target.md)。作为来源或传给只接受单角色的命令时，使用默认的 `character`；`prioritized` 仅用于伤害。
 
 参见 [`damage`](../command_inputs/deal_damage_input.md)、[`set_active_character`](../commands/set_active_character.md)、[`heal`](../commands/heal.md)。

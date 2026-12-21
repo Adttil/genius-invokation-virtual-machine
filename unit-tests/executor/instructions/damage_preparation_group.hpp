@@ -268,9 +268,8 @@ TEST_CASE("each range and reaction hit receives its own damage preparation", "[d
     preparation_log log{ .infuse_anemo = true };
     const std::array dynamic_damages{
         givm::damage{ .source = source,
-            .target = relative ? givm::damage_target{ givm::relative_character_target{ givm::relative_player::opponent, 0, selection } }
-                : givm::damage_target{ target(0) },
-            .selection = relative ? givm::character_selection::character : selection,
+            .target = relative ? givm::character_target{ givm::relative_character_target{ givm::relative_player::opponent, 0, selection } }
+                : givm::character_target{ target(0), selection },
             .value = 1, .type = givm::damage_type::physical },
         givm::damage{ .source = source, .target = target(1), .value = 1, .type = givm::damage_type::physical }
     };

@@ -4,7 +4,7 @@
 
 命令输入描述一次响应产生的具体效果参数。支持动态输入的命令通过成员类型 `input_type` 指定对应的 `xxx_input`；每条动态命令消费一个此类型的对象，固定模式不占输入位置。仅支持固定模式的命令没有 `input_type`。响应按命令执行顺序通过 [`handle_context::invoke`](../executor/handle_context/invoke.md) 提交。
 
-输入对象的数量、类型和顺序由已登记的程序决定；对象中的数组长度可以运行时确定。数组内容在 `invoke` 时复制，提交后不再借用原数组。未定义 `NDEBUG` 时，提交前检查入口与输入协议，错误以 [`program_input_error`](../executor/program_input_error.md) 报告。命令执行时根据当时的牌桌检查输入值与执行前提，错误以 [`command_input_error`](../executor/command_input_error.md) 报告；此前命令对资源或实体的修改会参与判断。发布构建不保留这些检查及诊断元数据，错误输入属于未定义行为。
+输入对象的数量、类型和顺序由已登记的程序决定；对象中的数组长度可以运行时确定。数组内容在 `invoke` 时复制，提交后不再借用原数组。未定义 `NDEBUG` 时，提交前检查入口与输入协议，响应返回时再检查返回入口，错误以 [`program_input_error`](../executor/program_input_error.md) 报告。命令执行时根据当时的牌桌检查输入值与执行前提，错误以 [`command_input_error`](../executor/command_input_error.md) 报告；此前命令对资源或实体的修改会参与判断。发布构建不保留这些检查及诊断元数据，错误输入属于未定义行为。
 
 延迟参数通过 [`defer_invoke`](defer_invoke.md) 准备，它拥有参数和数组内容。需要事先保存或运行时组合输入时，可以使用 [`pack_inputs`](pack_inputs.md)、[`concat_inputs`](concat_inputs.md)；普通 C++ 响应仍按原方式逐项提交。
 
@@ -61,7 +61,7 @@
 | [`increase_max_health_input`](command_inputs/increase_max_health_input.md) | [`increase_max_health`](commands/increase_max_health.md) 的动态输入 |
 | [`set_active_character_input`](command_inputs/set_active_character_input.md) | [`set_active_character`](commands/set_active_character.md) 的动态输入 |
 | [`use_skill_input`](command_inputs/use_skill_input.md) | [`use_skill`](commands/use_skill.md) 的动态输入 |
-| [`attachment_target`](commands/attachment_target.md) | 附属实体输入中的具体 ID 或装备定位 variant |
+| [`attachment_target`](commands/attachment_target.md) | 附属实体输入中的具体 ID 或装备定位 |
 
 ## 参阅
 

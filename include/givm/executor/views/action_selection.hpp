@@ -81,21 +81,6 @@ namespace givm
             round_end_selection, switch_selection, card_selection, skill_selection, technique_selection, elemental_tuning_selection
         >;
     }
-    enum class action_target_kind : std::uint8_t
-    {
-        none,
-        character,
-        support,
-        summon
-    };
-
-    struct action_target
-    {
-        action_target_kind kind = action_target_kind::none;
-        character_id character{};
-        support_id support{};
-        summon_id summon{};
-    };
 
     struct action_argument
     {
@@ -254,24 +239,15 @@ namespace givm::detail
         return *reinterpret_cast<const TCost*>(stack.data() + cost_cache(stack, offset).event_offset);
     }
 
-    template<class TTarget>
-    constexpr auto select_action_targets(std::span<const TTarget> targets) noexcept
+    constexpr action_targets select_action_targets(std::span<const action_target_id> targets) noexcept
     {
-        std::array<TTarget, 2> result{};
+        action_targets result{};
         for(std::size_t index = 0; index < std::min(targets.size(), result.size()); ++index)
         {
             if((not targets[index])) break;
             result[index] = targets[index];
         }
         return result;
-    }
-
-    template<class TTarget>
-    constexpr std::span<const TTarget> action_targets(const std::array<TTarget, 2>& targets) noexcept
-    {
-        const std::size_t size = (not targets[0]) ? 0
-            : (not targets[1]) ? 1 : 2;
-        return std::span<const TTarget>{ targets }.first(size);
     }
 
     template<class TCost>
@@ -678,7 +654,7 @@ namespace givm
         }
 
         card_cost_id calculate_card_cost(const definition_library& library, const table& card_table,
-            std::size_t card_index, std::span<const card_target_id> targets = {}) const
+            std::size_t card_index, std::span<const action_target_id> targets = {}) const
         {
 #ifndef NDEBUG
             validate_view();
@@ -739,7 +715,7 @@ namespace givm
 
         target_validation card_targets_validate(
             const definition_library& library, const table& card_table,
-            std::size_t card_index, std::span<const card_target_id> targets = {}
+            std::size_t card_index, std::span<const action_target_id> targets = {}
         ) const
         {
 #ifndef NDEBUG
@@ -749,19 +725,15 @@ namespace givm
             const auto id = card_id(card_index);
             const auto entity = card_table[id];
             const auto definition = library[entity.definition_id()];
-            std::array<card_target_id, 2> selected_targets{};
-            const auto target_count = detail::action_targets(detail::select_action_targets(targets)).size();
-            for(std::size_t index = 0; index < target_count; ++index)
-            {
-                selected_targets[index] = targets[index];
-            }
+            const auto selected_targets = detail::select_action_targets(targets);
 #ifndef NDEBUG
+            const auto target_count = action_target_count(selected_targets);
             for(std::size_t index = 0; index < target_count; ++index)
                 detail::debug_validate_entity(card_table, selected_targets[index], "card_targets_validate", "targets");
 #endif
             return definition.query(card_target_validation{
                 .card = entity, .table = card_table, .library = library,
-                .targets = selected_targets, .target_count = target_count
+                .targets = selected_targets
             });
         }
 
@@ -785,7 +757,7 @@ namespace givm
         template<class TRandom>
         execution_state play_card(
             const definition_library& library, table& card_table, TRandom& random_source,
-            std::size_t card_index, const dice_counts& paid_dice, std::span<const card_target_id> targets = {}
+            std::size_t card_index, const dice_counts& paid_dice, std::span<const action_target_id> targets = {}
         ) const
         {
 #ifndef NDEBUG
@@ -796,7 +768,7 @@ namespace givm
         }
 
         skill_cost_id calculate_skill_cost(const definition_library& library, const table& card_table,
-            std::size_t skill_index, std::span<const skill_target_id> targets = {}) const
+            std::size_t skill_index, std::span<const action_target_id> targets = {}) const
         {
 #ifndef NDEBUG
             validate_view();
@@ -857,7 +829,7 @@ namespace givm
 
         target_validation skill_targets_validate(
             const definition_library& library, const table& card_table,
-            std::size_t skill_index, std::span<const skill_target_id> targets = {}
+            std::size_t skill_index, std::span<const action_target_id> targets = {}
         ) const
         {
 #ifndef NDEBUG
@@ -867,19 +839,15 @@ namespace givm
             const auto id = skill_id(skill_index);
             const auto entity = card_table[id];
             const auto definition = library[entity.definition_id()];
-            std::array<skill_target_id, 2> selected_targets{};
-            const auto target_count = detail::action_targets(detail::select_action_targets(targets)).size();
-            for(std::size_t index = 0; index < target_count; ++index)
-            {
-                selected_targets[index] = targets[index];
-            }
+            const auto selected_targets = detail::select_action_targets(targets);
 #ifndef NDEBUG
+            const auto target_count = action_target_count(selected_targets);
             for(std::size_t index = 0; index < target_count; ++index)
                 detail::debug_validate_entity(card_table, selected_targets[index], "skill_targets_validate", "targets");
 #endif
             return definition.query(skill_target_validation{
                 .skill = entity, .table = card_table, .library = library,
-                .targets = selected_targets, .target_count = target_count
+                .targets = selected_targets
             });
         }
 
@@ -905,7 +873,7 @@ namespace givm
         template<class TRandom>
         execution_state use_skill(
             const definition_library& library, table& card_table, TRandom& random_source,
-            std::size_t skill_index, const dice_counts& paid_dice, std::span<const skill_target_id> targets = {}
+            std::size_t skill_index, const dice_counts& paid_dice, std::span<const action_target_id> targets = {}
         ) const
         {
 #ifndef NDEBUG
@@ -916,7 +884,7 @@ namespace givm
         }
 
         technique_cost_id calculate_technique_cost(const definition_library& library, const table& card_table,
-            std::span<const technique_target_id> targets = {}) const
+            std::span<const action_target_id> targets = {}) const
         {
 #ifndef NDEBUG
             validate_view();
@@ -977,7 +945,7 @@ namespace givm
 
         target_validation technique_targets_validate(
             const definition_library& library, const table& card_table,
-            std::span<const technique_target_id> targets = {}
+            std::span<const action_target_id> targets = {}
         ) const
         {
 #ifndef NDEBUG
@@ -987,19 +955,15 @@ namespace givm
             const auto id = technique_id();
             const auto entity = card_table[id];
             const auto definition = library[entity.definition_id()];
-            std::array<technique_target_id, 2> selected_targets{};
-            const auto target_count = detail::action_targets(detail::select_action_targets(targets)).size();
-            for(std::size_t index = 0; index < target_count; ++index)
-            {
-                selected_targets[index] = targets[index];
-            }
+            const auto selected_targets = detail::select_action_targets(targets);
 #ifndef NDEBUG
+            const auto target_count = action_target_count(selected_targets);
             for(std::size_t index = 0; index < target_count; ++index)
                 detail::debug_validate_entity(card_table, selected_targets[index], "technique_targets_validate", "targets");
 #endif
             return definition.query(technique_target_validation{
                 .technique = entity, .table = card_table, .library = library,
-                .targets = selected_targets, .target_count = target_count
+                .targets = selected_targets
             });
         }
 
@@ -1025,7 +989,7 @@ namespace givm
         template<class TRandom>
         execution_state use_technique(
             const definition_library& library, table& card_table, TRandom& random_source,
-            const dice_counts& paid_dice, std::span<const technique_target_id> targets = {}
+            const dice_counts& paid_dice, std::span<const action_target_id> targets = {}
         ) const
         {
 #ifndef NDEBUG
@@ -1214,7 +1178,7 @@ namespace givm
         static void validate_targets(std::string_view operation, std::span<const TTarget> targets, TValidate&& validate)
         {
             const auto selected_targets = detail::select_action_targets(targets);
-            targets = detail::action_targets(selected_targets);
+            targets = std::span{ selected_targets }.first(action_target_count(selected_targets));
             const auto count = targets.size();
             for(std::size_t selected = count == 0 ? 0 : 1; selected <= count; ++selected)
             {

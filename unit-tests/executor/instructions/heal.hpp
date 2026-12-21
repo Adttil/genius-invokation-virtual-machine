@@ -30,6 +30,9 @@ namespace
         bool relative_input = false;
         std::int32_t target_offset = 0;
         givm::character_selection selection = givm::character_selection::character;
+        givm::healing_kind kind = givm::healing_kind::normal;
+        bool cancel_patient = false;
+        std::vector<givm::character_id> prepared;
         std::vector<std::uint32_t> requested;
         std::vector<std::uint32_t> actual;
         std::vector<givm::character_id> healing_targets;
@@ -55,7 +58,7 @@ namespace
                 .source = givm::relative_character_target{ givm::relative_player::self, 0 },
                 .target = givm::relative_character_target{ givm::relative_player::self,
                     log->target_offset, log->selection },
-                .value = log->value };
+                .value = log->value, .kind = log->kind };
             return { log, context.add_normal_effect(std::tuple{ command }), log->pause
                 ? context.add_normal_effect(std::tuple{ givm::replace_cards{ givm::player_id{ 0 } } }) : givm::normal_effect{}, log->pause
                 ? context.add_immediate_effect(std::tuple{ givm::replace_cards{ givm::player_id{ 0 } } }) : givm::immediate_effect{} };
@@ -72,14 +75,28 @@ namespace
                 if(data.log->relative_input)
                     return context.invoke(data.heal, givm::heal_input{ std::array{ givm::heal_input::item{ patient,
                         givm::relative_character_target{ givm::relative_player::self,
-                            data.log->target_offset, data.log->selection }, data.log->value } } });
-                return context.invoke(data.heal, givm::heal_input{ std::array{ givm::heal_input::item{ patient, patient, data.log->value } } });
+                            data.log->target_offset, data.log->selection }, data.log->value, data.log->kind } } });
+                return context.invoke(data.heal, givm::heal_input{ std::array{
+                    givm::heal_input::item{ patient, patient, data.log->value, data.log->kind } } });
             }
             return context.invoke(data.heal);
         }
         static givm::immediate_effect handle(const definition_type& data,
+            givm::healing_preparation& event, givm::handle_context<givm::skill_view, givm::event_category::immediate>& context, std::uint32_t = 0)
+        {
+            CHECK(event.source.template get<givm::entity_category::character>() == patient);
+            CHECK(event.kind == data.log->kind);
+            CHECK(event.expected_value == data.log->value);
+            CHECK_FALSE(event.cancelled);
+            data.log->prepared.push_back(event.target);
+            if(event.target != patient || not data.log->cancel_patient) return {};
+            event.cancelled = true;
+            return data.immediate_pause ? context.invoke(data.immediate_pause) : givm::immediate_effect{};
+        }
+        static givm::immediate_effect handle(const definition_type& data,
             givm::healing& event, givm::handle_context<givm::skill_view, givm::event_category::immediate>& context, std::uint32_t = 0)
         {
+            CHECK(event.kind == data.log->kind);
             CHECK(event.source.template get<givm::entity_category::character>() == patient);
             data.log->requested.push_back(event.value);
             data.log->healing_targets.push_back(event.target);
@@ -89,6 +106,8 @@ namespace
         static givm::normal_effect handle(const definition_type& data,
             givm::healed& event, givm::handle_context<givm::skill_view>& context, std::uint32_t = 0)
         {
+            CHECK(event.kind == data.log->kind);
+            CHECK(event.expected_value == data.log->value + data.log->bonus);
             CHECK(event.source.template get<givm::entity_category::character>() == patient);
             data.log->actual.push_back(event.value);
             data.log->healed_targets.push_back(event.target);
@@ -155,6 +174,7 @@ TEST_CASE("range healing applies every target before healed notifications", "[he
     CHECK(table[other].state().health == expected_health[1]);
     CHECK(log.requested == std::vector<std::uint32_t>(expected_targets.size(), 2u));
     CHECK(log.actual == expected_recovery);
+    CHECK(log.prepared == expected_targets);
     CHECK(log.healing_targets == expected_targets);
     CHECK(log.healed_targets == expected_targets);
     CHECK(log.healed_snapshots == std::vector<std::array<std::uint32_t, 2>>(expected_targets.size(), expected_health));
@@ -179,10 +199,50 @@ TEST_CASE("healing modifies the request then reports actual recovery including z
     REQUIRE(executor.advance(library, table, random) == givm::execution_state::finished);
     const auto actual = log.initial_health == 0 ? 0u : std::min(log.value + log.bonus, 10 - log.initial_health);
     CHECK(table[patient].state().health == log.initial_health + actual);
+    CHECK(log.prepared == (log.initial_health == 0 ? decltype(log.prepared){} : std::vector{ patient }));
     CHECK(log.requested == (log.initial_health == 0 ? decltype(log.requested){} : std::vector{ log.value }));
     CHECK(log.actual == (log.initial_health == 0 ? decltype(log.actual){} : std::vector{ actual }));
     CHECK(log.healing_targets == (log.initial_health == 0 ? decltype(log.healing_targets){} : std::vector{ patient }));
     CHECK(log.healed_targets == (log.initial_health == 0 ? decltype(log.healed_targets){} : std::vector{ patient }));
+}
+
+TEST_CASE("cancelling distribution skips modification and notification for only that target", "[heal][group]")
+{
+    healing_log log{ .value = 2, .bonus = 1, .dynamic = GENERATE(false, true), .relative_input = true,
+        .selection = givm::character_selection::all, .kind = givm::healing_kind::distribution, .cancel_patient = true };
+    const auto mode = GENERATE(givm::compile_mode::normal, givm::compile_mode::observed);
+    const auto [library, ids] = compile_healing(log, mode);
+    givm::table table{ { .self_player = givm::player_id{ 0 } }, { .active_character = patient } };
+    load_healing(table, library, ids);
+    givm_test::executor_driver executor;
+    executor.start(library, table);
+    auto random = [] { return std::uint32_t{ 0 }; };
+    REQUIRE(executor.advance(library, table, random) == givm::execution_state::finished);
+    CHECK(log.prepared == std::vector{ patient, other });
+    CHECK(log.healing_targets == std::vector{ other });
+    CHECK(log.healed_targets == std::vector{ other });
+    CHECK(log.actual == std::vector{ 3u });
+    CHECK(table[patient].state().health == 4);
+    CHECK(table[other].state().health == 7);
+}
+
+TEST_CASE("cancelled healing resumes without modification or notification", "[heal][resume]")
+{
+    healing_log log{ .dynamic = GENERATE(false, true), .pause = true, .cancel_patient = true };
+    const auto mode = GENERATE(givm::compile_mode::normal, givm::compile_mode::observed);
+    const auto [library, ids] = compile_healing(log, mode);
+    givm::table table{ { .self_player = givm::player_id{ 0 } }, { .active_character = patient } };
+    load_healing(table, library, ids);
+    givm_test::executor_driver executor;
+    executor.start(library, table);
+    auto random = [] { return std::uint32_t{ 0 }; };
+    REQUIRE(givm_test::is_card_selection(executor.advance(library, table, random)));
+    executor.submitted(executor.view_in<givm::execution_state::card_selection0>().select(library, table, random, {}));
+    REQUIRE(executor.advance(library, table, random) == givm::execution_state::finished);
+    CHECK(log.prepared == std::vector{ patient });
+    CHECK(log.requested.empty());
+    CHECK(log.actual.empty());
+    CHECK(table[patient].state().health == 4);
 }
 
 TEST_CASE("range healing excludes defeated characters and permits an empty range", "[heal][group]")

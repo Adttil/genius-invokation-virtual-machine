@@ -29,7 +29,7 @@ handler 读取编译后的 definition、自身实体 view、事件、只读 tabl
 
 可变参数调用先按值取得专用输入对象，再依逆序将各命令的独立参数帧写入。数组内容在提交时复制，源数组须在复制期间保持有效，不能借用因本次扩容而移动的执行现场。公开接口不接受任意原始字节；费用缓存中的已验证帧由执行器内部复制回放。
 
-一次响应只提交一次并立即返回 `invoke` 的结果。此前取得的栈引用可能失效，广播推进器也必须在调用后重新定位或立即交还调度，不能继续读取旧引用。
+一次响应至多提交一次并立即返回 `invoke` 的结果。无动态输入的效果也可以直接返回入口。此前取得的栈引用可能失效，广播推进器也必须在调用后重新定位或立即交还调度，不能继续读取旧引用。
 
 提交的输入是响应时的快照；前序命令及其嵌套响应改变牌桌后，后序输入仍保留原值。定义源应区分需要保留的快照与需要相对现值计算的修改，并保证每条命令实际执行时的目标及输入满足前提。普通即时响应推荐先消耗已承诺使用的资源，再执行可能触发其他响应的效果；不要求所有根据 table 计算的参数都由程序首条消费。费用缓存的延迟执行前提另见[费用预览与提交](event_dispatch/payment_commit.md#缓存输入的快照与执行前提)。
 
@@ -37,7 +37,7 @@ Debug 的 `command_input_error` 检查保留在各命令实际使用参数之前
 
 ## 费用预览
 
-费用响应同样接收 `handle_context<TEntity>&`，但必须以 `context.invoke(entry, inputs...)` 提交；普通响应使用不带标记的重载。是否向子栈写入由重载在编译期选择，Debug 额外保存预期模式用于诊断，Release 不保存。费用提交只缓存入口和整段初始输入，确认后才执行。每个操作和完整目标组合在一个行动窗口内只允许报价一次，费用可反复读取；Release 不保存“已报价”标记；Debug 保存报价状态并检查重复报价及未完成报价的使用。此规则与单次响应不得重复 `invoke` 的 Debug 检查不同。
+费用响应接收 `preview_handle_context<TEntity>&`，通过 `return context.invoke(entry, inputs...);` 提交预览效果。是否向子栈写入由上下文类别在编译期决定。费用提交只缓存入口和整段初始输入，确认后才执行。每个操作和完整目标组合在一个行动窗口内只允许报价一次，费用可反复读取；Release 不保存“已报价”标记；Debug 保存报价状态并检查重复报价及未完成报价的使用。此规则与单次响应不得重复 `invoke` 的 Debug 检查不同。
 
 报价时所有响应读取不变的 table，前一响应只通过费用事件影响后一响应。支付效果不会反馈到本次报价。缓存及复制策略见[费用预览与提交](event_dispatch/payment_commit.md)。
 
@@ -99,7 +99,7 @@ execute 自行设置后继执行位置，调度器不会统一提前递增。普
 
 每个 command 的公开描述、输入、独立的 `xxx_error` 类型及其 `error_string` 放在 [`definition/commands/`](../../../include/givm/definition/commands) 对应文件中；命令只用 `using error_type = xxx_error` 关联错误类型。编译检查、编译重载、调试输入标记生成与执行指令放在 [`src/executor/commands/`](../../../src/executor/commands) 的同名私有头中。两侧 [`definition/commands.hpp`](../../../include/givm/definition/commands.hpp) 与 [`src/executor/commands.hpp`](../../../src/executor/commands.hpp) 都只聚合包含，不在汇总头中实现格式化或其他函数。
 
-检查、编译和执行函数直接定义在 `givm::detail`，函数名称描述具体操作。非模板编译入口在 cpp 中遍历 `span<const any_command>`，通过 variant 访问对应命令的检查与编译重载；调用方不需要这些重载的声明。无需 command_backend 类或全局 opcode 编号。私有头中的函数直接在定义处提供实现，统一编译循环仅在后端编译单元中实例化。
+检查、编译和执行函数直接定义在 `givm::detail`，函数名称描述具体操作。非模板编译入口在 cpp 中遍历 `span<const any_command>`，通过 `any_command::visit` 调用对应命令的检查与编译重载；调用方不需要这些重载的声明。无需 command_backend 类或全局 opcode 编号。私有头中的函数直接在定义处提供实现，统一编译循环仅在后端编译单元中实例化。
 
 `input_marker` 同样在各私有命令头中按命令值决定调试输入要求，不再由公开命令头提供。角色目标解析工具位于 [`src/executor/character_target.hpp`](../../../src/executor/character_target.hpp)，后端调试校验位于 [`src/executor/debug_validation.hpp`](../../../src/executor/debug_validation.hpp)。
 
@@ -107,7 +107,7 @@ execute 自行设置后继执行位置，调度器不会统一提前递增。普
 
 多个 command 使用的基础执行指令仍随其所属 command 放置：抽牌通知推进及相关辅助函数放在 [`draw_cards.hpp`](../../../src/executor/commands/draw_cards.hpp)，[`replace_cards.hpp`](../../../src/executor/commands/replace_cards.hpp) 直接包含并复用；元素反应推进及相关辅助函数放在 [`apply_element.hpp`](../../../src/executor/commands/apply_element.hpp)，[`deal_damage.hpp`](../../../src/executor/commands/deal_damage.hpp) 直接包含并复用。各 command 的其他专属执行函数保留在各自文件中，共用关系由这些直接依赖表达。
 
-definition 保留 command、variant、事件与程序入口类型。入口索引的生成与解释由 executor 负责。定义库、完整编译上下文和整库编译入口的公开部分分别位于 executor 的 `library.hpp`、`definition_compile_context.hpp` 和 `compile.hpp`，实际命令编译与程序装配由 `src/executor/library.cpp` 完成；各 command 的编译与执行由上述私有头组织。广播实现同样位于 [`src/executor/broadcast.hpp`](../../../src/executor/broadcast.hpp)。
+definition 保留命令、`any_command`、事件与程序入口类型。入口索引的生成与解释由 executor 负责。定义库、完整编译上下文和整库编译入口的公开部分分别位于 executor 的 `library.hpp`、`definition_compile_context.hpp` 和 `compile.hpp`，实际命令编译与程序装配由 `src/executor/library.cpp` 完成；各 command 的编译与执行由上述私有头组织。广播实现同样位于 [`src/executor/broadcast.hpp`](../../../src/executor/broadcast.hpp)。
 
 行动选择、投骰选择和重投选择视图使用的类型与工具直接保存在各自公开视图头中，相关命令实现按需包含这些头。这样公开视图不再依赖私有命令或广播实现，原有报价等内联操作也无需增加额外调用层。
 

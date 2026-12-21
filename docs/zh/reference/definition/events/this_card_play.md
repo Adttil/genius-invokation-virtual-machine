@@ -15,7 +15,7 @@ struct this_card_play;
 | 名称 | 类型 | 说明 |
 | --- | --- | --- |
 | `card` | `const hand_card_id` | 本次打出的牌；只读。 |
-| `targets` | `const std::array<card_target_id, 2>` | 本次采用的两个目标位置；只读，未使用的位置忽略。 |
+| `targets` | `const action_targets` | 本次采用的两个目标位置；只读，未使用的位置忽略。 |
 
 ## 注意
 
@@ -23,4 +23,4 @@ struct this_card_play;
 
 此时牌已经离开手牌；其 ID 在牌桌 [`clean_up`](../../table/table/clean_up.md) 前仍能读取原牌信息，但普通手牌遍历与广播不会再包括该牌。牌自身效果仍按这次打出时的定义执行。
 
-天赋牌可在效果程序中使用 [`use_skill`](../commands/use_skill.md)。该命令完整结算技能效果和 [`skill_used`](skill_used.md) 通知后，才继续本牌的效果程序；本牌的全部效果完成后再广播 `card_played`。技能命令不支付费用，是否为战斗行动仍由本牌的费用及出牌流程决定。
+天赋牌可在效果程序中使用 [`use_skill`](../commands/use_skill.md)。该命令立即执行技能，将 [`skill_used`](skill_used.md) 登记到当前结算域后继续后续命令。牌的全部效果和响应结算完成后再广播 `card_played`。技能命令不额外支付费用，战斗行动或快速行动仍由出牌流程决定。

@@ -15,6 +15,7 @@
 #include <givm/givm.hpp>
 
 #include "../../table/test_definition_library.hpp"
+#include "../test_character_source.hpp"
 
 namespace givm_test::executor_instructions::skill_state_energy
 {
@@ -46,6 +47,11 @@ namespace
         std::vector<givm::character_id> targets;
         std::vector<givm::character_id> second_targets;
         bool runtime_inputs = false;
+        bool adjust_energy = false;
+        std::vector<givm::character_id> adjusting_targets;
+        std::vector<std::int64_t> requested;
+        bool resume_adjustment = false;
+        std::vector<std::uint32_t> response_indices;
     };
 
     struct mutable_skill_source
@@ -77,6 +83,7 @@ namespace
             mutation_log* log;
             givm::optional_definition_id<givm::definition_category::skill> skill;
             givm::normal_effect effect;
+            givm::immediate_effect reset;
         };
         mutation_log* log;
 
@@ -121,7 +128,10 @@ namespace
                     givm::modify_energy{}, givm::modify_energy{}, givm::modify_energy{} });
                 break;
             }
-            return { log, skill, effect };
+            const auto reset = log->resume_adjustment
+                ? context.add_immediate_effect(givm::set_energy{}, givm::return_response{ .index = 7 })
+                : givm::immediate_effect{};
+            return { log, skill, effect, reset };
         }
         static givm::normal_effect handle(const definition_type& data,
             givm::round_started&, givm::handle_context<givm::skill_view>& context, std::uint32_t = 0)
@@ -140,6 +150,8 @@ namespace
             case mutation_kind::assign:
                 return context.invoke(data.effect, givm::set_energy_input{ log.target, log.value });
             case mutation_kind::modify:
+                if(log.resume_adjustment)
+                    return context.invoke(data.effect, givm::modify_energy_input{ log.targets, log.delta });
                 return context.invoke(data.effect, givm::modify_energy_input{ target, log.delta });
             case mutation_kind::sequence:
                 return context.invoke(data.effect, givm::set_energy_input{ log.target, 2 },
@@ -169,9 +181,31 @@ namespace
             return {};
         }
         static givm::immediate_effect handle(const definition_type& data,
-            givm::changing_energy&, givm::handle_context<givm::skill_view, givm::event_category::immediate>&, std::uint32_t = 0)
+            givm::changing_energy& event, givm::handle_context<givm::skill_view, givm::event_category::immediate>& context,
+            std::uint32_t index = 0)
         {
-            FAIL("direct energy mutation must not broadcast changing_energy");
+            auto& log = *data.log;
+            if(log.resume_adjustment)
+            {
+                log.response_indices.push_back(index);
+                if(index == 0)
+                {
+                    ++event.delta;
+                    return context.invoke(data.reset, givm::set_energy_input{ event.target, 0 });
+                }
+                CHECK(index == 7);
+                CHECK(context.table()[event.target].state().energy == 0);
+                CHECK(event.delta == 2);
+                return {};
+            }
+            log.adjusting_targets.push_back(event.target);
+            log.requested.push_back(event.delta);
+            if(log.adjust_energy)
+            {
+                CHECK(context.table()[event.target].state().energy == log.initial_energy);
+                if(event.target == active) event.delta = 0;
+                if(event.target == standby) event.delta = INT64_MIN;
+            }
             return {};
         }
         static givm::normal_effect handle(const definition_type& data,
@@ -186,6 +220,35 @@ namespace
         {
             data.log->energy_after_skill.push_back(context.table()[event.skill.character_id()].state().energy);
             return {};
+        }
+    };
+
+    struct energy_history_source
+    {
+        static constexpr auto category = givm::definition_category::history_summary;
+        struct definition_type { givm::history_field_key<std::uint32_t> count; };
+
+        std::string_view name() const { return "EnergyHistory"; }
+        auto layout(const givm::definition_compile_context&) const
+        {
+            return givm::history_summary_layout{ givm::history_field<std::uint32_t>("count") };
+        }
+        definition_type compile(givm::definition_compile_context& context) const
+        {
+            return { context.history_field<std::uint32_t>("count") };
+        }
+        static void handle(const definition_type& data, givm::history_summary_state state,
+            const givm::history_summary_initialization&, const givm::table&, const givm::definition_library&)
+        {
+            state[data.count] = 0;
+        }
+        static void handle(const definition_type& data, givm::history_summary_state state,
+            const givm::energy_changed& event, const givm::table&, const givm::definition_library&)
+        {
+            CHECK(event.target == active);
+            CHECK(event.previous == 0);
+            CHECK(event.current == 2);
+            ++state[data.count];
         }
     };
 
@@ -332,6 +395,7 @@ TEST_CASE("set_energy assigns and clamps energy and queues actual changes", "[se
     check_mutation(log, mode, [&](const givm::table& table, auto)
     {
         CHECK(table[standby].state().energy == std::min(log.value, log.max_energy));
+        CHECK(log.requested.empty());
         CHECK(table[active].state().energy == log.initial_energy);
         CHECK(table[opponent].state().energy == log.initial_energy);
     });
@@ -351,6 +415,7 @@ TEST_CASE("modify_energy saturates signed deltas including integer extremes", "[
             : static_cast<std::uint32_t>(std::clamp(static_cast<std::int64_t>(log.initial_energy) + log.delta,
                 std::int64_t{ 0 }, static_cast<std::int64_t>(log.max_energy)));
         CHECK(table[opponent].state().energy == expected);
+        CHECK(log.requested == std::vector{ log.delta });
         CHECK(table[active].state().energy == log.initial_energy);
         CHECK(table[standby].state().energy == log.initial_energy);
     });
@@ -363,6 +428,7 @@ TEST_CASE("consecutive energy commands use the energy left by earlier commands",
     check_mutation(log, mode, [&](const givm::table& table, auto)
     {
         CHECK(table[standby].state().energy == 2);
+        CHECK(log.requested == std::vector<std::int64_t>{ INT64_MAX, -1, INT64_MIN, 2 });
         CHECK(table[active].state().energy == 1);
     });
 }
@@ -375,6 +441,7 @@ TEST_CASE("fixed energy commands skip an absent active target", "[set_energy][mo
     check_mutation(log, mode, [&](const givm::table& table, auto)
     {
         CHECK(table[opponent].state().energy == 1);
+        CHECK(log.requested.empty());
         CHECK(table[active].state().energy == 1);
     });
 }
@@ -416,6 +483,74 @@ TEST_CASE("fixed modify_energy changes living range targets without moving the a
     });
 }
 
+TEST_CASE("modify_energy permits independent signed adjustments per target", "[modify_energy]")
+{
+    mutation_log log{ .kind = mutation_kind::modify, .dynamic = GENERATE(false, true),
+        .relative = { givm::relative_player::self, 0, givm::character_selection::all },
+        .delta = INT64_MAX, .adjust_energy = true };
+    const auto mode = GENERATE(givm::compile_mode::normal, givm::compile_mode::observed);
+    if(log.dynamic)
+    {
+        check_mutation(log, mode, [&](const givm::table& table, auto)
+        {
+            CHECK(log.adjusting_targets == std::vector{ standby });
+            CHECK(log.requested == std::vector<std::int64_t>{ INT64_MAX });
+            CHECK(table[standby].state().energy == 0);
+        });
+    }
+    else
+    {
+        log.expected_notifications = 3;
+        check_group_mutation(log, mode, false, [&](const givm::table& table)
+        {
+            const givm::character_id third{ givm::player_id{ 0 }, 2 };
+            const givm::character_id fifth{ givm::player_id{ 0 }, 4 };
+            CHECK(log.adjusting_targets == std::vector{ active, standby, third, fifth });
+            CHECK(log.requested == std::vector<std::int64_t>(4, INT64_MAX));
+            CHECK(table[active].state().energy == 1);
+            CHECK(table[standby].state().energy == 0);
+            CHECK(table[third].state().energy == 3);
+            CHECK(table[fifth].state().energy == 3);
+        });
+    }
+}
+
+TEST_CASE("modify_energy resumes each target after an immediate response effect", "[modify_energy]")
+{
+    mutation_log log{ .kind = mutation_kind::modify, .dynamic = GENERATE(false, true),
+        .relative = { givm::relative_player::self, 0, givm::character_selection::all },
+        .delta = 1, .expected_notifications = 8,
+        .targets = { active, standby, { givm::player_id{ 0 }, 2 }, { givm::player_id{ 0 }, 4 } },
+        .resume_adjustment = true };
+    const auto mode = GENERATE(givm::compile_mode::normal, givm::compile_mode::observed);
+    check_group_mutation(log, mode, false, [&](const givm::table& table)
+    {
+        CHECK(log.response_indices == std::vector<std::uint32_t>{ 0, 7, 0, 7, 0, 7, 0, 7 });
+        for(const auto target : log.targets) CHECK(table[target].state().energy == 2);
+    });
+}
+
+TEST_CASE("modify_energy notifies a history summary with no entity subscribers", "[modify_energy][history]")
+{
+    const energy_history_source history;
+    const givm::test::initialized_character_source character;
+    const auto mode = GENERATE(givm::compile_mode::normal, givm::compile_mode::observed);
+    const auto [library, ids] = givm::test::compile_definitions_with_program(mode,
+        std::tuple{ givm::modify_energy{ .target = {}, .delta = 2 }, givm::modify_energy{ .target = {}, .delta = 0 },
+            givm::settle{}, givm::end_game{ givm::game_result::both_loss } }, std::tuple{}, character, history);
+    givm::table table{ { .self_player = givm::player_id{ 0 } }, { .active_character = active } };
+    load_deck(table, library,
+        { .characters = { ids.get_id<givm::definition_category::character>(character.name()) } }, {});
+    givm_test::executor_driver executor;
+    executor.start(library, table);
+    auto random = [] { return std::uint32_t{ 0 }; };
+    REQUIRE(executor.advance(library, table, random) == givm::execution_state::finished);
+    const auto count = library.history_field<std::uint32_t>(
+        ids.get_id<givm::definition_category::history_summary>(history.name()), "count");
+    CHECK(table[count] == 1);
+    CHECK(table[active].state().energy == 2);
+}
+
 TEST_CASE("fixed modify_energy ranges skip missing active characters and empty character lists", "[modify_energy]")
 {
     mutation_log log{ .kind = mutation_kind::modify, .missing_target = true,
@@ -441,6 +576,13 @@ TEST_CASE("dynamic modify_energy batches consume distinct and empty inputs in pr
     const auto mode = GENERATE(givm::compile_mode::normal, givm::compile_mode::observed);
     check_group_mutation(log, mode, false, [&](const givm::table& table)
     {
+        auto targets = log.targets;
+        targets.insert(targets.end(), log.second_targets.begin(), log.second_targets.end());
+        const auto first_half = targets;
+        targets.insert(targets.end(), first_half.begin(), first_half.end());
+        CHECK(log.adjusting_targets == targets);
+        CHECK(log.requested == std::vector<std::int64_t>{
+            INT64_MAX, INT64_MAX, INT64_MAX, -1, -1, INT64_MIN, INT64_MIN, INT64_MIN, 2, 2 });
         for(const auto player : { givm::player_id{ 0 }, givm::player_id{ 1 } })
             for(std::size_t index = 0; index != 5; ++index)
             {

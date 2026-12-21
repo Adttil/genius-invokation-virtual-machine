@@ -106,14 +106,14 @@ namespace
             const givm::history_summary_initialization&, const givm::table&, const givm::definition_library&)
         {
             for(const auto& field : fields)
-                std::visit([&](auto key)
+                field.visit([&](auto key)
                 {
                     using value_type = typename decltype(key)::value_type;
                     if constexpr(std::is_unbounded_array_v<value_type>)
                         std::ranges::fill(state[key], static_cast<std::remove_extent_t<value_type>>(9));
                     else
                         state[key] = static_cast<value_type>(7);
-                }, field);
+                });
         }
     };
 }
@@ -143,11 +143,11 @@ TEST_CASE("history declarations and dynamic keys retain scalar and array types",
 
     const auto scalar_key = result->library.history_field(id, "scalar");
     const auto array_key = result->library.history_field(id, "array");
-    CHECK(std::holds_alternative<givm::history_value_key<std::uint32_t>>(scalar_key));
-    CHECK(std::holds_alternative<givm::history_value_key<std::int16_t[]>>(array_key));
+    CHECK(scalar_key.holds<std::uint32_t>());
+    CHECK(array_key.holds<std::int16_t[]>());
     const auto sum = [&](const givm::dynamic_history_value& field)
     {
-        return std::visit([&](auto key) -> std::uint64_t
+        return field.visit([&](auto key) -> std::uint64_t
         {
             if constexpr(std::is_unbounded_array_v<typename decltype(key)::value_type>)
             {
@@ -157,7 +157,7 @@ TEST_CASE("history declarations and dynamic keys retain scalar and array types",
             }
             else
                 return static_cast<std::uint64_t>(table[key]);
-        }, field);
+        });
     };
     CHECK(sum(scalar_key) == 7);
     CHECK(sum(array_key) == 18);

@@ -41,6 +41,10 @@ preview_effect handle(
 
 响应返回的后续效果入口；没有后续效果时为空入口。
 
+## 调试检查
+
+未定义 `NDEBUG` 时，普通、立即和预览响应返回后都会核对入口。已调用 [`invoke`](../handle_context/invoke.md) 时必须原样返回提交的入口。未调用时只允许返回空入口或当前库中无需动态输入的效果。违反协议会抛出 [`program_input_error`](../program_input_error.md)。
+
 ## 注意
 
 对应的 [`can_handle<TEvent, TView>`](can_handle.md) 必须为 `true`。通常由命令触发事件分发；响应者遵守[定义源协议](../../definition/source_protocol.md)中的调用与输入约定。

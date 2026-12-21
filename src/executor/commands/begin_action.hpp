@@ -93,17 +93,10 @@ namespace givm::detail
     template<bool Observed>
     inline constexpr std::size_t first_round_end_finish_offset = first_round_end_settlement_offset<Observed> + settlement_instruction_count;
     template<bool Observed>
-    inline constexpr std::size_t prepared_skill_removal_offset = first_round_end_finish_offset<Observed> + 1;
+    inline constexpr std::size_t replacement_offset = first_round_end_finish_offset<Observed> + 1;
     template<bool Observed>
-    inline constexpr std::size_t prepared_skill_start_offset = prepared_skill_removal_offset<Observed> + settlement_instruction_count;
-    template<bool Observed>
-    inline constexpr std::size_t prepared_skill_effect_offset = prepared_skill_start_offset<Observed> + 1;
-    template<bool Observed>
-    inline constexpr std::size_t prepared_skill_settlement_offset = prepared_skill_effect_offset<Observed> + response_instruction_count<this_prepared_skill_use>;
-    template<bool Observed>
-    inline constexpr std::size_t prepared_skill_finish_offset = prepared_skill_settlement_offset<Observed> + settlement_instruction_count;
-    template<bool Observed>
-    inline constexpr std::size_t second_round_end_settlement_offset = prepared_skill_finish_offset<Observed> + 1;
+    inline constexpr std::size_t second_round_end_settlement_offset =
+        replacement_offset<Observed> + response_instruction_count<this_action_replacement>;
 
     inline execution_state complete_onpay_response(const definition_library&, unrestricted_table& table,
         execution_context& context, random_fn&)
@@ -177,8 +170,8 @@ namespace givm::detail
     inline execution_state prepare_action_selection(
         const definition_library& library, unrestricted_table& table, execution_context& context)
     {
-        const auto player = table[table.state().active_player];
-        const auto active = table[*player.state().active_character];
+        const auto player = std::as_const(table)[table.state().active_player];
+        const auto active = std::as_const(table)[*player.state().active_character];
         std::vector<character_id> switches;
         for(auto character : player.characters())
             if(character.id() != active.id() && character.state().health != 0) switches.push_back(character.id());
@@ -187,14 +180,9 @@ namespace givm::detail
         std::vector<action_skill_candidate> skills;
         for(auto skill : active.skills())
         {
-            if(not library[skill.definition_id()].can_handle<this_skill_use, entity_category::skill>()) continue;
-            auto flags = library.skill_flags(skill.definition_id());
-            if(flags.contains(skill_flag_bits::normal_attack))
-            {
-                if(player.state().dice.total() % 2 == 0) flags.set(skill_flag_bits::charged_attack);
-                if(player.state().can_plunge) flags.set(skill_flag_bits::plunging_attack);
-            }
-            skills.push_back({ skill.id(), flags });
+            if(library.is_hidden_skill(skill.definition_id())
+                || not library[skill.definition_id()].can_handle<this_skill_use, entity_category::skill>()) continue;
+            skills.push_back({ skill.id(), library.using_skill_flags(skill) });
         }
         std::vector<attachment_id> techniques;
         if(active.has(equipment_type::technique)
@@ -220,56 +208,23 @@ namespace givm::detail
     }
 
     template<bool Observed>
-    inline execution_state finish_prepared_skill_action(const definition_library&, unrestricted_table&,
-        execution_context& context, random_fn&)
-    {
-        const auto speed = get<0>(context.stack().top<action_speed>());
-        context.stack().pop<action_speed>();
-        end_response<true>(context);
-        if(speed == action_speed::combat)
-            return jump_to_action_instruction<prepared_skill_finish_offset<Observed>, before_action_with_switch_offset>(context);
-        return jump_to_action_instruction<prepared_skill_finish_offset<Observed>, before_action_offset>(context);
-    }
-
-    inline execution_state finish_prepared_skill_effect(const definition_library& library,
+    inline execution_state finish_action_replacement(const definition_library& library,
         unrestricted_table& table, execution_context& context, random_fn& random)
     {
-        if(not continue_single_response<this_prepared_skill_use, attachment_id>(library, table, context, random))
+        if(not continue_single_response<this_action_replacement, attachment_id>(library, table, context, random))
             return continue_execution;
-        const auto speed = get<0>(context.stack().top<this_prepared_skill_use, response_return>()).speed;
-        pop_single_response<this_prepared_skill_use, attachment_id>(context);
-        context.stack().push(speed);
-        return context.advance(response_extent<this_prepared_skill_use>);
-    }
-
-    template<bool Observed>
-    inline execution_state continue_prepared_skill_removal(
-        const definition_library& library, unrestricted_table& table,
-        execution_context& context, random_fn& random)
-    {
-        context.enter_next();
-        const auto event = get<0>(context.stack().top<this_prepared_skill_use>());
-        context.stack().pop<this_prepared_skill_use>();
-        // The consumed attachment retains its identity and state for its own effect.
-        prepare_single_response(event, event.attachment, table, context, context.position(), true);
-        auto& stack = context.stack();
-        const auto frame = stack.top<this_prepared_skill_use, response_return>();
-        auto effect = get<0>(frame);
-        const auto speed_offset = reinterpret_cast<const unsigned char*>(&get<0>(frame).speed) - stack.data();
-        const auto attachment = std::as_const(table)[effect.attachment];
-        auto response = context.make_handle_context<event_category::normal>(library, attachment, random);
-        stack.push(response_return{ table.state().self_player, get<1>(frame).position + sizeof(execute_fn) });
-        const auto entry = library[attachment.definition_id()].handle<this_prepared_skill_use>(effect, response, 0);
-        // Keep the action's speed across input packing before entering its effect.
-        *reinterpret_cast<action_speed*>(stack.data() + speed_offset) = effect.speed;
-        if(effect.speed == action_speed::combat)
-            table[effect.attachment.character_id().player_id()].state().can_plunge = false;
-        if(entry)
+        const auto event = get<0>(context.stack().top<this_action_replacement, response_return>());
+        pop_single_response<this_action_replacement, attachment_id>(context);
+        if(event.flags.is_character_skill())
         {
-            table.state().self_player = effect.attachment.character_id().player_id();
-            return context.enter(entry);
+            auto& state = table[event.attachment.character_id().player_id()].state();
+            finish_character_skill(state);
+            // A replacement has no skill_used notification to clear the consumed state.
+            if(state.plunging == plunging_status::consumed) state.plunging = plunging_status::none;
         }
-        return complete_single_response<this_prepared_skill_use, attachment_id>(library, table, context, random);
+        if(event.speed == action_speed::combat)
+            return jump_to_action_instruction<replacement_offset<Observed>, before_action_with_switch_offset>(context);
+        return jump_to_action_instruction<replacement_offset<Observed>, before_action_offset>(context);
     }
 
     template<bool Observed>
@@ -279,26 +234,28 @@ namespace givm::detail
     )
     {
         end_response<true>(context);
-        const auto active = *table[table.state().active_player].state().active_character;
-        optional_entity_id<entity_category::attachment> prepared;
-        for(auto attachment : table[active].attachments())
+        auto& state = table[table.state().active_player].state();
+        state.can_charge = state.dice.total() % 2 == 0;
+        const auto active = std::as_const(table)[*state.active_character];
+        optional_attachment_id replacement;
+        for(auto attachment : active.attachments())
         {
             const auto definition = attachment.definition_id();
             if(library.is_control(definition))
             {
-                context.enter_next();
-                return prepare_action_selection(library, table, context);
+                replacement = nullptr;
+                break;
             }
-            if(not prepared && library[definition].can_handle<this_prepared_skill_use, entity_category::attachment>())
-                prepared = attachment.id();
+            if(not replacement && library[definition].can_handle<this_action_replacement, entity_category::attachment>())
+                replacement = attachment.id();
         }
-        if(prepared)
+        if(replacement)
         {
-            jump_to_action_instruction<before_action_finish_offset, prepared_skill_removal_offset<Observed>>(context);
-            begin_response<true>(context);
-            context.stack().push(this_prepared_skill_use{ .attachment = *prepared });
-            table[*prepared].erase();
-            append_removal_record<this_attachment_remove>(context, *prepared, attachment_removed{ *prepared });
+            const auto flags = library.using_skill_flags(std::as_const(table)[*replacement]);
+            if(flags.is_character_skill()) begin_character_skill(state);
+            jump_to_action_instruction<before_action_finish_offset, replacement_offset<Observed>>(context);
+            prepare_single_response(this_action_replacement{ .attachment = *replacement, .flags = flags },
+                *replacement, table, context, context.position());
             return continue_execution;
         }
         context.enter_next();
@@ -475,7 +432,8 @@ namespace givm::detail
             get<0>(context.stack().top<action_selection, substack_t>()));
         const auto target = cost_event<cost_of_switch>(context.stack(), selected.cost_offset).target;
         GIVM_ASSERT(static_cast<bool>(table[target]));
-        const active_character_changed event{ .current = target };
+        const active_character_changed event{
+            .current = target, .previous = table[target.player_id()].state().active_character };
         const auto settlement_position = context.position()
             + (switch_action_settlement_offset<Observed> - switch_action_offset) * sizeof(execute_fn);
         if constexpr(Observed)
@@ -484,7 +442,7 @@ namespace givm::detail
             context.enter_next();
             return context.yield(execution_state::active_character_changed);
         }
-        apply_active_character_switch(library, table, context, event);
+        apply_active_character_switch(table, context, event);
         return context.jump(settlement_position);
     }
 
@@ -493,7 +451,7 @@ namespace givm::detail
     {
         const auto event = get<0>(context.stack().top<active_character_changed>());
         context.stack().pop<active_character_changed>();
-        apply_active_character_switch(library, table, context, event);
+        apply_active_character_switch(table, context, event);
         return context.enter_next();
     }
 
@@ -547,7 +505,6 @@ namespace givm::detail
         const auto event = get<0>(context.stack().top<
             card_will_be_played, response_return>());
         pop_broadcast<card_will_be_played>(context);
-        if(event.speed == action_speed::combat) table[event.card.player_id()].state().can_plunge = false;
         context.advance(response_extent<card_will_be_played>);
         // The played card is already out of hand, but retains its definition and state.
         prepare_single_response(this_card_play{ .card = event.card, .targets = event.targets },
@@ -587,7 +544,8 @@ namespace givm::detail
         const auto& selected = std::get<skill_selection>(get<0>(context.stack().top<action_selection, substack_t>()));
         const auto& cost = cost_event<cost_of_skill>(context.stack(), selected.cost_offset);
         prepare_broadcast(library, skill_will_be_used{
-            .skill = cost.skill, .flags = cost.flags, .targets = cost.targets, .speed = cost.requirement.speed
+            .skill = cost.skill, .flags = library.using_skill_flags(std::as_const(table)[cost.skill]),
+            .targets = cost.targets, .speed = cost.requirement.speed
         }, table, context.stack(), context.position() + sizeof(execute_fn));
         return context.enter_next();
     }
@@ -660,7 +618,6 @@ namespace givm::detail
         }
         const auto event = get<0>(context.stack().top<technique_will_be_used, response_return>());
         pop_broadcast<technique_will_be_used>(context);
-        if(event.speed == action_speed::combat) table[event.technique.character_id().player_id()].state().can_plunge = false;
         context.advance(response_extent<technique_will_be_used>);
         context.stack().push(technique_used{
             .technique = event.technique, .targets = event.targets, .speed = event.speed,
@@ -785,11 +742,7 @@ namespace givm::detail
         writer.write(execute_fn{ broadcast_elemental_tuning_completed<Observed> });
         compile_settlement(writer, begin_settlement);
         writer.write(execute_fn{ broadcast_first_round_end<Observed> });
-        compile_settlement(writer, begin_settlement);
-        writer.write(execute_fn{ continue_prepared_skill_removal<Observed> });
-        compile_single_response<this_prepared_skill_use, attachment_id>(writer, finish_prepared_skill_effect);
-        compile_settlement(writer, begin_settlement);
-        writer.write(execute_fn{ finish_prepared_skill_action<Observed> });
+        compile_single_response<this_action_replacement, attachment_id>(writer, finish_action_replacement<Observed>);
         compile_settlement(writer, begin_settlement);
         writer.write(execute_fn{ broadcast_second_round_end });
     }

@@ -18,7 +18,8 @@ class perspective_player_view;
 | [`hand_limit`](perspective_player_view/hand_limit.md) | 读取玩家的手牌上限。 |
 | [`summon_limit`](perspective_player_view/summon_limit.md) | 读取玩家的召唤物上限。 |
 | [`support_limit`](perspective_player_view/support_limit.md) | 读取玩家的支援上限。 |
-| [`can_plunge`](perspective_player_view/can_plunge.md) | 读取当前是否仍有下落攻击资格。 |
+| [`can_charge`](perspective_player_view/can_charge.md) | 读取普通攻击的重击资格。 |
+| [`plunging`](perspective_player_view/plunging.md) | 读取下落攻击资格与消耗状态。 |
 | [`hand_cards`](perspective_player_view/hand_cards.md) | 本人及观众取得普通 `hand_card_view`，对手取得 `hidden_hand_card_view`。默认跳过已移除的手牌，不复制集合。 |
 | [`operator[]`](perspective_player_view/operator_at.md) | 按ID读取手牌，返回类型遵循 `hand_cards()` 的规则。ID必须属于本玩家；Debug断言该前提，Release不检查。 |
 

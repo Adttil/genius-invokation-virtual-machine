@@ -107,7 +107,7 @@ namespace givm::detail
 
     inline void compile(program_writer& writer, const transfer_attachment& command, compile_mode)
     {
-        std::visit([&](auto selector)
+        command.source.selector.visit([&](auto selector)
         {
             using selector_type = std::conditional_t<std::is_same_v<decltype(selector), optional_definition_id<definition_category::attachment>>,
                 definition_id<definition_category::attachment>, decltype(selector)>;
@@ -132,7 +132,7 @@ namespace givm::detail
                 : execute_fn{ execute_attachment_transfer<selector_type, false> });
             writer.write(attachment_transfer_data<selector_type>{
                 { command.source.character, fixed_selector }, command.target });
-        }, command.source.selector);
+        });
     }
 }
 
@@ -143,7 +143,7 @@ namespace givm::detail
     {
         using reason = transfer_attachment::error_type::reason;
         std::vector<transfer_attachment::error_type> errors;
-        const auto* definition = std::get_if<optional_definition_id<definition_category::attachment>>(&command.source.selector);
+        const auto* definition = command.source.selector.definition();
         if(definition && not *definition)
         {
             if(kind != program_kind::response)
@@ -157,7 +157,7 @@ namespace givm::detail
         }
         else
         {
-            const auto equipment = std::get<equipment_type>(command.source.selector);
+            const auto equipment = *command.source.selector.equipment();
             if(equipment >= equipment_type::none)
                 errors.push_back({ .cause = reason::invalid_equipment_type, .value = static_cast<std::size_t>(equipment) });
         }
@@ -180,7 +180,7 @@ namespace givm::detail
     template<class TInputTypes>
     constexpr std::size_t input_marker(const transfer_attachment& command) noexcept
     {
-        const auto* definition = std::get_if<optional_definition_id<definition_category::attachment>>(&command.source.selector);
+        const auto* definition = command.source.selector.definition();
         return definition && not *definition ? TInputTypes::template index_of<transfer_attachment::input_type>() : std::size_t(-1);
     }
 }

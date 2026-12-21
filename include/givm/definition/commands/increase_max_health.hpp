@@ -44,7 +44,13 @@ namespace givm
         return {};
     }
 
-    using increase_max_health_input = healing;
+    struct increase_max_health_input
+    {
+        effect_source_id source;
+        character_id target;
+        std::uint32_t value;
+        bool heal = true;
+    };
 
     struct increase_max_health
     {
@@ -55,6 +61,7 @@ namespace givm
         relative_character_target source{};
         relative_character_target target{ {}, std::numeric_limits<std::int32_t>::max() };
         std::uint32_t value{};
+        bool heal = true;
     };
 }
 

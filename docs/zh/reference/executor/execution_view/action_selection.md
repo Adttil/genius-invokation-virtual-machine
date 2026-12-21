@@ -56,7 +56,7 @@ class execution_view<State, Role>;
 
 ## 注意
 
-执行器在提供本现场之前已经检查准备技能。未受控制的出战角色若存在支持 [`this_prepared_skill_use`](../../definition/events/this_prepared_skill_use.md) 的附属，会先自动执行该行动，不提供本次选择现场；受控制时保留准备技能附属并正常提供选择。
+执行器在提供本现场之前已经检查替代行动。未受控制的出战角色若存在支持 [`this_action_replacement`](../../definition/events/this_action_replacement.md) 的附属，会先自动执行该行动。受控制时保留附属并提供选择。
 
 本现场通过 `use_technique`、`use_skill`、`play_card`、`elemental_tuning`、`switch_active_character` 或 `declare_round_end` 提交并推进行动；费用行动也可使用相应的 `_with_cached_cost` 版本。费用预览、支付检查与目标检查不算行动输入，不推进执行器。本现场不提供 `resume`。
 
@@ -86,7 +86,7 @@ class execution_view<State, Role>;
 
 ## 普通攻击的特殊性质
 
-技能定义带 `normal_attack` 标签时，建立行动候选会按支付前的骰子总数判定重击：偶数（包括零）具有 `charged_attack`。若该玩家仍有 `can_plunge` 资格，同时具有 `plunging_attack`。两者可以共存，均出现在 `cost_of_skill::flags` 中，因此报价可先按重击减费，再支付折扣后的费用。支付不会重新判定这些性质。
+行动候选排除 `hidden_skill` 技能。普通攻击按行动前响应结束时的骰子总数判定重击，偶数（包括零）获得资格。下落攻击按[玩家资格](../../enums/plunging_status.md)和附属效果判定。两者可以共存，报价时通过 `cost_of_skill::flags` 读取。
 
 只有行动选择中的普通攻击候选自动获得这些性质；特技、手牌以及其他效果产生的伤害不会因骰子数量自动获得重击性质。定义需要将技能效果事件的 flags 显式转换并填写进其伤害。
 

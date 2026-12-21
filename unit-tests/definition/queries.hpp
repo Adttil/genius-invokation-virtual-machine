@@ -79,7 +79,7 @@ namespace
         {
             ++definition.counts->target_validation;
             const auto player = parameters.table[parameters.card.id().player_id()];
-            return parameters.target_count == 0 && player.deck_card_count() >= definition.minimum_remaining_cards
+            return parameters.target_count() == 0 && player.deck_card_count() >= definition.minimum_remaining_cards
                 ? givm::target_validation::valid_complete : givm::target_validation::invalid;
         }
     };
@@ -281,7 +281,7 @@ TEST_CASE("dynamic card query availability is selected per source before runtime
     for(const auto card : table[givm::player_id{ 0 }].hand_cards())
     {
         const auto result = copied[card.definition_id()].query(
-            givm::card_target_validation{ card, table, copied, {}, 0 });
+            givm::card_target_validation{ card, table, copied });
         CHECK(result == (card.definition_id() == initial_id
             ? givm::target_validation::valid_complete : givm::target_validation::invalid));
         CHECK(copied.query(card.definition_id(), givm::card_equipment_target_validation{
@@ -436,14 +436,14 @@ TEST_CASE("nonempty queries use current table state and compiled definition data
     REQUIRE(first_draw.advance(library, table, random) == givm::execution_state::finished);
     const auto card = (*table[givm::player_id{ 0 }].hand_cards().begin()).id();
     CHECK(counts.target_validation == 0);
-    CHECK(library.query(id, givm::card_target_validation{ table[card], table, library, {}, 0 })
+    CHECK(library.query(id, givm::card_target_validation{ table[card], table, library })
         == givm::target_validation::valid_complete);
     CHECK(counts.target_validation == 1);
 
     givm_test::executor_driver second_draw;
     second_draw.start(library, table);
     REQUIRE(second_draw.advance(library, table, random) == givm::execution_state::finished);
-    CHECK(library[id].query(givm::card_target_validation{ table[card], table, library, {}, 0 })
+    CHECK(library[id].query(givm::card_target_validation{ table[card], table, library })
         == givm::target_validation::invalid);
     CHECK(counts.target_validation == 2);
     CHECK(counts.initial_cost == 1);
@@ -478,11 +478,16 @@ TEST_CASE("missing queries use their operation specific defaults", "[definition]
     auto random = []() -> std::uint32_t { return 0; };
     REQUIRE(draw.advance(library, table, random) == givm::execution_state::finished);
     const auto card = *table[givm::player_id{ 0 }].hand_cards().begin();
-    CHECK(library.query(card_definition, givm::card_target_validation{ card, table, library, {}, 0 })
+    CHECK(library.query(card_definition, givm::card_target_validation{ card, table, library })
         == givm::target_validation::valid_complete);
-    CHECK(library.query(card_definition, givm::card_target_validation{ card, table, library, {}, 1 })
+    constexpr givm::character_id first{ givm::player_id{ 0 }, 0 };
+    constexpr givm::character_id second{ givm::player_id{ 1 }, 0 };
+    STATIC_REQUIRE(givm::action_target_count({ nullptr, second }) == 0);
+    STATIC_REQUIRE(givm::action_target_count({ first }) == 1);
+    STATIC_REQUIRE(givm::action_target_count({ first, second }) == 2);
+    CHECK(library.query(card_definition, givm::card_target_validation{ card, table, library, { first } })
         == givm::target_validation::invalid);
-    CHECK(library.query(card_definition, givm::card_target_validation{ card, table, library, {}, 2 })
+    CHECK(library.query(card_definition, givm::card_target_validation{ card, table, library, { first, second } })
         == givm::target_validation::invalid);
 }
 }

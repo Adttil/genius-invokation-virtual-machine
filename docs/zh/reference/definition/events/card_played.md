@@ -16,7 +16,7 @@ struct card_played;
 | --- | --- | --- |
 | `card` | `const hand_card_id` | 本次事件对应的牌标识；只读 |
 | `definition_id` | `const definition_id<givm::definition_category::card>` | 对应的牌定义标识；只读 |
-| `targets` | `const std::array<card_target_id, 2>` | 本次采用的两个目标位置；只读 |
+| `targets` | `const action_targets` | 本次采用的两个目标位置；只读 |
 | `speed` | [`const action_speed`](../../enums/action_speed.md) | 行动速度；只读 |
 
 ## 注意

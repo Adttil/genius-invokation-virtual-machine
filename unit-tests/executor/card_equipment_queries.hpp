@@ -56,8 +56,8 @@ namespace
         }
         static givm::target_validation query(const definition_type& data, const givm::card_target_validation& parameters)
         {
-            if(parameters.target_count == 0) return givm::target_validation::valid_incomplete;
-            if(parameters.target_count != 1) return givm::target_validation::invalid;
+            if(parameters.target_count() == 0) return givm::target_validation::valid_incomplete;
+            if(parameters.target_count() != 1) return givm::target_validation::invalid;
             const auto target = parameters.targets[0].template get_if<givm::entity_category::character>();
             return target && query(data, givm::card_equipment_target_validation{ parameters.card, parameters.table[*target] })
                 ? givm::target_validation::valid_complete : givm::target_validation::invalid;
@@ -209,7 +209,7 @@ TEST_CASE("equipment target queries discount only the uniquely applicable talent
     const auto action = executor.view_in<givm::execution_state::action_selection0>();
     REQUIRE(action.card_count() == 3);
     const givm::character_id target{ givm::player_id{ 0 }, active_only ? 0u : 1u };
-    const std::array<givm::card_target_id, 1> targets{ target };
+    const std::array<givm::action_target_id, 1> targets{ target };
     const auto quote_1 = action.calculate_card_cost(library, table, 0, targets);
     CHECK(action.card_cost(quote_1).requirement.dice_requirement.any == 1);
     CHECK(action.card_targets_validate(library, table, 1, targets) == givm::target_validation::invalid);

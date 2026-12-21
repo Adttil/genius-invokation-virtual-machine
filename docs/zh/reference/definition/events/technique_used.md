@@ -15,7 +15,7 @@ struct technique_used;
 | 名称 | 类型 | 说明 |
 | --- | --- | --- |
 | `technique` | `const attachment_id` | 本次使用的特技标识；只读 |
-| `targets` | `const std::array<technique_target_id, 2>` | 本次采用的两个目标位置；只读，未使用的位置忽略 |
+| `targets` | `const action_targets` | 本次采用的两个目标位置；只读，未使用的位置忽略 |
 | `speed` | [`const action_speed`](../../enums/action_speed.md) | 行动速度；只读 |
 | `effect_cancelled` | `const bool` | 本次特技效果是否已被取消；只读 |
 

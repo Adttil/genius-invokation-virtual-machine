@@ -8,7 +8,7 @@
 struct round_ended;
 ```
 
-本回合结束的通知。响应者可以结算回合结束时生效的效果。
+本回合结束的通知。响应者可以结算回合结束时生效的效果。全部响应结束后，双方的 [`plunging`](../../enums/plunging_status.md) 同时变为 `none`。
 
 ## 注意
 

@@ -11,7 +11,6 @@
 
 #include <algorithm>
 #include <type_traits>
-#include <variant>
 
 #include "../broadcast.hpp"
 #include "../character_target.hpp"
@@ -31,22 +30,19 @@ namespace givm::detail
     inline void debug_validate_attachment_target(const unrestricted_table& table, const attachment_target& target,
         std::string_view command, std::string_view field)
     {
-        std::visit([&](const auto& selection)
+        if(const auto* id = target.absolute())
+            debug_validate_entity(table, *id, command, field);
+        else
         {
-            using selector_type = std::remove_cvref_t<decltype(selection)>;
-            if constexpr(std::is_same_v<selector_type, attachment_id>)
-                debug_validate_entity(table, selection, command, field);
-            else
-            {
-                debug_validate_entity(table, selection.character, command, std::string{ field } + ".character");
-                if(selection.type >= equipment_type::none)
-                    throw command_input_error{ command, invalid_enum_argument{
-                        std::string{ field } + ".type", static_cast<std::size_t>(selection.type) } };
-                if(not table[selection.character].has(selection.type))
-                    throw command_input_error{ command, missing_entity_argument{
-                        std::string{ field }, command_entity_id{ selection.character }, {}, selection.type } };
-            }
-        }, target);
+            const auto& selection = *target.equipment();
+            debug_validate_entity(table, selection.character, command, std::string{ field } + ".character");
+            if(selection.type >= equipment_type::none)
+                throw command_input_error{ command, invalid_enum_argument{
+                    std::string{ field } + ".type", static_cast<std::size_t>(selection.type) } };
+            if(not table[selection.character].has(selection.type))
+                throw command_input_error{ command, missing_entity_argument{
+                    std::string{ field }, command_entity_id{ selection.character }, {}, selection.type } };
+        }
     }
 
     template<bool SkipDefeated = false, class Selector>
@@ -118,8 +114,8 @@ namespace givm::detail
 
     inline attachment_id require_attachment(const unrestricted_table& table, const attachment_target& target)
     {
-        if(const auto* id = std::get_if<attachment_id>(&target)) return *id;
-        const auto* equipment = std::get_if<equipment_target>(&target);
+        if(const auto* id = target.absolute()) return *id;
+        const auto* equipment = target.equipment();
         GIVM_ASSERT(equipment != nullptr);
         [[assume(equipment != nullptr)]];
         return require_attachment(table, equipment->character, equipment->type);
@@ -161,7 +157,7 @@ namespace givm::detail
 
     inline void compile(program_writer& writer, const givm::remove_attachment& command, compile_mode)
     {
-        std::visit([&](auto selector)
+        command.target.selector.visit([&](auto selector)
         {
             using selector_type = std::conditional_t<std::is_same_v<decltype(selector), optional_definition_id<definition_category::attachment>>,
                 definition_id<definition_category::attachment>, decltype(selector)>;
@@ -182,7 +178,7 @@ namespace givm::detail
             GIVM_ASSERT(command.target.character.selection == character_selection::character);
             writer.write(execute_fn{ execute_attachment_removal<selector_type> });
             writer.write(fixed_attachment_target<selector_type>{ command.target.character, fixed_selector });
-        }, command.target.selector);
+        });
     }
 }
 
@@ -193,7 +189,7 @@ namespace givm::detail
     {
         using reason = remove_attachment::error_type::reason;
         std::vector<remove_attachment::error_type> errors;
-        const auto* definition = std::get_if<optional_definition_id<definition_category::attachment>>(&command.target.selector);
+        const auto* definition = command.target.selector.definition();
         if(definition && not *definition)
         {
             if(kind != program_kind::response)
@@ -207,7 +203,7 @@ namespace givm::detail
         }
         else
         {
-            const auto equipment = std::get<equipment_type>(command.target.selector);
+            const auto equipment = *command.target.selector.equipment();
             if(equipment >= equipment_type::none)
                 errors.push_back({ .cause = reason::invalid_equipment_type, .value = static_cast<std::size_t>(equipment) });
         }
@@ -226,7 +222,7 @@ namespace givm::detail
     template<class TInputTypes>
     constexpr std::size_t input_marker(const remove_attachment& command) noexcept
     {
-        const auto* definition = std::get_if<optional_definition_id<definition_category::attachment>>(&command.target.selector);
+        const auto* definition = command.target.selector.definition();
         return definition && not *definition ? TInputTypes::template index_of<remove_attachment::input_type>() : std::size_t(-1);
     }
 }

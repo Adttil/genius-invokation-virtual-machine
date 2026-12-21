@@ -21,7 +21,7 @@ namespace
     constexpr givm::player_id player{ 0 };
     constexpr givm::character_id original{ player, 0 };
     constexpr givm::character_id next{ player, 1 };
-    using targets_t = std::array<givm::card_target_id, 2>;
+    using targets_t = std::array<givm::action_target_id, 2>;
 
     givm::dice_counts dice(std::uint8_t fire, std::uint8_t water, std::uint8_t omni)
     {
@@ -231,7 +231,7 @@ TEST_CASE("target quotations retain distinct costs and inputs in copied action w
     CHECK(table[original].state().energy == 3);
     CHECK(table[player].state().dice == dice(0, 0, 3));
 #ifndef NDEBUG
-    REQUIRE_THROWS_AS(action.calculate_card_cost(library, table, 0, std::span<const givm::card_target_id>{ first_targets }.first(1)),
+    REQUIRE_THROWS_AS(action.calculate_card_cost(library, table, 0, std::span<const givm::action_target_id>{ first_targets }.first(1)),
         givm::view_input_error<givm::action_cost_cache_error>);
     const auto other_action = unquoted_copy.view_in<givm::execution_state::action_selection0>();
     REQUIRE_THROWS_AS(other_action.card_cost(first_quote), givm::view_input_error<givm::action_cost_cache_error>);

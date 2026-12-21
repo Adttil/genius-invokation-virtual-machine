@@ -143,6 +143,7 @@ namespace
         std::uint32_t limit_queries = 0;
         std::size_t next_action = 0;
         std::vector<typename T::id> created;
+        std::vector<givm::attachment_id> added;
         std::vector<typename T::id> regenerated;
         std::vector<typename T::id> changed;
         std::vector<state_values> regenerated_states;
@@ -410,6 +411,22 @@ namespace
             }
         }
         static givm::normal_effect handle(const definition_type& data,
+            givm::attachment_added& event, givm::handle_context<givm::skill_view>& context, std::uint32_t = 0)
+            requires std::is_same_v<T, attachment_traits>
+        {
+            STATIC_REQUIRE_FALSE(std::is_copy_constructible_v<std::remove_reference_t<decltype(context)>>);
+            const auto attachment = context.table()[event.attachment];
+            CHECK(attachment.definition_id() == data.entity);
+            CHECK(context.library()[attachment.definition_id()].id() == attachment.definition_id());
+            CHECK(givm::attachment_target{ event.attachment }.resolve(context.table()) == event.attachment);
+            const givm::relative_attachment_target target{
+                { givm::relative_player::opponent, 0 }, data.entity };
+            if(attachment.is_valid() && event.attachment.character_id() == T::owner(givm::player_id{ 1 }, 0))
+                CHECK(target.resolve(context).has_value());
+            data.log->added.push_back(event.attachment);
+            return {};
+        }
+        static givm::normal_effect handle(const definition_type& data,
             typename T::removed& event, givm::handle_context<givm::skill_view>& context, std::uint32_t = 0)
         {
             const auto id = T::removed_id(event);
@@ -482,6 +499,7 @@ TEMPLATE_TEST_CASE("generation defaults to limits and repeated generation select
     const auto table = run_lifecycle(log, mode);
     REQUIRE(log.created.size() == 2);
     CHECK(ids_of<T>(table) == log.created);
+    if constexpr(std::is_same_v<T, attachment_traits>) CHECK(log.added == log.created);
     CHECK(log.regenerated == std::vector{ log.created[0] });
     CHECK(log.regenerated_states == std::vector{ log.limit });
     CHECK(log.changed.empty());

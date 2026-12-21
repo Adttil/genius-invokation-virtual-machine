@@ -14,6 +14,7 @@ class skill_flags;
 | --- | --- |
 | [`(构造函数)`](skill_flags/constructor.md) | 构造空集合或单项集合 |
 | [`value`](skill_flags/value.md) | 读取位值 |
+| [`is_character_skill`](skill_flags/is_character_skill.md) | 检查是否具有角色技能分类 |
 | [`contains`](skill_flags/contains.md) | 检查性质 |
 | [`set`](skill_flags/set.md) | 添加性质 |
 | [`reset`](skill_flags/reset.md) | 移除性质 |

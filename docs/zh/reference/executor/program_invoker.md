@@ -5,6 +5,7 @@
 定义于头文件 `<givm/definition_source.hpp>`
 
 ```cpp
+template<event_category Category>
 class program_invoker;
 ```
 

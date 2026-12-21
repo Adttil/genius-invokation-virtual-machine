@@ -28,7 +28,7 @@ namespace givm
         std::string expected;
         std::string actual;
     };
-    enum class invalid_effect { null_entry, different_library, unknown_entry };
+    enum class invalid_effect { null_entry, different_library, unknown_entry, unexpected_return };
     struct repeated_program_invocation {};
     struct invalid_response_index { std::uint32_t index; };
     using program_input_error_reason = std::variant<program_input_count_mismatch, program_input_type_mismatch,
@@ -50,6 +50,7 @@ namespace givm
         case invalid_effect::null_entry: return "invoke requires a non-null effect";
         case invalid_effect::different_library: return "effect belongs to a different definition library";
         case invalid_effect::unknown_entry: return "effect has no matching input description";
+        case invalid_effect::unexpected_return: return "a response must return the effect submitted by invoke";
         }
         return {};
     }

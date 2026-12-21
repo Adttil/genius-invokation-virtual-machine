@@ -8,7 +8,7 @@
 struct heal;
 ```
 
-使一个或多个角色接受治疗。先为每个目标广播 [`healing`](../events/healing.md) 并完成实际加血，通知登记到当前段，在结算点广播 [`healed`](../events/healed.md) 通知实际恢复值。
+使一个或多个角色接受治疗。按目标处理取消、修正和生命恢复，在结算点广播 [`healed`](../events/healed.md)，通知预期治疗量和实际恢复量。
 
 ## 成员类型
 
@@ -24,7 +24,7 @@ struct heal;
 | `source` | [`relative_character_target`](../events/relative_character_target.md) | 固定来源角色的位置；默认本方的出战角色 |
 | `target` | [`relative_character_target`](../events/relative_character_target.md) | 固定目标位置和范围；默认采用动态输入 |
 | `value` | `std::uint32_t` | 固定治疗量；默认 `0` |
-| `kind` | `healing_kind` | 普通治疗、免于击倒恢复或复苏，默认 `normal` |
+| `kind` | [`healing_kind`](../events/healing_kind.md) | 治疗种类，默认 `normal` |
 
 ## 输入
 
@@ -33,11 +33,15 @@ struct heal;
 
 动态输入是治疗参数数组，按输入顺序执行，允许为空或重复目标；每项指定有效来源和目标。目标可以是精确 `character_id`，也可以是带范围的 [`relative_character_target`](../events/relative_character_target.md)。固定参数描述一次单体或范围治疗，在命令执行时分别定位来源和目标；缺少任一角色时跳过命令。来源不会被替换成目标，也不会从外层响应推断；需要精确技能、牌或召唤物来源时应采用动态输入。
 
-`normal` 只治疗存活且生命非零的角色，并进行普通 `healing` 修饰。`prevent_defeat` 只恢复仍存活、生命为零的濒死角色；`revive` 只恢复已死亡角色。这两种特殊恢复不经过普通治疗量修饰，但都产生 `healed`。复苏实际恢复非零生命后将 `alive` 设为 true，并先登记 `character_revived`。
+`normal`、`distribution` 和 `increase_max_health` 要求目标存活且生命非零。先广播 [`healing_preparation`](../events/healing_preparation.md)，若治疗被取消则跳过当前目标的后续步骤。否则广播 [`healing`](../events/healing.md) 修正预期治疗量。
+
+`prevent_defeat` 只恢复仍存活、生命为零的濒死角色。`revive` 只恢复已击倒角色。这两种恢复跳过取消和修正，均产生 `healed`。复苏实际恢复非零生命后将 `alive` 设为 `true`，并先登记 `character_revived`。
 
 ## 结算
 
-每个有效目标立即恢复生命，恢复量为 `min(value, max_health - health)`，通知记录实际值和只读 `kind`。满血普通治疗仍可产生实际值为零的通知。每项范围在开始时采样角色集合，按角色循环顺序执行，不因中途复活或新增角色扩充；每个目标仍按所选 kind 判断资格。数组边界不自动分段或结算，通知到结算点才执行。
+每次未取消的治疗立即恢复生命。通知中的 `expected_value` 为修正后的预期量，`value` 为实际恢复量 `min(expected_value, max_health - health)`。即使实际恢复量为零也会通知。
+
+每项范围在开始时采样角色集合，按角色循环顺序执行，不因中途复活或新增角色扩充。每个目标仍按所选 `kind` 判断资格。数组边界不自动分段或结算，通知到结算点才执行。
 
 ## 编译检查
 
@@ -56,6 +60,7 @@ struct heal_error;
 | `invalid_source_selection` | `source.selection` 不是 `character_selection::character`；此处只允许单个角色 |
 | `invalid_target_player` | `target.player` 不是 `relative_player::self` 或 `relative_player::opponent` |
 | `invalid_target_selection` | `target.selection` 不是 `character_selection::character`、`others` 或 `all` |
+| `invalid_kind` | `kind` 超出 `healing_kind` 的取值范围 |
 
 ### `heal_error` 的成员对象
 

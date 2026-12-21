@@ -186,10 +186,10 @@ namespace
         {
             const auto player = query.card.player().id();
             const bool full = std::ranges::distance(query.table[player].supports()) >= query.table[player].state().support_limit;
-            if(query.target_count == 0)
+            if(query.target_count() == 0)
                 return full ? givm::target_validation::valid_incomplete : givm::target_validation::valid_complete;
             const auto support = query.targets[0].template get_if<givm::entity_category::support>();
-            return full && query.target_count == 1 && support && support.get().player_id() == player && query.table[*support].is_valid()
+            return full && query.target_count() == 1 && support && support.get().player_id() == player && query.table[*support].is_valid()
                 ? givm::target_validation::valid_complete : givm::target_validation::invalid;
         }
         static givm::normal_effect handle(const definition_type& data,
@@ -339,12 +339,12 @@ TEST_CASE("support cards select a replacement only when full and wait for its re
     REQUIRE(action.card_count() == 1);
     CHECK(action.card_targets_validate(library, table, 0) == (full
         ? givm::target_validation::valid_incomplete : givm::target_validation::valid_complete));
-    const std::array<givm::card_target_id, 1> selected{ before[1] };
-    const std::array<givm::card_target_id, 1> opponent{ support_ids(table, givm::player_id{ 1 })[0] };
+    const std::array<givm::action_target_id, 1> selected{ before[1] };
+    const std::array<givm::action_target_id, 1> opponent{ support_ids(table, givm::player_id{ 1 })[0] };
     CHECK(action.card_targets_validate(library, table, 0, opponent) == givm::target_validation::invalid);
     CHECK(action.card_targets_validate(library, table, 0, selected) == (full
         ? givm::target_validation::valid_complete : givm::target_validation::invalid));
-    const auto quote_1 = action.calculate_card_cost(library, table, 0, full ? std::span<const givm::card_target_id>{ selected } : std::span<const givm::card_target_id>{});
+    const auto quote_1 = action.calculate_card_cost(library, table, 0, full ? std::span<const givm::action_target_id>{ selected } : std::span<const givm::action_target_id>{});
     REQUIRE(action.card_payment_validate(table, quote_1, {}) == givm::card_payment_validation::valid);
     executor.submitted(action.play_card_with_cached_cost(library, table, givm_test::zero_random, quote_1, {}));
     const auto check_result = [&](const givm::table& current)

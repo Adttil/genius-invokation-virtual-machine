@@ -34,8 +34,10 @@ namespace givm::detail
             table[old].erase();
             append_removal_record<this_attachment_remove>(context, old, attachment_removed{ old });
         }
-        if(type == equipment_type::none) character.add(input.definition, input.state);
-        else character.add(input.definition, input.state, type);
+        const auto added = type == equipment_type::none
+            ? character.add(input.definition, input.state)
+            : character.add(input.definition, input.state, type);
+        append_event_record(context, attachment_added{ added.id() });
     }
 
     template<bool Fixed>

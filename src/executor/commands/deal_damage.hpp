@@ -16,6 +16,13 @@ namespace givm::detail
     }
 
 #ifndef NDEBUG
+    inline void debug_validate_skill_damage_source(damage_source_id source, damage_flags flags)
+    {
+        if(flags.contains(damage_flag_bits::skill_damage) && not skill_damage_character(source, flags))
+            throw command_input_error{ "deal_damage", invalid_entity_relation{ "source",
+                invalid_entity_relation::reason::invalid_skill_damage_source } };
+    }
+
     inline void debug_validate_damage_values(damage_type type, std::uint16_t denominator)
     {
         if(type > damage_type::true_damage)
@@ -42,9 +49,10 @@ namespace givm::detail
     {
         damage_source_id source;
         character_id target;
-        damage_type type;
         optional_reaction_id reaction;
+        damage_type type;
         element_aura reacted_aura;
+        damage_flags flags;
     };
 
     inline constexpr std::size_t damage_calculation_offset = response_extent<damage_preparation>;
@@ -102,7 +110,7 @@ namespace givm::detail
                     input = progress.input;
                     instructions = progress.instructions;
                 }
-                const auto target = std::get<character_id>(input.target);
+                const auto target = *input.target.absolute();
                 const auto character = table[target];
                 if(not character || not character.state().alive)
                 {
@@ -123,6 +131,9 @@ namespace givm::detail
             if(not continue_broadcast<damage_preparation>(library, table, context, random)) return continue_execution;
             const auto event = get<0>(context.stack().top<damage_preparation, response_return>());
             pop_broadcast<damage_preparation>(context);
+#ifndef NDEBUG
+            debug_validate_skill_damage_source(event.source, event.flags);
+#endif
             const auto character = table[event.target];
             if(not character || not character.state().alive)
                 return advance_target(library, table, context, random);
@@ -171,8 +182,8 @@ namespace givm::detail
 #endif
             const auto value = calculate_damage_value(event.value, event.multiplier_numerator, event.multiplier_denominator);
             const auto position = get<0>(context.stack().top<damage_progress>()).instructions + damage_effect_offset;
-            context.stack().push(damage_hit{ event.source, event.target, event.type, event.reaction,
-                event.reacted_aura });
+            context.stack().push(damage_hit{ event.source, event.target, event.reaction, event.type,
+                event.reacted_aura, event.flags });
             prepare_broadcast(library, damage_effect{ event.source, event.target, value, event.type, event.flags, event.reaction },
                 table, context.stack(), position);
             context.jump(position);
@@ -219,7 +230,7 @@ namespace givm::detail
             const auto hit = get<0>(get<1>(frames));
             return reaction_driver::start(library, table, context, random, hit.source, hit.target,
                 element_from_damage_type(hit.type), hit.reacted_aura, hit.reaction,
-                element_application_cause::damage, progress.instructions + damage_reaction_offset<Observed>,
+                element_application_cause::damage, hit.flags, progress.instructions + damage_reaction_offset<Observed>,
                 progress.instructions + damage_finish_offset<Observed>);
         }
 
@@ -241,26 +252,13 @@ namespace givm::detail
                 auto input = inputs[batch.cursor++];
 #ifndef NDEBUG
                 debug_validate_entity(table, input.source, "deal_damage", "source", true);
-                if(const auto* id = std::get_if<character_id>(&input.target))
-                    debug_validate_entity(table, *id, "deal_damage", "target", true);
-                else debug_validate_relative_character_target(table,
-                    std::get<relative_character_target>(input.target), "deal_damage", "target");
-                if(input.selection != character_selection::character && input.selection != character_selection::others
-                    && input.selection != character_selection::all && input.selection != character_selection::prioritized)
-                    throw command_input_error{ "deal_damage", invalid_enum_argument{ "selection", static_cast<std::size_t>(input.selection) } };
+                debug_validate_skill_damage_source(input.source, input.flags);
+                debug_validate_character_target(table, input.target, "deal_damage", "target");
                 debug_validate_damage_values(input.type, input.multiplier_denominator);
 #endif
-                optional_entity_id<entity_category::character> anchor;
-                auto selection = input.selection;
-                if(const auto* id = std::get_if<character_id>(&input.target)) anchor = *id;
-                else
-                {
-                    const auto relative = std::get<relative_character_target>(input.target);
-                    anchor = resolve_damage_target(table, relative);
-                    selection = relative.selection;
-                }
+                const auto anchor = input.target.resolve(table, table.state().self_player.get());
                 if(not anchor) continue;
-                const auto targets = collect_character_targets(table, *anchor, selection);
+                const auto targets = collect_character_targets(table, *anchor, input.target.selection());
                 if(targets.empty()) continue;
                 const auto instructions = batch.instructions;
                 context.stack().push(dynamic_array<character_id>(targets), std::size_t{});
@@ -283,7 +281,7 @@ namespace givm::detail
                 const auto source = resolve_character_target<false>(table, command.source);
                 const auto anchor = resolve_damage_target(table, command.target);
                 if(not source || not anchor) return context.advance(damage_extent<Observed>);
-                const damage input{ *source, *anchor, character_selection::character, command.value,
+                const damage input{ *source, *anchor, command.value,
                     command.multiplier_numerator, command.multiplier_denominator, command.type, command.flags };
                 if constexpr(Range)
                 {

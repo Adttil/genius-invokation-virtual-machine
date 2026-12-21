@@ -192,7 +192,7 @@ namespace
         static givm::target_validation query(const definition_type&, const givm::card_target_validation& query)
         {
             const auto active = *query.table[query.card.player().id()].state().active_character;
-            return query.target_count == 0 && not query.library.is_controlled(query.table[active])
+            return query.target_count() == 0 && not query.library.is_controlled(query.table[active])
                 ? givm::target_validation::valid_complete : givm::target_validation::invalid;
         }
     };

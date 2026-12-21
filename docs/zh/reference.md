@@ -33,7 +33,7 @@
 | [`error_string`](reference/definition/error_string.md) | 将源库登记或合并诊断转换为文本 |
 | [`reaction_definition_names`](reference/definition/reaction_definition_names.md) | 编译时按反应槽位指定默认反应定义名称 |
 | [命令](reference/definition/commands.md) | 游戏规则的操作描述 |
-| [`any_command`](reference/definition/any_command.md) | 核心命令 variant |
+| [`any_command`](reference/definition/any_command.md) | 保存任意一种核心命令 |
 | [命令输入](reference/definition/command_inputs.md) | 响应提交的动态命令参数 |
 | [`defer_invoke`](reference/definition/defer_invoke.md) | 准备延迟程序的入口及参数 |
 | [`program_inputs`](reference/definition/program_inputs.md) | 已准备并拥有的程序输入 |

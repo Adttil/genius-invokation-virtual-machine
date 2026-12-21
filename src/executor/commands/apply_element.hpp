@@ -56,7 +56,7 @@ namespace givm::detail
         static execution_state start(const definition_library& library, unrestricted_table& table,
             execution_context& context, random_fn& random, const element_application_source_id& source,
             character_id target, element incoming, element_aura aura, optional_reaction_id reaction,
-            element_application_cause cause, execution_position position, execution_position resume)
+            element_application_cause cause, damage_flags flags, execution_position position, execution_position resume)
         {
             const auto character = table[target];
             if(not character || not character.state().alive) return context.jump(resume);
@@ -73,9 +73,9 @@ namespace givm::detail
             const auto reaction_entity = reaction.get<entity_category::reaction>();
             const auto new_aura = library[table[reaction_entity].definition_id()].query(reaction_aura{ reaction_entity.slot(), aura, incoming });
             context.stack().push(element_application_frame{
-                { source, target, incoming, aura, reaction_entity, cause }, resume });
+                { source, target, incoming, aura, reaction_entity, cause, flags }, resume });
             prepare_broadcast(library, elemental_reaction_will_occur{
-                source, target, incoming, aura, reaction_entity, cause, new_aura }, table, context.stack(), position);
+                source, target, incoming, aura, reaction_entity, cause, new_aura, false, flags }, table, context.stack(), position);
             context.jump(position);
             return apply(library, table, context, random);
         }
@@ -117,7 +117,7 @@ namespace givm::detail
         if(reaction_slot != elemental_reaction::none)
             reaction = reaction_id{ other_player(input.target.player_id()), reaction_slot };
         return reaction_driver::start(library, table, context, random, input.source, input.target,
-            input.element, aura, reaction, input.cause, context.position(), context.position() + reaction_effect_extent);
+            input.element, aura, reaction, input.cause, {}, context.position(), context.position() + reaction_effect_extent);
     }
 
     inline void compile_reaction_effect(program_writer& writer)

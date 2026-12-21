@@ -15,8 +15,10 @@
 | `definition_category::history_summary` | 历史摘要的定义类别 |
 | `history_scalar_field<T>` | 指定数值类型的标量字段描述，保存字段名称 |
 | `history_array_field<T>` | 指定数值类型的数组字段描述，保存字段名称和元素数量 |
+| [`history_field_descriptor`](#动态字段描述) | 保存一种标量或数组字段描述 |
 | `history_field_key<T>` | 摘要更新函数访问自身字段的键 |
 | `history_value_key<T>` | 效果或上层代码读取牌桌历史字段的键 |
+| [`dynamic_history_key<TKey>`](#动态字段键) | 保存类型在运行时确定的 `TKey<T>` 或 `TKey<T[]>` |
 | `history_summary_state` | 一项历史摘要的可写状态视图 |
 
 ## 类型别名
@@ -24,9 +26,8 @@
 | | |
 | --- | --- |
 | `history_summary_layout` | `std::vector<history_field_descriptor>`，一项摘要的字段描述列表 |
-| `history_field_descriptor` | 全部受支持的 `history_scalar_field<T>` 与 `history_array_field<T>` 的 variant |
-| `dynamic_history_field` | 全部受支持的 `history_field_key<T>` 与 `history_field_key<T[]>` 的 variant |
-| `dynamic_history_value` | 全部受支持的 `history_value_key<T>` 与 `history_value_key<T[]>` 的 variant |
+| [`dynamic_history_field`](#动态字段键) | `dynamic_history_key<history_field_key>`，供摘要访问自身字段 |
+| [`dynamic_history_value`](#动态字段键) | `dynamic_history_key<history_value_key>`，供牌桌读取历史字段 |
 
 ## 函数
 
@@ -39,7 +40,7 @@
 
 ## 枚举
 
-`history_value_type` 列出受支持的数值类型。字段描述直接使用上述强类型 variant，不再同时保存数值类型枚举和数组标记。
+`history_value_type` 列出受支持的数值类型。字段描述的具体类型同时确定了数值类型和标量或数组形态。
 
 | | |
 | --- | --- |
@@ -95,9 +96,30 @@ static void handle(const D& definition, givm::history_summary_state state, const
 
 ## 动态字段描述
 
-Lua 等适配器根据脚本的数值类型选择 `history_scalar_field<T>{ name }` 或 `history_array_field<T>{ name, count }`，放入 `history_field_descriptor`，不必让脚本使用 C++ 类型模板。类型与标量/数组形态由 variant 的分支表示，不能组成不匹配的字段描述。
+编译前用 `history_scalar_field<T>` 或 `history_array_field<T>` 构造 `history_field_descriptor`。也可以将 `history_field<T>(name)` 或 `history_array<T>(name, count)` 的结果直接加入 `history_summary_layout`。描述对象拥有字段名，数组描述还保存元素数量。
 
-未指定模板参数时，`context.history_field(name)` 返回 `dynamic_history_field`；`context.resolve_history_field(summary, name)` 和 `library.history_field(summary_id, name)` 返回 `dynamic_history_value`。用 `std::get<givm::history_field_key<std::uint32_t>>(field)` 取得已知类型的本地键，或用 `std::visit` 处理所有可能类型。供牌桌读取时选择 `history_value_key<T>`；数组使用 `T[]`，标量使用 `T`。variant 的当前分支必须与 `std::get` 指定的键类型一致。
+`descriptor.visit(fn)` 将当前标量或数组描述的引用传给 `fn` 并返回调用结果。通过常量对象访问时传入只读引用。各描述均有 `name` 和类型别名 `value_type`，标量对应 `T`，数组对应 `T[]`。只有数组描述提供 `count`。
+
+## 动态字段键
+
+```cpp
+template<template<class> class TKey>
+class dynamic_history_key;
+
+using dynamic_history_field = dynamic_history_key<history_field_key>;
+using dynamic_history_value = dynamic_history_key<history_value_key>;
+```
+
+省略查询的模板参数时，`context.history_field(name)` 返回 `dynamic_history_field`，`context.resolve_history_field(summary, name)` 和 `library.history_field(summary_id, name)` 返回 `dynamic_history_value`。也可以用对应的强类型键构造动态键。默认构造的键不能用于访问状态。
+
+| 用法 | 说明 |
+| --- | --- |
+| `key.holds<T>()` | 判断字段的 `value_type` 是否为 `T` |
+| `key.get_if<T>()` | 返回 `const TKey<T>*`，类型不符时返回空指针 |
+| `key.get<T>()` | 按值取出 `TKey<T>`，要求 `key.holds<T>()` 为真 |
+| `key.visit(fn)` | 将当前强类型键的只读引用传给 `fn`，返回调用结果 |
+
+这里的 `T` 直接填写字段类型。例如 `field.get<std::uint32_t>()` 取得标量键，`field.get<std::uint32_t[]>()` 取得数组键。字段类型不确定时先用 `get_if` 或 `visit`。动态键和字段描述的访问函数都须覆盖全部受支持的类型，并保持各次调用的返回类型和值类别一致。
 
 ## 编译错误
 
@@ -124,7 +146,8 @@ struct defeats_source
 
     givm::history_summary_layout layout(const givm::definition_compile_context&) const
     {
-        return { givm::history_array<std::uint32_t>("次数", 2) };
+        givm::history_field_descriptor counts = givm::history_array<std::uint32_t>("次数", 2);
+        return { counts };
     }
 
     givm::history_field_key<std::uint32_t[]> compile(givm::definition_compile_context& context) const
@@ -166,8 +189,9 @@ int main()
     givm::executor execution;
     execution.start(library, table);
     const auto id = ids.get_id<givm::definition_category::history_summary>(summary.name());
-    const auto counts = library.history_field<std::uint32_t[]>(id, "次数");
-    std::println("玩家0累计被击倒次数: {}", table[counts][0]);
+    const givm::dynamic_history_value counts = library.history_field(id, "次数");
+    if(const auto* key = counts.get_if<std::uint32_t[]>())
+        std::println("玩家0累计被击倒次数: {}", table[*key][0]);
 }
 ```
 

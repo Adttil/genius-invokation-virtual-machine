@@ -107,7 +107,7 @@ struct invalid_numeric_argument;
 struct invalid_entity_relation;
 ```
 
-实体之间的关系不符合操作前提。嵌套枚举 `reason` 包含 `inactive_character`（要求出战但未出战）、`defeated_character`（要求存活但已战败）和 `same_character`（来源与目标角色必须不同）。
+实体之间的关系不符合操作前提。嵌套枚举 `reason` 包含 `inactive_character`（要求出战但未出战）、`defeated_character`（要求存活但已战败）、`same_character`（来源与目标角色必须不同）和 `invalid_skill_damage_source`（技能伤害必须源自角色、技能或附属）。
 
 | 名称 | 类型 | 说明 |
 | --- | --- | --- |

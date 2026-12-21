@@ -27,9 +27,10 @@ namespace givm::detail
         damage_type_mask type;
         damage_flags flags;
         elemental_reaction_mask reaction;
-        element first_swirlable_element = element::none;
-        element first_swirled_element = element::none;
-        element first_swirled_element_by_character_or_summon = element::none;
+        damage_flags first_flags;
+        element first_swirlable_element : 3 = element::none;
+        element first_swirled_element : 3 = element::none;
+        element first_swirled_element_by_character_or_summon : 3 = element::none;
         bool in_segment : 1 = false;
         bool pending_dying : 1 = false;
         bool defeated : 1 = false;

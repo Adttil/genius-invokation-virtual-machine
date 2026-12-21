@@ -172,8 +172,8 @@ namespace
         }
         static givm::target_validation query(const definition_type& data, const givm::card_target_validation& parameters)
         {
-            if(parameters.target_count == 0) return givm::target_validation::valid_incomplete;
-            if(parameters.target_count != 1) return givm::target_validation::invalid;
+            if(parameters.target_count() == 0) return givm::target_validation::valid_incomplete;
+            if(parameters.target_count() != 1) return givm::target_validation::invalid;
             const auto target = parameters.targets[0].template get_if<givm::entity_category::character>();
             if(target == nullptr || target.get().player_id() != parameters.card.player().id()) return givm::target_validation::invalid;
             const auto character = parameters.table[*target];
@@ -365,12 +365,12 @@ TEST_CASE("equipment cards validate targets and resume replacement after the rem
     const auto action = execution.view_in<givm::execution_state::action_selection0>();
     const auto equipment_index = card_index(action, table, ids.get_id<givm::definition_category::card>("EquipWeaponCard"));
     CHECK(action.card_targets_validate(library, table, equipment_index) == givm::target_validation::valid_incomplete);
-    const std::array<givm::card_target_id, 1> targets{ equipped_character };
+    const std::array<givm::action_target_id, 1> targets{ equipped_character };
     CHECK(action.card_targets_validate(library, table, equipment_index, targets) == givm::target_validation::valid_complete);
     for(const auto invalid : std::array{ givm::character_id{ givm::player_id{ 0 }, 2 },
         givm::character_id{ givm::player_id{ 0 }, 3 }, givm::character_id{ givm::player_id{ 1 }, 0 } })
     {
-        const std::array<givm::card_target_id, 1> invalid_targets{ invalid };
+        const std::array<givm::action_target_id, 1> invalid_targets{ invalid };
         CHECK(action.card_targets_validate(library, table, equipment_index, invalid_targets) == givm::target_validation::invalid);
     }
     const auto quote_1 = action.calculate_card_cost(library, table, equipment_index, targets);
@@ -446,7 +446,7 @@ TEST_CASE("equipment replacement handles a nested replacement in the removal bro
     log.add_during_removal = true;
     const auto action = execution.view_in<givm::execution_state::action_selection0>();
     const auto index = card_index(action, table, ids.get_id<givm::definition_category::card>("EquipWeaponCard"));
-    const std::array<givm::card_target_id, 1> targets{ equipped_character };
+    const std::array<givm::action_target_id, 1> targets{ equipped_character };
     execution.submitted(action.play_card(library, table, zero_random, index, {}, targets));
     REQUIRE(givm_test::is_action_selection(advance(execution, library, table)));
     CHECK(log.events == std::vector<std::string>{ "left:7", "left:9" });
@@ -473,7 +473,7 @@ TEST_CASE("equipment card input selects a reserve character without changing the
     const auto action = execution.view_in<givm::execution_state::action_selection0>();
     const auto index = card_index(action, table, ids.get_id<givm::definition_category::card>("EquipWeaponCard"));
     const givm::character_id reserve{ givm::player_id{ 0 }, 1 };
-    const std::array<givm::card_target_id, 1> targets{ reserve };
+    const std::array<givm::action_target_id, 1> targets{ reserve };
     CHECK(action.card_targets_validate(library, table, index, targets) == givm::target_validation::valid_complete);
     execution.submitted(action.play_card(library, table, zero_random, index, {}, targets));
     REQUIRE(givm_test::is_action_selection(advance(execution, library, table)));

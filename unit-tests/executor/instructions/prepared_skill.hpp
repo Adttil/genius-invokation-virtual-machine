@@ -33,6 +33,7 @@ namespace
         std::vector<std::string> events;
         std::vector<givm::attachment_id> effects;
         std::vector<givm::attachment_id> removed;
+        std::vector<givm::attachment_id> expired_preparations;
         std::vector<givm::player_id> opportunities;
         std::vector<bool> plunge_at_damage;
         std::vector<std::size_t> remaining_at_removal;
@@ -52,31 +53,48 @@ namespace
             std::string_view name;
             givm::action_speed speed;
             givm::normal_effect effect;
+            givm::normal_effect remove;
         };
         prepared_log* log;
         std::string_view source_name;
         givm::action_speed speed = givm::action_speed::combat;
         std::string_view name() const { return source_name; }
+        auto tags() const
+        {
+            return std::array<std::string_view, 2>{ "preparing_skill",
+                source_name == "CombatPreparation" ? "elemental_skill" : "ordinary" };
+        }
         definition_type compile(givm::definition_compile_context& context) const
         {
-            return { log, source_name, speed, context.add_normal_effect(std::tuple{ givm::deal_damage{} }) };
+            return { log, source_name, speed,
+                context.add_normal_effect(givm::remove_attachment{}, givm::settle{}, givm::deal_damage{}),
+                context.add_normal_effect(givm::remove_attachment{}) };
         }
         static givm::normal_effect handle(const definition_type& data,
-            givm::this_prepared_skill_use& event, givm::handle_context<givm::attachment_view>& context, std::uint32_t = 0)
+            givm::this_action_replacement& event, givm::handle_context<givm::attachment_view>& context, std::uint32_t = 0)
         {
             const auto self = context.entity();
             CHECK(event.attachment == self.id());
-            CHECK_FALSE(self.is_valid());
+            CHECK(self.is_valid());
+            CHECK(context.library().is_preparing_skill(self.definition_id()));
+            CHECK(event.flags.contains(givm::skill_flag_bits::elemental_skill) == (data.name == "CombatPreparation"));
+            CHECK(context.table()[owner].state().can_charge);
             STATIC_REQUIRE(std::same_as<decltype(self.definition_id()), givm::definition_id<givm::definition_category::attachment>>);
             CHECK(self.character().id() == actor);
             CHECK(self.state().count != 0);
             data.log->events.push_back("effect:" + std::string{ data.name });
             data.log->effects.push_back(self.id());
             event.speed = data.speed;
-            return context.invoke(data.effect, givm::deal_damage_input{ std::array{ givm::damage{
+            return context.invoke(data.effect, givm::remove_attachment_input{ self.id() }, givm::deal_damage_input{ std::array{ givm::damage{
                 .source = self.id(), .target = givm::relative_character_target{ givm::relative_player::opponent },
                 .value = self.state().count, .type = givm::damage_type::physical,
                 .flags = givm::damage_flag_bits::prepared_skill } } });
+        }
+        static givm::normal_effect handle(const definition_type& data,
+            givm::active_character_changed& event, givm::handle_context<givm::attachment_view>& context, std::uint32_t)
+        {
+            if(event.previous != context.entity().character().id()) return {};
+            return context.invoke(data.remove, givm::remove_attachment_input{ context.entity().id() });
         }
     };
 
@@ -121,17 +139,25 @@ namespace
             return {};
         }
         static givm::normal_effect handle(const definition_type& data,
+            givm::attachment_added& event, givm::handle_context<givm::skill_view>& context, std::uint32_t = 0)
+        {
+            const auto added = context.table()[event.attachment];
+            if(not added && context.library().is_preparing_skill(added.definition_id()))
+                data.log->expired_preparations.push_back(event.attachment);
+            return {};
+        }
+        static givm::normal_effect handle(const definition_type& data,
             givm::attachment_removed& event, givm::handle_context<givm::skill_view>& context, std::uint32_t = 0)
         {
             const auto removed = context.table()[event.attachment];
             const auto definition = (*data.log->library)[removed.definition_id()];
-            if(not definition.template can_handle<givm::this_prepared_skill_use, givm::entity_category::attachment>()) return {};
+            if(not definition.template can_handle<givm::this_action_replacement, givm::entity_category::attachment>()) return {};
             CHECK_FALSE(removed.is_valid());
             data.log->events.push_back("removed:" + std::string{ definition.name() });
             data.log->removed.push_back(event.attachment);
             std::size_t remaining = 0;
             for(const auto attachment : removed.character().attachments())
-                if((*data.log->library)[attachment.definition_id()].template can_handle<givm::this_prepared_skill_use, givm::entity_category::attachment>())
+                if((*data.log->library)[attachment.definition_id()].template can_handle<givm::this_action_replacement, givm::entity_category::attachment>())
                     ++remaining;
             data.log->remaining_at_removal.push_back(remaining);
             if(data.log->pause_removal)
@@ -159,7 +185,7 @@ namespace
             CHECK_FALSE(event.flags.contains(givm::damage_flag_bits::charged_attack));
             CHECK_FALSE(event.flags.contains(givm::damage_flag_bits::plunging_attack));
             data.log->events.push_back("damage:" + std::string{ (*data.log->library)[context.table()[source].definition_id()].name() });
-            data.log->plunge_at_damage.push_back(context.table()[owner].state().can_plunge);
+            data.log->plunge_at_damage.push_back(context.table()[owner].state().plunging == givm::plunging_status::eligible);
             return {};
         }
         static givm::normal_effect handle(const definition_type& data,
@@ -246,7 +272,7 @@ namespace
         const tagged_attachment plain{ "PlainAttachment", "ordinary" };
         const auto basics = givm::genshin_impact::reaction_names_3_3_0;
         givm::definition_source_library sources;
-        sources.add(givm::genshin_impact::reaction_sources_3_3_0());
+        REQUIRE(sources.add(givm::genshin_impact::reaction_sources_3_3_0()));
         REQUIRE(sources.add(observer, character, ordinary, fast, combat, later, immunity, plain,
             givm::genshin_impact::frozen_3_3_0));
         return givm_test::require_success(compile(sources, basics, std::tuple{ givm::start_battle{}, givm::settle{} }, round,
@@ -259,7 +285,7 @@ namespace
         givm::dice_counts dice;
         dice[givm::elemental_dice::omni] = 2;
         givm::table table{ { .round_number = 1, .self_player = owner },
-            { .dice = dice, .active_character = actor, .can_plunge = true },
+            { .dice = dice, .active_character = actor, .plunging = givm::plunging_status::eligible },
             { .active_character = target } };
         const auto ordinary = ids.get_id<givm::definition_category::character>("PlainCharacter");
         load_deck(table, library,
@@ -299,6 +325,27 @@ namespace
     }
 }
 
+TEST_CASE("queued additions retain the preparation tag after removal", "[prepared-skill][attachment-added]")
+{
+    const bool observed = GENERATE(false, true);
+    prepared_log log;
+    const auto [library, ids] = compile_scenario(log, observed, [](givm::definition_compile_context& context)
+    {
+        const auto preparation = add(context, "CombatPreparation");
+        const auto plain = add(context, "PlainAttachment");
+        return std::tuple{ preparation, plain,
+            givm::remove_attachment{ .target = { .selector = preparation.definition } },
+            givm::remove_attachment{ .target = { .selector = plain.definition } },
+            givm::settle{}, givm::end_game{ givm::game_result::both_loss } };
+    });
+    auto table = make_table(log, library, ids);
+    givm_test::executor_driver executor;
+    executor.start(library, table);
+    REQUIRE(advance(executor, library, table) == givm::execution_state::finished);
+    REQUIRE(log.removed.size() == 1);
+    CHECK(log.expired_preparations == log.removed);
+}
+
 TEST_CASE("prepared attachments consume consecutive action opportunities in order without payment", "[prepared-skill][action]")
 {
     const bool observed = GENERATE(false, true);
@@ -312,10 +359,11 @@ TEST_CASE("prepared attachments consume consecutive action opportunities in orde
     givm_test::executor_driver executor;
     executor.start(library, table);
     REQUIRE(givm_test::is_action_selection(advance(executor, library, table)));
-    CHECK(log.events == std::vector<std::string>{ "removed:FastPreparation", "effect:FastPreparation", "damage:FastPreparation",
-        "removed:CombatPreparation", "effect:CombatPreparation", "damage:CombatPreparation" });
+    CHECK(log.events == std::vector<std::string>{ "effect:FastPreparation", "removed:FastPreparation", "damage:FastPreparation",
+        "effect:CombatPreparation", "removed:CombatPreparation", "damage:CombatPreparation" });
     CHECK(log.opportunities == std::vector<givm::player_id>{ owner, owner, opponent });
     CHECK(log.plunge_at_damage == std::vector<bool>{ true, false });
+    CHECK(table[owner].state().plunging == givm::plunging_status::none);
     CHECK(log.remaining_at_removal == std::vector<std::size_t>{ 2, 1 });
     CHECK(log.effects == log.removed);
     CHECK(log.payment_notifications == 0);
@@ -417,7 +465,7 @@ TEST_CASE("only successful character changes cancel prepared attachments", "[pre
     else REQUIRE(state == givm::execution_state::finished);
     CHECK(log.effects.empty());
     CHECK(log.removed.size() == (cancelled ? 2 : 0));
-    if(cancelled) CHECK(log.remaining_at_removal == std::vector<std::size_t>{ 0, 0 });
+    if(cancelled) CHECK(log.remaining_at_removal == std::vector<std::size_t>{ 1, 0 });
     CHECK(log.switches == (cancelled ? 1 : 0));
     CHECK(table[owner].state().active_character == (cancelled ? ally : actor));
     const auto plain = ids.get_id<givm::definition_category::attachment>("PlainAttachment");
@@ -437,7 +485,7 @@ TEST_CASE("prepared effects resume after a removal response and copying the susp
     givm_test::executor_driver executor;
     executor.start(library, table);
     REQUIRE(givm_test::is_card_selection(advance(executor, library, table)));
-    CHECK(log.effects.empty());
+    CHECK(log.effects == log.removed);
     REQUIRE(log.removed.size() == 1);
     CHECK_FALSE(table[log.removed.front()].is_valid());
     CHECK(table[target].state().health == 20);
@@ -450,12 +498,12 @@ TEST_CASE("prepared effects resume after a removal response and copying the susp
         CHECK(current[target].state().health == 18);
         CHECK(current.state().active_player == opponent);
         CHECK(current.state().self_player == owner);
-        CHECK_FALSE(current[owner].state().can_plunge);
+        CHECK(current[owner].state().plunging == givm::plunging_status::none);
     };
     finish(executor, table);
     CHECK(copied_table[target].state().health == 20);
     finish(copied_executor, copied_table);
-    CHECK(log.effects == std::vector<givm::attachment_id>{ log.removed.front(), log.removed.front() });
+    CHECK(log.effects == log.removed);
 }
 
 TEST_CASE("switch cancellation resumes remaining removal notifications independently after copying", "[prepared-skill][switch][copy]")
@@ -482,10 +530,10 @@ TEST_CASE("switch cancellation resumes remaining removal notifications independe
     }
     REQUIRE(givm_test::is_card_selection(advance(executor, library, table)));
     REQUIRE(log.removed.size() == 1);
-    CHECK(log.remaining_at_removal == std::vector<std::size_t>{ 0 });
-    CHECK(log.switches == 0);
+    CHECK(log.remaining_at_removal == std::vector<std::size_t>{ 1 });
+    CHECK(log.switches == 1);
     CHECK(table[owner].state().active_character == ally);
-    CHECK(std::ranges::distance(table[actor].attachments()) == 1);
+    CHECK(std::ranges::distance(table[actor].attachments()) == 2);
     auto copied_executor = executor;
     auto copied_table = table;
     const auto finish = [&](givm_test::executor_driver& running, givm::table& current)
@@ -507,8 +555,8 @@ TEST_CASE("switch cancellation resumes remaining removal notifications independe
     REQUIRE(log.removed.size() == 3);
     CHECK(log.removed[0] != log.removed[1]);
     CHECK(log.removed[1] == log.removed[2]);
-    CHECK(log.remaining_at_removal == std::vector<std::size_t>{ 0, 0, 0 });
-    CHECK(log.switches == 2);
+    CHECK(log.remaining_at_removal == std::vector<std::size_t>{ 1, 0, 0 });
+    CHECK(log.switches == 1);
     CHECK(log.effects.empty());
 }
 }

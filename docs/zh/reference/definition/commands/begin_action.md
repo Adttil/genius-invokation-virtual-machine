@@ -28,9 +28,9 @@ enum class begin_action_error {};
 
 先发出 [`action_phase_started`](../events/action_phase_started.md)，每次选择行动前发出 [`before_action`](../events/before_action.md)。支持使用技能或特技、打出手牌、元素调和、主动切换出战角色和宣布结束；当前行动方必须已有出战角色。双方均宣布结束后，本命令才结束行动阶段。
 
-每次 `before_action` 及其响应程序完成后、建立行动候选前，检查出战角色的准备技能附属；快速行动后再次选择时也会检查。若角色未受控制，按附属遍历顺序选中第一个支持 [`this_prepared_skill_use`](../events/this_prepared_skill_use.md) 的有效实体，自动执行本次准备技能，不返回 `action_selection`。若受控制，则保留准备技能附属，正常进入行动选择。
+每次 `before_action` 及其响应完成后，按当前行动玩家的骰子总数更新重击资格，再检查出战角色的替代行动。若角色未受控制，按附属遍历顺序选中第一个支持 [`this_action_replacement`](../events/this_action_replacement.md) 的有效实体，执行它提供的行动，跳过玩家选择。快速行动后再次选择时也会检查。受控制时跳过替代行动，正常提供玩家选择。
 
-准备技能先离场并完成离场通知，再调用其自身效果；选定后不因离场响应改变状态而撤销。它无需支付，不发送普通技能或特技使用通知；默认战斗行动，可由响应改为快速行动，最终速度决定是否交接行动权和消耗 `can_plunge`。一次只消耗一个准备技能；跨回合或宣布结束本身不清除准备技能附属。
+替代行动不额外支付费用，由附属定义维护次数和移除时机。速度默认为战斗行动，响应可改为快速行动。速度只决定是否交接行动权。角色技能使用和切人更新[下落攻击资格](../../enums/plunging_status.md)。
 
 等待选择行动时，执行器返回 `execution_state::action_selection0`，通过相应的[现场视图](../../executor/execution_view/action_selection.md)预览费用、检查或选择行动。出牌选择当前行动玩家的有效手牌，并提供支付骰子及至多两个目标；目标参数默认为空 span，超过两个的元素忽略。目标和用牌条件由牌定义决定。主动切换选择当前行动玩家存活、非出战的角色。调用方保证支付满足费用、骰子持有数量及出战角色充能；宣布结束无需支付骰子。
 
@@ -40,7 +40,7 @@ enum class begin_action_error {};
 
 技能、出牌与切换分别使用从零开始的候选索引。技能通过 [`skill_count`](../../executor/execution_view/action_selection/skill_count.md) 查询数量、[`skill_id`](../../executor/execution_view/action_selection/skill_id.md) 查询对应技能 ID。通过 [`card_count`](../../executor/execution_view/action_selection/card_count.md) 和 [`switch_target_count`](../../executor/execution_view/action_selection/switch_target_count.md) 查询数量，通过 [`card_id`](../../executor/execution_view/action_selection/card_id.md) 和 [`switch_target`](../../executor/execution_view/action_selection/switch_target.md) 查询对应实体 ID；技能和牌的效果目标仍使用 ID。
 
-技能候选仅包含出战角色中支持 [`this_skill_use`](../events/this_skill_use.md) 的有效技能。通过 [`calculate_skill_cost`](../../executor/execution_view/action_selection/calculate_skill_cost.md) 查询费用，按需独立进行 [`skill_payment_validate`](../../executor/execution_view/action_selection/skill_payment_validate.md) 和 [`skill_targets_validate`](../../executor/execution_view/action_selection/skill_targets_validate.md)，再通过 [`use_skill`](../../executor/execution_view/action_selection/use_skill.md) 提交技能、骰子及目标。支付后广播 [`skill_will_be_used`](../events/skill_will_be_used.md)，未取消时执行技能自身效果，之后均广播 [`skill_used`](../events/skill_used.md)；取消效果不撤销本次使用或支付。行动速度采用生效前响应的最终结果。
+技能候选排除带 `hidden_skill` 标签的技能，仅包含出战角色中支持 [`this_skill_use`](../events/this_skill_use.md) 的有效技能。通过 [`calculate_skill_cost`](../../executor/execution_view/action_selection/calculate_skill_cost.md) 查询费用，按需独立进行 [`skill_payment_validate`](../../executor/execution_view/action_selection/skill_payment_validate.md) 和 [`skill_targets_validate`](../../executor/execution_view/action_selection/skill_targets_validate.md)，再通过 [`use_skill`](../../executor/execution_view/action_selection/use_skill.md) 提交技能、骰子及目标。支付后广播 [`skill_will_be_used`](../events/skill_will_be_used.md)，未取消时执行技能自身效果，之后均广播 [`skill_used`](../events/skill_used.md)；取消效果不撤销本次使用或支付。行动速度采用生效前响应的最终结果。
 
 特技来自出战角色的特技装备，至多一个，需支持 [`this_technique_use`](../events/this_technique_use.md)。通过 [`has_technique`](../../executor/execution_view/action_selection/has_technique.md) 查询是否存在主动特技，再由 [`calculate_technique_cost`](../../executor/execution_view/action_selection/calculate_technique_cost.md) 报价，按需独立检查支付和目标，最后用 [`use_technique`](../../executor/execution_view/action_selection/use_technique.md) 提交。特技也可消耗充能；支付后依次处理特技使用前广播、自身效果及使用后通知，取消原效果仍保留使用后通知。
 
@@ -52,9 +52,9 @@ enum class begin_action_error {};
 
 通过 [`switch_active_character`](../../executor/execution_view/action_selection/switch_active_character.md) 同步报价并提交切换，或通过 [`switch_active_character_with_cached_cost`](../../executor/execution_view/action_selection/switch_active_character_with_cached_cost.md) 使用已有报价标识。两者均立即推进，执行已确认的费用效果、支付及切换。Debug 提交检查支付与报价状态，Release 由调用方保证合法。同一行动窗口内每个切换目标只允许报价一次，可以通过标识反复读取结果。
 
-成功切换时，原出战角色上的所有准备技能附属一起标记为离场，按顺序逐个完成 [`attachment_removed`](../events/attachment_removed.md) 通知后，才处理正常的切换通知。
+成功切换后通过 [`active_character_changed`](../events/active_character_changed.md) 告知原出战角色和新出战角色。准备附属可响应此事件并移除自身。
 
-在 [`compile_mode::observed`](../../executor/compile_mode.md) 模式下推进主动切人时，在写入新出战角色之前返回 `execution_state::active_character_changed`。相应[视图](../../executor/execution_view/active_character_changed.md)给出目标，牌桌仍可读取切换前的出战角色及其准备技能附属；随后推进才实际切换、清除这些附属并处理通知。到达此现场前，费用效果及其派生结算已经完成，骰子与充能已经实际扣除；付款通知仍归入行动段，随后与切换通知一起结算。
+在 [`compile_mode::observed`](../../executor/compile_mode.md) 模式下推进主动切人时，在写入新出战角色之前返回 `execution_state::active_character_changed`。相应[视图](../../executor/execution_view/active_character_changed.md)给出目标，牌桌仍可读取切换前的出战角色及其准备技能附属；随后推进才实际切换并处理通知。到达此现场前，费用效果及其派生结算已经完成，骰子与充能已经实际扣除；付款通知仍归入行动段，随后与切换通知一起结算。
 
 以 [`compile_mode::observed`](../../executor/compile_mode.md) 编译时，每次新的行动机会先返回 `execution_state::action_started`，随后才处理 `before_action`。快速行动不结束当前机会；战斗行动结束后，即使另一方已经宣布结束、仍由当前玩家行动，也会报告新的行动机会。宣布结束时先返回 `execution_state::round_end_declared`，此时牌桌上的 `active_player` 仍是宣布结束的一方，随后推进才处理其结束响应。
 
@@ -163,7 +163,7 @@ int main()
 | --- | --- |
 | [`action_phase_started`](../events/action_phase_started.md) | 本回合行动阶段开始的通知 |
 | [`before_action`](../events/before_action.md) | 当前行动玩家选择行动前的事件 |
-| [`this_prepared_skill_use`](../events/this_prepared_skill_use.md) | 代替选择而自动执行的准备技能 |
+| [`this_action_replacement`](../events/this_action_replacement.md) | 附属代替玩家选择一次行动 |
 | [`cost_of_switch`](../events/cost_of_switch.md) | 主动切换出战角色的费用计算事件 |
 | [`round_end_declared`](../events/round_end_declared.md) | 玩家宣布本回合结束的通知 |
 

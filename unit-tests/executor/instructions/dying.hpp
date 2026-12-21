@@ -25,6 +25,7 @@ namespace
         bool pause = false;
         bool pause_defeat = false;
         std::vector<int> order;
+        std::vector<int> cleanup;
         std::vector<givm::character_id> defeated;
         std::vector<std::uint32_t> after_health;
         std::size_t attachment_completions = 0;
@@ -33,7 +34,7 @@ namespace
     struct revival_attachment
     {
         static constexpr auto category = givm::definition_category::attachment;
-        struct definition_type { dying_log* log; givm::immediate_effect entry; };
+        struct definition_type { dying_log* log; givm::immediate_effect entry; givm::normal_effect on_defeat; };
         dying_log* log;
         std::string_view name() const { return "RevivalAttachment"; }
         definition_type compile(givm::definition_compile_context& context) const
@@ -41,7 +42,7 @@ namespace
             const auto entry = log->pause
                 ? context.add_immediate_effect(std::tuple{ givm::replace_cards{ givm::player_id{ 0 } }, givm::heal{} })
                 : context.add_immediate_effect(std::tuple{ givm::heal{} });
-            return { log, entry };
+            return { log, entry, context.add_normal_effect(givm::return_response{ 1 }) };
         }
         static givm::immediate_effect handle(const definition_type& data,
             givm::character_will_be_defeated& event, givm::handle_context<givm::attachment_view, givm::event_category::immediate>& context, std::uint32_t = 0)
@@ -54,6 +55,24 @@ namespace
             data.log->order.push_back(2);
             if(not data.log->revive) return {};
             return context.invoke(data.entry, givm::heal_input{ std::array{ givm::heal_input::item{ .source = self.id(), .target = event.target, .value = 2 , .kind = givm::healing_kind::prevent_defeat} } });
+        }
+        static givm::normal_effect handle(const definition_type& data,
+            givm::this_character_defeated& event, givm::handle_context<givm::attachment_view>& context, std::uint32_t index = 0)
+        {
+            CHECK_FALSE(context.entity().is_valid());
+            CHECK(context.entity().character().id() == event.damage.target);
+            CHECK(event.damage.defeated);
+            CHECK(event.damage.source == attacker);
+            CHECK(event.damage.reaction[givm::elemental_reaction::vaporize] == data.log->pause_defeat);
+            data.log->cleanup.push_back(index);
+            if(index == 0) return context.invoke(data.on_defeat);
+            return {};
+        }
+        static givm::normal_effect handle(const definition_type& data,
+            givm::this_attachment_remove&, givm::handle_context<givm::attachment_view>&, std::uint32_t = 0)
+        {
+            data.log->cleanup.push_back(2);
+            return {};
         }
         static givm::normal_effect handle(const definition_type& data,
             givm::after_damage&, givm::handle_context<givm::attachment_view>& context, std::uint32_t = 0)
@@ -108,10 +127,17 @@ namespace
             return {};
         }
         static givm::normal_effect handle(const definition_type& data,
+            givm::attachment_removed&, givm::handle_context<givm::skill_view>&, std::uint32_t = 0)
+        {
+            data.log->cleanup.push_back(3);
+            return {};
+        }
+        static givm::normal_effect handle(const definition_type& data,
             givm::after_damage& event, givm::handle_context<givm::skill_view>& context, std::uint32_t = 0)
         {
             data.log->after_health.push_back(context.table()[event.target].state().health);
             if(not event.defeated) return {};
+            data.log->cleanup.push_back(4);
             CHECK(event.target == victim);
             const auto target = context.table()[event.target];
             CHECK(target.state().health == 0);
@@ -183,6 +209,7 @@ TEST_CASE("dying broadcasts allow the target's attachment to revive before defea
     CHECK(table[victim].state().energy == (revive ? 2 : 0));
     CHECK(std::ranges::distance(table[victim].attachments()) == (revive || terminated ? 1 : 0));
     CHECK(log.attachment_completions == (revive ? 1 : 0));
+    CHECK(log.cleanup == (not revive && has_reserve ? std::vector{ 0, 1, 2, 3, 4 } : std::vector<int>{}));
     CHECK(log.defeated == (not revive && has_reserve ? std::vector{ victim } : std::vector<givm::character_id>{}));
     CHECK(log.after_health == (terminated ? std::vector<std::uint32_t>{} : std::vector<std::uint32_t>{ revive ? 2u : 0u }));
 }
@@ -246,7 +273,7 @@ TEST_CASE("confirmed defeat notifications follow cleanup and resume before damag
     const std::array damages{ givm::deal_damage{
         .source = givm::relative_character_target{ givm::relative_player::self, 0 },
         .target = givm::relative_character_target{ givm::relative_player::opponent, 0 },
-        .value = 1, .type = givm::damage_type::physical } };
+        .value = 1, .type = givm::damage_type::pyro } };
     const auto [library, ids] = givm::test::compile_definitions_with_program(
         observed ? givm::compile_mode::observed : givm::compile_mode::normal,
         std::tuple{ givm::start_round{}, givm::settle{}, damages[0],
@@ -270,6 +297,7 @@ TEST_CASE("confirmed defeat notifications follow cleanup and resume before damag
     REQUIRE(givm_test::is_card_selection(state));
     CHECK(log.order == std::vector<int>{ 1, 2 });
     CHECK(log.defeated == std::vector{ victim });
+    CHECK(log.cleanup == std::vector{ 0, 1, 2, 3, 4 });
     CHECK(log.after_health == std::vector<std::uint32_t>{ 0 });
     CHECK(table[victim].state().energy == 0);
     CHECK(table[victim].state().aura == givm::element_aura::none);

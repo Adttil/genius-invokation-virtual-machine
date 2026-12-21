@@ -19,14 +19,11 @@ namespace givm
         struct round_ended,
         struct dice_added,
         struct dice_removed,
-        struct dice_converted,
-        struct secret_points_changed,
         struct energy_changed,
         struct hand_card_added,
         struct card_drawn,
         struct hand_card_discarded,
         struct deck_card_discarded,
-        struct card_candidate_chosen,
         struct elemental_tuning_completed,
         struct card_played,
         struct active_character_changed,
@@ -39,6 +36,7 @@ namespace givm
         struct support_removed,
         struct summon_removed,
         struct combat_status_removed,
+        struct attachment_added,
         struct attachment_removed
     >{};
 
@@ -66,6 +64,7 @@ namespace givm
         struct support_removed,
         struct summon_removed,
         struct combat_status_removed,
+        struct attachment_added,
         struct attachment_removed
     >{};
 
@@ -93,6 +92,7 @@ namespace givm
         struct support_removed,
         struct summon_removed,
         struct combat_status_removed,
+        struct attachment_added,
         struct attachment_removed,
         struct this_card_play,
         struct this_hand_card_discard
@@ -117,6 +117,7 @@ namespace givm
         struct support_removed,
         struct summon_removed,
         struct combat_status_removed,
+        struct attachment_added,
         struct attachment_removed
     >{};
 
@@ -138,6 +139,7 @@ namespace givm
         struct support_removed,
         struct summon_removed,
         struct combat_status_removed,
+        struct attachment_added,
         struct attachment_removed
     >{};
 
@@ -152,9 +154,6 @@ namespace givm
         struct dice_roll_preparation,
         struct dice_added,
         struct dice_removed,
-        struct dice_converted,
-        struct changing_secret_points,
-        struct secret_points_changed,
         struct changing_energy,
         struct energy_changed,
         struct cost_of_card,
@@ -165,7 +164,6 @@ namespace givm
         struct card_drawn,
         struct hand_card_discarded,
         struct deck_card_discarded,
-        struct card_candidate_chosen,
         struct elemental_tuning_modification,
         struct elemental_tuning_completed,
         struct card_will_be_played,
@@ -179,6 +177,7 @@ namespace givm
         struct damage_calculation,
         struct damage_effect,
         struct after_damage,
+        struct healing_preparation,
         struct healing,
         struct healed,
         struct elemental_reaction_will_occur,
@@ -188,6 +187,7 @@ namespace givm
         struct support_removed,
         struct summon_removed,
         struct combat_status_removed,
+        struct attachment_added,
         struct attachment_removed,
         struct this_support_remove,
         struct this_support_state_change
@@ -204,9 +204,6 @@ namespace givm
         struct dice_roll_preparation,
         struct dice_added,
         struct dice_removed,
-        struct dice_converted,
-        struct changing_secret_points,
-        struct secret_points_changed,
         struct changing_energy,
         struct energy_changed,
         struct cost_of_card,
@@ -217,7 +214,6 @@ namespace givm
         struct card_drawn,
         struct hand_card_discarded,
         struct deck_card_discarded,
-        struct card_candidate_chosen,
         struct elemental_tuning_modification,
         struct elemental_tuning_completed,
         struct card_will_be_played,
@@ -231,6 +227,7 @@ namespace givm
         struct damage_calculation,
         struct damage_effect,
         struct after_damage,
+        struct healing_preparation,
         struct healing,
         struct healed,
         struct elemental_reaction_will_occur,
@@ -240,6 +237,7 @@ namespace givm
         struct support_removed,
         struct summon_removed,
         struct combat_status_removed,
+        struct attachment_added,
         struct attachment_removed,
         struct this_summon_remove,
         struct this_summon_resummon
@@ -256,9 +254,6 @@ namespace givm
         struct dice_roll_preparation,
         struct dice_added,
         struct dice_removed,
-        struct dice_converted,
-        struct changing_secret_points,
-        struct secret_points_changed,
         struct changing_energy,
         struct energy_changed,
         struct cost_of_card,
@@ -269,7 +264,6 @@ namespace givm
         struct card_drawn,
         struct hand_card_discarded,
         struct deck_card_discarded,
-        struct card_candidate_chosen,
         struct elemental_tuning_modification,
         struct elemental_tuning_completed,
         struct card_will_be_played,
@@ -283,6 +277,7 @@ namespace givm
         struct damage_calculation,
         struct damage_effect,
         struct after_damage,
+        struct healing_preparation,
         struct healing,
         struct healed,
         struct elemental_reaction_will_occur,
@@ -292,6 +287,7 @@ namespace givm
         struct support_removed,
         struct summon_removed,
         struct combat_status_removed,
+        struct attachment_added,
         struct attachment_removed,
         struct this_combat_status_remove,
         struct this_combat_status_regenerate,
@@ -318,9 +314,6 @@ namespace givm
         struct dice_roll_preparation,
         struct dice_added,
         struct dice_removed,
-        struct dice_converted,
-        struct changing_secret_points,
-        struct secret_points_changed,
         struct changing_energy,
         struct energy_changed,
         struct cost_of_card,
@@ -331,7 +324,6 @@ namespace givm
         struct card_drawn,
         struct hand_card_discarded,
         struct deck_card_discarded,
-        struct card_candidate_chosen,
         struct elemental_tuning_modification,
         struct elemental_tuning_completed,
         struct card_will_be_played,
@@ -345,6 +337,7 @@ namespace givm
         struct damage_calculation,
         struct damage_effect,
         struct after_damage,
+        struct healing_preparation,
         struct healing,
         struct healed,
         struct elemental_reaction_will_occur,
@@ -354,6 +347,7 @@ namespace givm
         struct support_removed,
         struct summon_removed,
         struct combat_status_removed,
+        struct attachment_added,
         struct attachment_removed,
         struct this_skill_use
     >{};
@@ -369,9 +363,6 @@ namespace givm
         struct dice_roll_preparation,
         struct dice_added,
         struct dice_removed,
-        struct dice_converted,
-        struct changing_secret_points,
-        struct secret_points_changed,
         struct changing_energy,
         struct energy_changed,
         struct cost_of_card,
@@ -382,7 +373,6 @@ namespace givm
         struct card_drawn,
         struct hand_card_discarded,
         struct deck_card_discarded,
-        struct card_candidate_chosen,
         struct elemental_tuning_modification,
         struct elemental_tuning_completed,
         struct card_will_be_played,
@@ -396,6 +386,7 @@ namespace givm
         struct damage_calculation,
         struct damage_effect,
         struct after_damage,
+        struct healing_preparation,
         struct healing,
         struct healed,
         struct elemental_reaction_will_occur,
@@ -405,12 +396,14 @@ namespace givm
         struct support_removed,
         struct summon_removed,
         struct combat_status_removed,
+        struct attachment_added,
         struct attachment_removed,
+        struct this_character_defeated,
         struct this_attachment_remove,
         struct this_attachment_reapply,
         struct this_attachment_state_change,
         struct this_technique_use,
-        struct this_prepared_skill_use
+        struct this_action_replacement
     >{};
 }
 

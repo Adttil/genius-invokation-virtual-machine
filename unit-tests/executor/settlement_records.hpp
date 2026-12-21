@@ -81,6 +81,12 @@ namespace
                     heal_input{ std::array{ heal_input::item{ source, event.target, 1, healing_kind::prevent_defeat } } });
             return {};
         }
+        static immediate_effect handle(const definition_type&, healing_preparation& event,
+            handle_context<skill_view, event_category::immediate>&, std::uint32_t = 0)
+        {
+            CHECK(event.kind == healing_kind::normal);
+            return {};
+        }
         static immediate_effect handle(const definition_type& data, healing& event,
             handle_context<skill_view, event_category::immediate>&, std::uint32_t = 0)
         {
@@ -91,6 +97,7 @@ namespace
         static normal_effect handle(const definition_type& data, healed& event,
             handle_context<skill_view>& context, std::uint32_t = 0)
         {
+            CHECK(event.expected_value == event.value);
             data.log->healed_values.push_back(event.value);
             data.log->healed_kinds.push_back(event.kind);
             data.log->order.push_back(1);
@@ -152,6 +159,7 @@ namespace
         bool settle_between = false;
         std::vector<after_damage> events;
         std::vector<elemental_reaction> reactions;
+        std::vector<after_elemental_reaction> reaction_events;
     };
 
     struct attribution_observer_source
@@ -188,6 +196,7 @@ namespace
             handle_context<skill_view>&, std::uint32_t = 0)
         {
             data.log->reactions.push_back(event.reaction.slot());
+            data.log->reaction_events.push_back(event);
             return {};
         }
     };
@@ -407,6 +416,62 @@ TEST_CASE("damage summaries retain the first recorded source for each target unt
         check({ { first_source, target(0), 10, damage_type::physical, {} }, allied, mixed,
             mixed, allied, { first_source, target(0), 10, damage_type::physical, {}, {}, true } });
     }
+}
+
+TEST_CASE("skill damage attribution needs a compatible source and its own flags", "[settlement][records][source]")
+{
+    constexpr damage_flags flags = damage_flag_bits::skill_damage;
+    CHECK(skill_damage_character(source, flags) == source);
+    CHECK(skill_damage_character(skill_id{ source, 1 }, flags) == source);
+    CHECK(skill_damage_character(attachment_id{ source, 2 }, flags) == source);
+    CHECK_FALSE(skill_damage_character(attachment_id{ source, 2 }, {}));
+    CHECK_FALSE(skill_damage_character(summon_id{ source.player_id(), 0 }, flags));
+}
+
+TEST_CASE("reaction damage uses the owner of a skill hit without changing the original source", "[settlement][records][reaction]")
+{
+    const auto mode = GENERATE(compile_mode::normal, compile_mode::observed);
+    const auto skill_damage = GENERATE(false, true);
+    const skill_id skill{ source, 0 };
+    const damage_flags flags = skill_damage ? damage_flags{ damage_flag_bits::skill_damage } : damage_flags{};
+    attribution_log log{
+        .first_segment = { damage{ .source = skill, .target = target(0), .value = 1, .type = damage_type::electro, .flags = flags } },
+        .next_segment = { damage{ .source = source, .target = target(0), .value = 1, .type = damage_type::physical,
+            .flags = damage_flag_bits::skill_damage } } };
+    const auto observer = givm::test::with_passive_skill(attribution_observer_source{ &log });
+    const givm::test::initialized_character_source victim{ "Victim", { .max_health = 10, .health = 10, .aura = element_aura::hydro } };
+    const auto [library, ids] = givm::test::compile_definitions_with_program(mode,
+        std::tuple{ start_round{}, settle{}, end_game{ game_result::both_loss } }, std::tuple{}, observer, victim);
+    givm::table table{ { .self_player = player_id{ 0 } }, { .active_character = source }, { .active_character = target(0) } };
+    const auto id = ids.get_id<definition_category::character>(victim.name());
+    load_deck(table, library, { .characters = { ids.get_id<definition_category::character>(observer.name()) } },
+        { .characters = { id, id } });
+    executor_driver execution;
+    execution.start(library, table);
+    finish(execution, library, table);
+    REQUIRE(log.reaction_events.size() == 1);
+    const auto& reaction = log.reaction_events.front();
+    CHECK(reaction.reaction.slot() == elemental_reaction::electro_charged);
+    CHECK(reaction.source == skill);
+    CHECK(reaction.source_player() == source.player_id());
+    CHECK(reaction.flags.value() == flags.value());
+    REQUIRE(log.events.size() == 3);
+    for(const auto& event : log.events)
+    {
+        if(event.target == target(0))
+        {
+            CHECK(event.source == skill);
+            CHECK(event.first_flags.value() == flags.value());
+            CHECK(event.flags.contains(damage_flag_bits::skill_damage));
+        }
+        else
+        {
+            CHECK(event.target == target(1));
+            CHECK(event.source == (skill_damage ? damage_source_id{ source } : damage_source_id{ skill }));
+            CHECK(event.first_flags.value() == damage_flags{ damage_flag_bits::reaction_damage }.value());
+        }
+    }
+    CHECK(table[target(1)].state().health == 9);
 }
 
 TEST_CASE("copied damage notifications isolate nested damage to the same target", "[settlement][records][nested]")

@@ -6,7 +6,7 @@
 
 ```cpp
 skill_cost_id calculate_skill_cost(const definition_library& library, const table& card_table,
-    std::size_t skill_index, std::span<const skill_target_id> targets = {}) const;
+    std::size_t skill_index, std::span<const action_target_id> targets = {}) const;
 ```
 
 对具体的使用技能选择同步报价，并返回保存该报价的标识。

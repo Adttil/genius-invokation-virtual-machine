@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -34,7 +35,25 @@ namespace givm
         using history_field_descriptors_for = std::variant<history_scalar_field<T>..., history_array_field<T>...>;
     }
 
-    using history_field_descriptor = detail::history_value_types::apply<detail::history_field_descriptors_for>;
+    class history_field_descriptor
+    {
+    public:
+        template<detail::history_value T>
+        history_field_descriptor(history_scalar_field<T> field) : value_{ std::move(field) } {}
+
+        template<detail::history_value T>
+        history_field_descriptor(history_array_field<T> field) : value_{ std::move(field) } {}
+
+        template<class F>
+        decltype(auto) visit(this auto& self, F&& fn)
+        {
+            return std::visit(std::forward<F>(fn), self.value_);
+        }
+
+    private:
+        detail::history_value_types::apply<detail::history_field_descriptors_for> value_;
+    };
+
     using history_summary_layout = std::vector<history_field_descriptor>;
 
     template<detail::history_value T>

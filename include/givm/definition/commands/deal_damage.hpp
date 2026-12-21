@@ -59,8 +59,7 @@ namespace givm
     struct damage
     {
         damage_source_id source;
-        damage_target target;
-        character_selection selection = character_selection::character;
+        character_target target;
         std::uint32_t value;
         std::uint16_t multiplier_numerator = 1;
         std::uint16_t multiplier_denominator = 1;

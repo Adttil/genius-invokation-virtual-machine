@@ -65,9 +65,9 @@ struct modify_energy_error;
 
 动态输入通过角色 ID 列表指定本次目标，可以跨双方；允许为空，按输入顺序逐项修改，重复 ID 会被多次修改。每个目标必须在执行时有效，允许生命值为零。列表在调用 [`invoke`](../../executor/handle_context/invoke.md) 时复制，选中的角色不会因之后出战位置改变而替换；这与固定范围在执行时确定目标不同。
 
-命令执行时读取当前 `energy`，加上 `delta`，再将结果限制在零与当前 `max_energy` 之间。动态输入提交的是增量，不是响应时预先算出的最终值，因此此前命令对充能的修改也会参与本次计算。`INT64_MIN`、`INT64_MAX` 也遵循这一饱和规则，不发生算术回绕。
+每个有效的存活目标依次广播 [`changing_energy`](../events/changing_energy.md)。每次广播都从命令的原始 `delta` 开始，允许响应者调整。广播结束后读取目标此时的 `energy`，加上修正后的增量，再将结果限制在零与当前 `max_energy` 之间。`INT64_MIN`、`INT64_MAX` 也遵循这一饱和规则，不发生算术回绕。
 
-命令不改变或筛选 `energy_tag`，操作普通充能还是替代充能由定义自行决定。需要排除某些充能类型时，定义应先筛选目标，再提交动态输入。命令只修改牌桌，不发送 [`changing_energy`](../events/changing_energy.md) 或 [`energy_changed`](../events/energy_changed.md)，也不产生专门的观察现场。
+只有充能实际改变时才向当前段登记 [`energy_changed`](../events/energy_changed.md)。命令不改变或筛选 `energy_tag`，需要排除某些充能类型时，定义应先筛选目标，再提交动态输入。
 
 技能使用不会自动增加充能。需要获得充能的技能应在自身效果程序的适当位置安排本命令，通常放在其他技能效果之后。
 

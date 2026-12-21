@@ -384,6 +384,8 @@ namespace
         runtime_wrong_order,
         null_entry,
         repeated,
+        bypass,
+        dropped,
         foreign_entry
     };
 
@@ -408,6 +410,7 @@ namespace
             std::vector<givm::any_command> commands;
             switch(error)
             {
+            case input_mismatch::bypass:
             case input_mismatch::typed_missing:
             case input_mismatch::runtime_missing:
                 commands = { givm::set_active_character{} };
@@ -455,8 +458,14 @@ namespace
             {
             case input_mismatch::null_entry:
                 return context.invoke(givm::effect<TEvent::category>{});
+            case input_mismatch::bypass:
+                if constexpr(TEvent::category == givm::event_category::preview) return data.preview_entry;
+                else return data.entry;
+            case input_mismatch::dropped:
+                (void)invoke();
+                return {};
             case input_mismatch::repeated:
-                invoke();
+                (void)invoke();
                 return invoke();
             case input_mismatch::foreign_entry:
                 return invoke();
@@ -497,7 +506,7 @@ TEST_CASE("debug invocation checks nominal input types count and order before ex
                                input_mismatch::runtime_missing, input_mismatch::runtime_extra,
                                input_mismatch::typed_wrong_type, input_mismatch::runtime_wrong_type,
                                input_mismatch::typed_wrong_order, input_mismatch::runtime_wrong_order,
-                               input_mismatch::null_entry, input_mismatch::repeated);
+                               input_mismatch::null_entry, input_mismatch::repeated, input_mismatch::bypass, input_mismatch::dropped);
     CAPTURE(mode, cached, error);
     const auto source = givm::test::with_passive_skill(mismatched_input_source{ error });
     const givm::test::initialized_character_source plain;
@@ -531,11 +540,13 @@ TEST_CASE("debug invocation checks nominal input types count and order before ex
             REQUIRE(diagnostic->source);
             CHECK(diagnostic->source->name == std::string{ source.name() });
             CHECK(diagnostic->program_index == (cached ? 2 : 1));
-            if(error == input_mismatch::repeated)
+            if(error == input_mismatch::dropped)
+                CHECK(std::get<givm::invalid_effect>(diagnostic->reason) == givm::invalid_effect::unexpected_return);
+            else if(error == input_mismatch::repeated)
                 CHECK(std::holds_alternative<givm::repeated_program_invocation>(diagnostic->reason));
             else if(const auto* reason = std::get_if<givm::program_input_count_mismatch>(&diagnostic->reason))
             {
-                const bool missing = error == input_mismatch::typed_missing || error == input_mismatch::runtime_missing;
+                const bool missing = error == input_mismatch::bypass || error == input_mismatch::typed_missing || error == input_mismatch::runtime_missing;
                 CHECK(reason->expected == (missing ? 1 : 0));
                 CHECK(reason->actual == (missing ? 0 : 1));
             }

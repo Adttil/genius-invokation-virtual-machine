@@ -24,7 +24,7 @@ constexpr std::array<std::size_t, 2> draw_positions_2{ 0, 1 };
 
 namespace
 {
-    using card_targets = std::array<givm::card_target_id, 2>;
+    using card_targets = std::array<givm::action_target_id, 2>;
 
     struct play_log
     {
@@ -93,16 +93,16 @@ namespace
         static givm::target_validation query(const definition_type& data, const givm::card_target_validation& parameters)
         {
             ++data.log->target_validations;
-            data.log->target_validation_steps.push_back(parameters.target_count);
+            data.log->target_validation_steps.push_back(parameters.target_count());
             data.log->checked_targets.push_back(parameters.targets);
-            if(parameters.target_count == 0)
+            if(parameters.target_count() == 0)
             {
                 if(not data.log->condition_met)
                     return givm::target_validation::invalid;
                 return data.optional_targets ? givm::target_validation::valid_complete_or_continue
                     : givm::target_validation::valid_incomplete;
             }
-            if(parameters.target_count == 1)
+            if(parameters.target_count() == 1)
             {
                 const auto first = parameters.targets[0].template get_if<givm::entity_category::character>();
                 if(first == nullptr || first.get().player_id() != parameters.card.id().player_id() || not data.log->condition_met)
@@ -444,7 +444,7 @@ TEST_CASE("card target queries advance one step at a time and default to no targ
     CHECK(cost.requirement.dice_requirement.any == 0);
     CHECK(action.card_payment_validate(table, quote_1, {}) == givm::card_payment_validation::valid);
     CHECK(action.card_payment_validate(table, quote_1, pay(1)) == givm::card_payment_validation::requirement_mismatch);
-    const card_targets submitted_targets{ targets[0], single_target ? givm::card_target_id{} : targets[1] };
+    const card_targets submitted_targets{ targets[0], single_target ? givm::action_target_id{} : targets[1] };
     target.submitted(action.play_card_with_cached_cost(library, table, random, quote_1, {}));
 #ifndef NDEBUG
     expected_steps.push_back(1);
@@ -507,7 +507,7 @@ TEST_CASE("optional targets may finish or continue and target spans ignore entri
     const auto action = target.view_in<givm::execution_state::action_selection0>();
     REQUIRE(action.card_count() == 1);
     const auto card = action.card_id(0);
-    const std::array<givm::card_target_id, 3> targets{
+    const std::array<givm::action_target_id, 3> targets{
         givm::character_id{ givm::player_id{ 0 }, 0 }, givm::character_id{ givm::player_id{ 1 }, 0 }, {}
     };
     const auto random_calls = random.calls;
@@ -546,8 +546,8 @@ TEST_CASE("optional targets may finish or continue and target spans ignore entri
     );
     REQUIRE(givm_test::is_action_selection(advance(target, library, table, random)));
     const card_targets expected_targets{
-        selected_count > 0 ? targets[0] : givm::card_target_id{},
-        selected_count > 1 ? targets[1] : givm::card_target_id{}
+        selected_count > 0 ? targets[0] : givm::action_target_id{},
+        selected_count > 1 ? targets[1] : givm::action_target_id{}
     };
     CHECK(log.effects == std::vector{ card });
     CHECK(log.effect_targets == std::vector{ expected_targets });

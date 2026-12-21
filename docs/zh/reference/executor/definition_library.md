@@ -25,7 +25,11 @@ class definition_library;
 | [`definition_count`](definition_library/definition_count.md) | 取得指定类别的定义数量 |
 | [`tag_count`](definition_library/tag_count.md) | 取得标签数量 |
 | [`tag_name`](definition_library/tag_name.md) | 取得标签名称 |
-| [`skill_flags`](definition_library/skill_flags.md) | 取得技能定义标签对应的固有分类 |
+| [`skill_flags`](definition_library/skill_flags.md) | 取得技能或附属定义标签指定的固有性质 |
+| [`using_skill_flags`](definition_library/using_skill_flags.md) | 读取使用技能时的性质 |
+| [`used_skill_flags`](definition_library/used_skill_flags.md) | 在技能使用后读取当前有效的性质 |
+| [`is_hidden_skill`](definition_library/is_hidden_skill.md) | 判断技能是否从行动候选中隐藏 |
+| [`is_preparing_skill`](definition_library/is_preparing_skill.md) | 判断附属是否代表准备技能 |
 | [`equipment_type`](definition_library/equipment_type.md) | 取得附着实体定义的装备类别 |
 | [`remove_at_zero_usages`](definition_library/remove_at_zero_usages.md) | 检查召唤物定义是否按零次数离场 |
 | [`is_control`](definition_library/is_control.md) | 检查附属定义是否属于控制效果 |
@@ -46,7 +50,7 @@ class definition_library;
 
 通过 [`compile`](compile.md) 创建。配套 ID 与程序入口应始终用于产生它们的定义库或其副本，不能混用于独立重新编译的库；定义视图的使用期不能超出所属定义库的生命期。牌桌不持有定义库，执行时由调用方显式传入配套的库。名称和标签的字符存储仍须保持有效。
 
-`history_field<T>` 的摘要 ID 为 `definition_id<givm::definition_category::history_summary>`；返回 `history_value_key<T>`，可通过配套牌桌的 `table[key]` 读取。数组使用 `T[]`。省略模板参数时返回各强类型键的 variant `dynamic_history_value`。摘要 ID、字段名称、类型和数组形态须匹配；未定义 `NDEBUG` 时，不符会抛出 [`history_access_error`](history_access_error.md)，发布构建中违反约定属于未定义行为。编译上下文的同名查询则将错误记录到编译结果中。详见[历史摘要](../definition/history_summary.md)。
+`history_field<T>` 的摘要 ID 为 `definition_id<givm::definition_category::history_summary>`；返回 `history_value_key<T>`，可通过配套牌桌的 `table[key]` 读取。数组使用 `T[]`。省略模板参数时返回 [`dynamic_history_value`](../definition/history_summary.md#动态字段键)。可用 `get_if<T>()` 或 `visit(fn)` 取得强类型键。摘要 ID、字段名称、类型和数组形态须匹配；未定义 `NDEBUG` 时，不符会抛出 [`history_access_error`](history_access_error.md)，发布构建中违反约定属于未定义行为。编译上下文的同名查询则将错误记录到编译结果中。详见[历史摘要](../definition/history_summary.md)。
 
 ## 示例
 

@@ -6,14 +6,14 @@
 
 ```cpp
 template<class... T> // 每个 T 均须为核心命令声明的 input_type
-effect<Category> invoke(effect<Category> entry, T&&... inputs);
+[[nodiscard]] effect<Category> invoke(effect<Category> entry, T&&... inputs);
 
-effect<Category> invoke(effect<Category> entry, const program_inputs& inputs);
+[[nodiscard]] effect<Category> invoke(effect<Category> entry, const program_inputs& inputs);
 ```
 
-提交要执行的效果，以及本次效果需要的全部 [命令输入](../../definition/command_inputs.md)。上下文自动选择提交方式：普通和立即响应准备接下来执行的效果，预览响应缓存确认操作后才执行的效果。
+提交要执行的效果，以及本次效果需要的全部[命令输入](../../definition/command_inputs.md)。普通和立即响应准备接下来执行的效果，预览响应缓存确认操作后才执行的效果。
 
-不需要输入的程序不传输入参数；其余程序按执行顺序逐项传入 `xxx_input` 对象。延迟命令的输入直接使用 [`defer_invoke`](../../definition/defer_invoke.md) 的返回值。Lua 等动态定义源适配器可以通过 [`pack_inputs`](../../definition/pack_inputs.md) 和 [`concat_inputs`](../../definition/concat_inputs.md) 准备 [`program_inputs`](../../definition/program_inputs.md)，再一次提交。
+不需要动态输入时可以直接 `return entry;`，也可以 `return context.invoke(entry);`。其余程序按执行顺序逐项传入 `xxx_input` 对象。延迟命令的输入直接使用 [`defer_invoke`](../../definition/defer_invoke.md) 的返回值。Lua 等动态定义源适配器可以通过 [`pack_inputs`](../../definition/pack_inputs.md) 和 [`concat_inputs`](../../definition/concat_inputs.md) 准备 [`program_inputs`](../../definition/program_inputs.md)，再一次提交。
 
 ## 模板参数
 
@@ -25,7 +25,7 @@ effect<Category> invoke(effect<Category> entry, const program_inputs& inputs);
 
 | | |
 | --- | --- |
-| `entry` | 当前定义库中通过 `add_normal_effect` 登记的非空入口 |
+| `entry` | 当前定义库中通过 [`add_effect<Category>`](../definition_compile_context/add_effect.md) 或同类别的具名函数登记的非空入口 |
 | `inputs` | 按命令执行顺序排列的输入对象；每个动态命令恰好对应一个对象，固定模式不占输入位置 |
 
 ## 返回值
@@ -34,9 +34,13 @@ effect<Category> invoke(effect<Category> entry, const program_inputs& inputs);
 
 ## 异常
 
-未定义 `NDEBUG` 时，在写入本次输入前检查入口、重复提交以及输入对象的数量、具体类型和顺序；违反协议时抛出 [`program_input_error`](../program_input_error.md)。其中 `reason` 区分具体错误，可直接读取结构化字段，也可用 `what()` 或 [`error_string`](../error_string.md) 取得文本。发布构建不进行这些检查，也不保留对应诊断元数据；违反输入约定属于未定义行为。
+未定义 `NDEBUG` 时，违反以下协议会抛出 [`program_input_error`](../program_input_error.md)。
 
-协议检查失败时不写入本次输入，但不回滚此前响应对事件的修改，也不回滚本次推进已执行的其他效果。捕获异常用于定位定义错误，不应在原现场继续推进执行器。
+- 写入输入前，`invoke` 检查入口、重复提交和输入对象的数量、具体类型与顺序。检查失败时不写入这次输入。
+- `handle` 返回时，若调用过 `invoke`，返回值必须与提交的入口相同。返回空入口或其他入口会报告 `invalid_effect::unexpected_return`。此时输入已经写入。
+- 若未调用 `invoke`，可以返回空入口。直接返回非空入口时按零个输入校验，缺少输入会报告 `program_input_count_mismatch`。
+
+发布构建不进行这些检查，也不保留对应诊断元数据，违反输入约定属于未定义行为。异常不会回滚已提交的输入、事件修改或本次推进已执行的其他效果。捕获异常用于定位定义错误，不应在原现场继续推进执行器。
 
 目标实体、资源数量及具体输入值等前提在命令实际执行时检查，错误以 [`command_input_error`](../command_input_error.md) 报告；不会因为提交时尚未满足、但前序命令会使其满足而拒绝提交。
 
@@ -50,7 +54,7 @@ effect<Category> invoke(effect<Category> entry, const program_inputs& inputs);
 
 入口必须非空并属于当前定义库，每次响应最多调用一次。定义库复制保留入口对应关系，原库的入口可用于其副本；独立重新编译的库不能混用入口。调试构建检查这些条件。
 
-必须使用尾调用形式，例如 `return context.invoke(entry, set_active_character_input{ target });`。调用前完成对当前事件与现场的全部读取，调用后立即返回。尾调用与引用生命周期约定不自动检查，违反时行为未定义。
+调用时使用 `return context.invoke(entry, set_active_character_input{ target });` 这样的形式。调用可能使事件或执行现场的引用失效，须先完成全部读取。Debug 检查返回入口是否相符，调用后的引用使用和立即返回仍由定义源保证。
 
 普通逐项输入对象在执行现场可能扩容前取得值快照；其中作为命令数组的 span，其内容也在调用时复制，返回后不再借用原数组。源数组须在复制期间保持有效，不能指向可能因本次调用而移动的执行现场。复制数组不会延长其元素中其他借用对象的生命周期。
 
@@ -62,7 +66,7 @@ effect<Category> invoke(effect<Category> entry, const program_inputs& inputs);
 
 ## 示例
 
-下例由角色的被动技能响应事件，依次提交一次伤害和设置出战的目标。`invoke` 复制输入；两个动态命令各对应一个输入对象。
+下例由角色的被动技能响应回合开始，依次提交两次伤害和设置出战的目标。三个动态命令各对应一个输入对象，伤害数组在 `invoke` 调用期间保持有效。
 
 ```cpp
 #include <utility>
@@ -89,13 +93,11 @@ struct passive_skill_source
         givm::round_started&, givm::handle_context<givm::skill_view>& context, std::uint32_t = 0)
     {
         const auto self = context.entity();
-        const std::array damages{
-            givm::deal_damage_input{ std::array{ givm::damage{ .source = self.id(), .target = self.character().id(),
-                .value = 1, .type = givm::damage_type::physical } } },
-            givm::deal_damage_input{ std::array{ givm::damage{ .source = self.id(), .target = self.character().id(),
-                .value = 2, .type = givm::damage_type::physical } } }
-        };
-        return context.invoke(entry, damages[0], damages[1],
+        const std::array first{ givm::damage{ .source = self.id(), .target = self.character().id(),
+            .value = 1, .type = givm::damage_type::physical } };
+        const std::array second{ givm::damage{ .source = self.id(), .target = self.character().id(),
+            .value = 2, .type = givm::damage_type::physical } };
+        return context.invoke(entry, givm::deal_damage_input{ first }, givm::deal_damage_input{ second },
             givm::set_active_character_input{ .current = self.character().id() });
     }
 };

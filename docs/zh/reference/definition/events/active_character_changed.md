@@ -8,7 +8,7 @@
 struct active_character_changed;
 ```
 
-出战角色设置完成后的通知。响应者可以通过新的出战角色找到对应玩家。默认构造的 [`set_active_character{}`](../commands/set_active_character.md) 通过本事件的别名 [`set_active_character_input`](../command_inputs/set_active_character_input.md) 提供目标。
+出战角色设置完成后的通知。一次结算可能存在多次切换，事件保留切换发生时的两个角色。
 
 重复设置当前出战角色不产生本通知；首次设置出战角色仍会产生通知。
 
@@ -16,7 +16,8 @@ struct active_character_changed;
 
 | 名称 | 类型 | 说明 |
 | --- | --- | --- |
-| `current` | `const character_id` | 新的出战角色标识；只读 |
+| `current` | `const character_id` | 本次切入的角色 |
+| `previous` | `const optional_character_id` | 本次切出的角色，首次设置出战时为空 |
 
 ## 示例
 

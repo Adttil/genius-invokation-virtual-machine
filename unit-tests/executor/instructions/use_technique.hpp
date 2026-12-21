@@ -46,7 +46,7 @@ namespace
         }
         static givm::target_validation query(const definition_type&, const givm::technique_target_validation& query)
         {
-            if(query.target_count == 0) return givm::target_validation::valid_incomplete;
+            if(query.target_count() == 0) return givm::target_validation::valid_incomplete;
             const auto target = query.targets[0].template get_if<givm::entity_category::character>();
             return target && target.get().player_id() != query.technique.player().id()
                 ? givm::target_validation::valid_complete : givm::target_validation::invalid;
@@ -143,7 +143,7 @@ TEST_CASE("technique selection pays cached costs and resumes effect and notifica
     CHECK_FALSE(action.is_controlled(library, table));
     const auto technique = action.technique_id();
     CHECK(table[technique].character().get(givm::equipment_type::technique).id() == technique);
-    const std::array<givm::technique_target_id, 1> targets{ givm::character_id{ givm::player_id{ 1 }, 0 } };
+    const std::array<givm::action_target_id, 1> targets{ givm::character_id{ givm::player_id{ 1 }, 0 } };
     const auto quote_1 = action.calculate_technique_cost(library, table, targets);
     const auto& cost = action.technique_cost(quote_1);
     CHECK(cost.requirement.dice_requirement.any == 1);

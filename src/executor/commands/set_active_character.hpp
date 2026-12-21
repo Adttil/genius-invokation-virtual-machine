@@ -23,23 +23,11 @@
 
 namespace givm::detail
 {
-    inline void apply_active_character_switch(const definition_library& library,
-        unrestricted_table& table, execution_context& context, active_character_changed event)
+    inline void apply_active_character_switch(unrestricted_table& table,
+        execution_context& context, active_character_changed event)
     {
         auto& state = table[event.current.player_id()].state();
-        if(state.active_character)
-        {
-            for(const auto attachment : table[*state.active_character].attachments())
-            {
-                if(library[attachment.definition_id()].can_handle<this_prepared_skill_use, entity_category::attachment>())
-                {
-                    attachment.erase();
-                    append_removal_record<this_attachment_remove>(context, attachment.id(),
-                        attachment_removed{ attachment.id() });
-                }
-            }
-        }
-        state.can_plunge = true;
+        state.plunging = plunging_status::eligible;
         state.active_character = event.current;
         append_event_record(context, event);
     }
@@ -49,7 +37,7 @@ namespace givm::detail
     {
         const auto event = get<0>(context.stack().top<active_character_changed>());
         context.stack().pop<active_character_changed>();
-        apply_active_character_switch(library, table, context, event);
+        apply_active_character_switch(table, context, event);
         return context.enter_next();
     }
 
@@ -81,13 +69,13 @@ namespace givm::detail
         if(state.active_character == *target || (state.active_character
             && library.is_control_immune(std::as_const(table)[*state.active_character])))
             return context.advance(Observed * sizeof(execute_fn));
-        const active_character_changed event{ .current = *target };
+        const active_character_changed event{ .current = *target, .previous = state.active_character };
         if constexpr(Observed)
         {
             context.stack().push(event);
             return context.yield(execution_state::active_character_changed);
         }
-        apply_active_character_switch(library, table, context, event);
+        apply_active_character_switch(table, context, event);
         return continue_execution;
     }
 

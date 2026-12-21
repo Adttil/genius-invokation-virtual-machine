@@ -776,14 +776,13 @@ TEST_CASE("standalone element application has reaction effects without damage", 
         state = givm_test::advance_selecting_first_alive(executor, library, table, random);
     }
     REQUIRE(state == givm::execution_state::finished);
-    const bool secondary_damage = incoming != givm::element::pyro;
-    CHECK(observations == (observed && secondary_damage ? 2 : 0));
-    CHECK(targets_at(log, phase::calculation) == (secondary_damage ? std::vector<std::size_t>{ 1, 2 } : std::vector<std::size_t>{}));
-    CHECK(targets_at(log, phase::effect) == (secondary_damage ? std::vector<std::size_t>{ 1, 2 } : std::vector<std::size_t>{}));
-    CHECK(targets_at(log, phase::after_damage) == (secondary_damage ? std::vector<std::size_t>{ 1, 2 } : std::vector<std::size_t>{}));
+    CHECK(observations == 0);
+    CHECK(targets_at(log, phase::calculation).empty());
+    CHECK(targets_at(log, phase::effect).empty());
+    CHECK(targets_at(log, phase::after_damage).empty());
     CHECK(targets_at(log, phase::reaction) == std::vector<std::size_t>{ 0 });
     CHECK(targets_at(log, phase::after_reaction) == std::vector<std::size_t>{ 0 });
-    CHECK(log.after_health == (secondary_damage ? std::vector<std::vector<std::uint32_t>>(3, { 10, 9, 9 }) : std::vector<std::vector<std::uint32_t>>{ { 10, 10, 10 } }));
+    CHECK(log.after_health == std::vector<std::vector<std::uint32_t>>{ { 10, 10, 10 } });
     CHECK(table[victim(0)].state().aura == givm::element_aura::none);
     CHECK(table[victim(1)].state().aura == aura);
     CHECK(table[victim(2)].state().aura == aura);

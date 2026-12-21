@@ -60,7 +60,7 @@ executor -> definition -> table
 executor ----------------> table
 ```
 
-- `definition.hpp`：定义源协议、源库及其视图、ID 映射、公开 command 与命令 variant、事件、程序入口，以及牌组名称链接。
+- `definition.hpp`：定义源协议、源库及其视图、ID 映射、公开命令与 `any_command`、事件、程序入口，以及牌组名称链接。
 - `definition_source_interface.hpp`：definition 模块的源库公开入口，提供完整的源库登记、持有、合并、查询、基础定义配置和源准备诊断能力；不包含命令集合或执行器。
 - `definition_common.hpp`：definition 模块的较窄聚合头，保留完整 source view、定义运行数据、事件、查询和命令描述，不包含源库容器；供 executor 按模块边界使用。
 - `table.hpp`：牌桌状态、`issued_id` 及其 `definition_id`、`tag_id` 别名、定义类别、实体 ID、实体访问对象、`linked_deck` 和 `table`。
@@ -77,7 +77,7 @@ executor ----------------> table
 
 table 中的 `issued_id` 通过 `friend class issued_id_map;` 直接授予 definition 中的 ID 映射类友元权限，由后者发行有效 ID。友元声明不要求另行前置声明该类或包含上层模块头文件，不改变包含依赖方向。
 
-definition 中的 source 适配只传递 `definition_compile_context&`，因此可以使用前置声明。`normal_effect` 的完整类型归 definition，保存程序入口，不绑定外层事件或响应者；索引的生成与解释、完整编译上下文及编译执行实现仍归 executor。公开 command、`any_command` variant 与事件同样归 definition。定义拓展者通过 `definition_source.hpp` 取得命令、事件、只读定义库和完整的编译、响应上下文，而无需引入 executor 和各个视图。source 适配仅传递 `handle_context<TEntity>&`，因此可以前置声明这个类模板，保持单向依赖。
+definition 中的 source 适配只传递 `definition_compile_context&`，因此可以使用前置声明。`normal_effect` 的完整类型归 definition，保存程序入口，不绑定外层事件或响应者；索引的生成与解释、完整编译上下文及编译执行实现仍归 executor。公开命令、`any_command` 与事件同样归 definition。定义拓展者通过 `definition_source.hpp` 取得命令、事件、只读定义库和完整的编译、响应上下文，而无需引入 executor 和各个视图。source 适配仅传递 `handle_context<TEntity>&`，因此可以前置声明这个类模板，保持单向依赖。
 
 源库公开登记、名称查找和按类别遍历 source view 的能力。选择、依赖闭包和 ID 分配仍由源库已有私有准备算法完成，`definition_library` 通过原有友元关系访问；不再公开独立的 ID 映射构建入口。executor 中的非成员 `compile(sources, ..., initialization_program, round_program, mode)` 返回完整定义库及同次编译的 `id_map`。`definition_selection` 放在 `executor/compile.hpp`，属于整库编译接口；`source.compile(context)` 仍是单项定义源协议。
 

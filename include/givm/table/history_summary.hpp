@@ -171,17 +171,43 @@ namespace givm
         {}
     };
 
-    namespace detail
+    template<template<class> class TKey>
+    class dynamic_history_key
     {
-        template<class... T>
-        using history_field_keys_for = std::variant<history_field_key<T>..., history_field_key<T[]>...>;
+    public:
+        constexpr dynamic_history_key() = default;
 
-        template<class... T>
-        using history_value_keys_for = std::variant<history_value_key<T>..., history_value_key<T[]>...>;
-    }
+        template<class T>
+        constexpr dynamic_history_key(TKey<T> key) noexcept : value_{ key } {}
 
-    using dynamic_history_field = detail::history_value_types::apply<detail::history_field_keys_for>;
-    using dynamic_history_value = detail::history_value_types::apply<detail::history_value_keys_for>;
+        template<class T>
+        constexpr bool holds() const noexcept { return std::holds_alternative<TKey<T>>(value_); }
+
+        template<class T>
+        constexpr const TKey<T>* get_if() const noexcept { return std::get_if<TKey<T>>(&value_); }
+
+        template<class T>
+        constexpr TKey<T> get() const noexcept
+        {
+            GIVM_ASSERT(holds<T>());
+            return *get_if<T>();
+        }
+
+        template<class F>
+        constexpr decltype(auto) visit(F&& fn) const
+        {
+            return std::visit(std::forward<F>(fn), value_);
+        }
+
+    private:
+        template<class... T>
+        using keys_for = std::variant<TKey<T>..., TKey<T[]>...>;
+
+        detail::history_value_types::apply<keys_for> value_;
+    };
+
+    using dynamic_history_field = dynamic_history_key<history_field_key>;
+    using dynamic_history_value = dynamic_history_key<history_value_key>;
 
     class history_summary_state
     {

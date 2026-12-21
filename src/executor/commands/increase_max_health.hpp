@@ -5,11 +5,7 @@
 
 #include <vector>
 
-#include "../broadcast.hpp"
-#include "../character_target.hpp"
-#ifndef NDEBUG
-#include "../debug_validation.hpp"
-#endif
+#include "heal.hpp"
 
 #include <givm/macro_define.hpp>
 
@@ -28,7 +24,7 @@ namespace givm::detail
                 const auto source = resolve_character_target<false>(table, command.source);
                 const auto target = resolve_character_target<false>(table, command.target);
                 if(not source || not target) return std::nullopt;
-                return increase_max_health_input{ *source, *target, command.value };
+                return increase_max_health_input{ *source, *target, command.value, command.heal };
             }
             else
             {
@@ -44,7 +40,7 @@ namespace givm::detail
                 return event;
             }
         }();
-        if(not input) return continue_execution;
+        if(not input) return context.advance(healing_extent);
         const bool valid = static_cast<bool>(table[input->target]);
         GIVM_ASSERT(valid);
         [[assume(valid)]];
@@ -57,9 +53,10 @@ namespace givm::detail
         [[assume(state.health <= state.max_health)]];
         const auto value = std::min(input->value, std::numeric_limits<std::uint32_t>::max() - state.max_health);
         state.max_health += value;
-        state.health += value;
-        append_event_record(context, healed{ input->source, input->target, value });
-        return continue_execution;
+        if(not input->heal) return context.advance(healing_extent);
+        context.stack().push(healing_progress{
+            { input->source, input->target, value, healing_kind::increase_max_health }, context.position() });
+        return healing_driver<true, false>::next(library, table, context, random);
     }
 
     inline void compile(program_writer& writer, const givm::increase_max_health& command, compile_mode)
@@ -71,6 +68,7 @@ namespace givm::detail
             writer.write(execute_fn{ execute_max_health_increase<true> });
             writer.write(command);
         }
+        healing_driver<true, false>::compile_broadcasts(writer);
     }
 }
 
