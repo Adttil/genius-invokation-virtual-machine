@@ -23,8 +23,6 @@
 - 根流程自动在初始化完成后和每轮回合程序完成后递增回合数、检查 `table_state::max_rounds` 并清空骰子。回合程序依次显式安排 `start_dice_roll_phase` 和 `start_round`，后者仅广播 `round_started`，供冻结等定义响应。同名观察现场由自动推进产生，仍在回合数递增后、检查上限前。时序见[执行观察与输入](execution_observation.md#本次确定的观察边界)。
 - `reaction_between` 对水雷组合返回感电；特定定义可通过 `elemental_reaction_will_occur::replacement_reaction` 选择替代效果，后续事件仍保留原始感电身份。核心不自行根据角色状态改判月感电。
 - `player_data::clean_up()` 压缩角色数据后，没有同步重映射 `player_state::active_character`。这是源码阅读发现的风险，需要结合角色移除和清理场景另行验证。
-- 从非 const 的 `random_fn` 左值构造另一个 `random_fn` 时，模板构造可能优先于隐式复制构造；此时经模板构造的新包装会引用前一个包装对象。已经用独立小程序验证：重新给原包装赋值后，新包装也改用新的来源。后续若修改构造约束，需要同时检视生命周期说明。
-- 两个 `damage_flag_bits` 参数的 `operator|` 定义为 `damage_flags` 的隐藏友元；仅有枚举实参时，不能依赖它自然被实参相关查找找到。使用 `damage_flags` 对象作为左操作数可正常组合标志。
 - 行动费用原本缺少独立的公开读取入口；如今由 execution_view<action_selection> 的 switch_cost(target_index) 与 card_cost(card_index) 提供指定候选的只读费用引用。内部缓存布局仍不属于公开契约。
 - 费用候选的目标只读；每个窗口内同一操作和完整目标组合只允许计算一次报价，可反复读取已计算结果。提交使用缓存入口和输入，不重跑响应。前一支付效果可能影响后续输入目标的有效性，定义源须遵守命令目标前提，详见[费用缓存](event_dispatch/payment_commit.md#按原顺序执行缓存调用)。
 

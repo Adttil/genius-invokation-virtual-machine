@@ -72,11 +72,6 @@ namespace givm
             return lhs;
         }
 
-        friend constexpr damage_flags operator|(damage_flag_bits lhs, damage_flag_bits rhs) noexcept
-        {
-            return damage_flags{ lhs } | rhs;
-        }
-
     private:
         static constexpr std::uint16_t value_of(damage_flag_bits bit) noexcept
         {
@@ -85,6 +80,11 @@ namespace givm
 
         std::uint16_t bits_ = 0;
     };
+
+    constexpr damage_flags operator|(damage_flag_bits lhs, damage_flag_bits rhs) noexcept
+    {
+        return damage_flags{ lhs } | rhs;
+    }
 }
 
 #endif

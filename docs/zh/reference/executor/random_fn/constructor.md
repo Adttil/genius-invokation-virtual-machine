@@ -6,7 +6,8 @@
 
 ```cpp
 template<class TRandom>
-    requires std::invocable<TRandom&>
+    requires (not std::same_as<std::remove_cv_t<TRandom>, random_fn>)
+        && std::invocable<TRandom&>
         && std::convertible_to<std::invoke_result_t<TRandom&>, std::uint32_t>
 constexpr explicit random_fn(TRandom& random) noexcept;
 ```
@@ -31,9 +32,7 @@ constexpr explicit random_fn(TRandom& random) noexcept;
 
 ## 注意
 
-`TRandom` 也可以是 [`random_fn`](../random_fn.md)。从非 const 的 [`random_fn`](../random_fn.md) 左值构造时，调用此模板构造函数，接入的是该包装对象本身；使用新对象期间，原包装对象及其底层随机源都须保持有效。
-
-通过 const 的 [`random_fn`](../random_fn.md) 左值进行复制构造时，两个包装对象接入同一个随机源，原包装对象可以先于副本销毁；底层随机源仍须保持有效。
+从已有的 `random_fn` 复制构造时，副本直接引用同一个底层随机源。两个视图共享随机序列，给原视图重新赋值或销毁原视图都不影响副本。底层随机源须在所有视图使用期间保持有效。
 
 ## 示例
 
@@ -48,8 +47,9 @@ int main()
     std::uint32_t next = 7;
     auto source = [&]() -> std::uint32_t { return next++; };
     givm::random_fn random{ source };
+    givm::random_fn copy{ random };
     std::println("第一次取得的值: {}", random());
-    std::println("第二次取得的值: {}", random());
+    std::println("第二次取得的值: {}", copy());
 }
 ```
 

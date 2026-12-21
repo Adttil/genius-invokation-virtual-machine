@@ -13,7 +13,8 @@ namespace givm
     {
     public:
         template<class TRandom>
-            requires std::invocable<TRandom&>
+            requires (not std::same_as<std::remove_cv_t<TRandom>, random_fn>)
+                && std::invocable<TRandom&>
                 && std::convertible_to<std::invoke_result_t<TRandom&>, std::uint32_t>
         constexpr explicit random_fn(TRandom& random) noexcept
         : object_{ std::addressof(random) }

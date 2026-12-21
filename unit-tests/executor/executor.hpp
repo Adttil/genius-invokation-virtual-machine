@@ -18,6 +18,20 @@ namespace
     };
 }
 
+TEST_CASE("copying a random function keeps the original source when the view is rebound", "[executor][random_fn]")
+{
+    std::uint32_t next = 1;
+    auto source = [&] { return next++; };
+    zero_random other;
+    givm::random_fn original{ source };
+    const givm::random_fn copy{ original };
+    CHECK(original() == 1);
+    CHECK(copy() == 2);
+    original = givm::random_fn{ other };
+    CHECK(original() == 0);
+    CHECK(copy() == 3);
+}
+
 TEST_CASE("executor repeats the round program and reports round boundaries", "[executor]")
 {
     const bool observed = GENERATE(false, true);
