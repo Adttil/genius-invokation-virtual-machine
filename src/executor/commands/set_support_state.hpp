@@ -3,6 +3,7 @@
 
 #include "../program_writer.hpp"
 
+#include <algorithm>
 #include <vector>
 
 #ifndef NDEBUG
@@ -29,7 +30,7 @@ namespace givm::detail
         return continue_execution;
     }
 
-    template<bool Fixed>
+    template<bool Fixed, bool IgnoreLimit>
     inline execution_state execute_support_state_change(
         const definition_library& library, unrestricted_table& table,
         execution_context& context, random_fn& random)
@@ -37,14 +38,14 @@ namespace givm::detail
         set_support_state_input input;
         if constexpr(Fixed)
         {
-            const auto& command = context.instruction_data<1, set_support_state>(library);
+            const auto& command = context.instruction_data<1, support_state_change_data>(library);
             const auto player = command.player == relative_player::self
                 ? table.state().self_player.get() : other_player(table.state().self_player.get());
 #ifndef NDEBUG
-            debug_validate_required_entity(table, player, command.definition.get<definition_category::support>(), "set_support_state", "support");
+            debug_validate_required_entity(table, player, command.definition, "set_support_state", "support");
 #endif
-            input = { require_support(table, player, command.definition.get<definition_category::support>()), command.state };
-            context.advance(instruction_extent<1, set_support_state>);
+            input = { require_support(table, player, command.definition), command.state };
+            context.advance(instruction_extent<1, support_state_change_data>);
         }
         else
         {
@@ -58,8 +59,15 @@ namespace givm::detail
         const bool valid = static_cast<bool>(table[input.support]);
         GIVM_ASSERT(valid);
         [[assume(valid)]];
-        const auto definition = library[table[input.support].definition_id()];
-        input.state = clamp_support_state(input.state, definition.query(support_state_limit{}));
+        if constexpr(not IgnoreLimit)
+        {
+            const auto current = table[input.support].state();
+            const auto limit = library[table[input.support].definition_id()].query(support_state_limit{});
+            input.state = {
+                std::min(input.state.count, std::max(current.count, limit.count)),
+                std::min(input.state.round_usages, std::max(current.round_usages, limit.round_usages))
+            };
+        }
         return change_support_state(library, table, context, random, input);
     }
 
@@ -67,11 +75,16 @@ namespace givm::detail
     {
         if(command.definition)
         {
-            writer.write(execute_fn{ execute_support_state_change<true> });
-            writer.write(command);
+            writer.write(command.ignore_limit
+                ? execute_fn{ execute_support_state_change<true, true> }
+                : execute_fn{ execute_support_state_change<true, false> });
+            writer.write(support_state_change_data{
+                command.player, command.definition.get<definition_category::support>(), command.state });
         }
         else
-            writer.write(execute_fn{ execute_support_state_change<false> });
+            writer.write(command.ignore_limit
+                ? execute_fn{ execute_support_state_change<false, true> }
+                : execute_fn{ execute_support_state_change<false, false> });
     }
 }
 

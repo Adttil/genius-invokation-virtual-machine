@@ -16,13 +16,6 @@
 
 namespace givm::detail
 {
-    struct summon_state_change_data
-    {
-        relative_player player;
-        definition_id<definition_category::summon> definition;
-        summon_state state;
-    };
-
     template<bool Fixed, bool IgnoreLimit>
     inline execution_state execute_summon_state_change(
         const definition_library& library, unrestricted_table& table,

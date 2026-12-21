@@ -16,13 +16,20 @@
 
 namespace givm::detail
 {
+    struct combat_status_state_change_data
+    {
+        relative_player player;
+        definition_id<definition_category::combat_status> definition;
+        combat_status_state state;
+    };
+
     constexpr combat_status_state clamp_combat_status_state(
         combat_status_state state, combat_status_state limit) noexcept
     {
         return { std::min(state.count, limit.count), std::min(state.round_usages, limit.round_usages) };
     }
 
-    template<bool Fixed>
+    template<bool Fixed, bool IgnoreLimit>
     execution_state apply_combat_status_addition(
         const definition_library& library, unrestricted_table& table,
         execution_context& context, random_fn&)
@@ -30,13 +37,13 @@ namespace givm::detail
         add_combat_status_input input;
         if constexpr(Fixed)
         {
-            const auto& command = context.instruction_data<1, add_combat_status>(library);
+            const auto& command = context.instruction_data<1, combat_status_state_change_data>(library);
             input = {
                 .player = command.player == relative_player::self
                     ? table.state().self_player.get() : other_player(table.state().self_player.get()),
-                .definition = command.definition.get<definition_category::combat_status>(), .state = command.state
+                .definition = command.definition, .state = command.state
             };
-            context.advance(instruction_extent<1, add_combat_status>);
+            context.advance(instruction_extent<1, combat_status_state_change_data>);
         }
         else
         {
@@ -48,8 +55,8 @@ namespace givm::detail
         debug_validate_entity(table, input.player, "add_combat_status", "player");
         debug_validate_definition(library, input.definition, "add_combat_status", "definition");
 #endif
-        input.state = clamp_combat_status_state(
-            input.state, library[input.definition].query(combat_status_state_limit{}));
+        if constexpr(not IgnoreLimit)
+            input.state = clamp_combat_status_state(input.state, library[input.definition].query(combat_status_state_limit{}));
         table[input.player].add(input.definition, input.state);
         return continue_execution;
     }
@@ -58,11 +65,16 @@ namespace givm::detail
     {
         if(command.definition)
         {
-            writer.write(execute_fn{ apply_combat_status_addition<true> });
-            writer.write(command);
+            writer.write(command.ignore_limit
+                ? execute_fn{ apply_combat_status_addition<true, true> }
+                : execute_fn{ apply_combat_status_addition<true, false> });
+            writer.write(combat_status_state_change_data{
+                command.player, command.definition.get<definition_category::combat_status>(), command.state });
         }
         else
-            writer.write(execute_fn{ apply_combat_status_addition<false> });
+            writer.write(command.ignore_limit
+                ? execute_fn{ apply_combat_status_addition<false, true> }
+                : execute_fn{ apply_combat_status_addition<false, false> });
     }
 }
 

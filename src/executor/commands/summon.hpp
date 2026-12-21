@@ -15,6 +15,7 @@
 
 namespace givm::detail
 {
+    template<bool IgnoreLimit>
     inline std::optional<execution_state> prepare_summoning(
         const definition_library& library, unrestricted_table& table, execution_context& context,
         random_fn& random, summon_input input, execution_position resume)
@@ -24,7 +25,8 @@ namespace givm::detail
         debug_validate_definition(library, input.definition, "summon", "definition");
 #endif
         const auto definition = library[input.definition];
-        input.state = clamp_summon_state(input.state, definition.query(summon_state_limit{}));
+        if constexpr(not IgnoreLimit)
+            input.state = clamp_summon_state(input.state, definition.query(summon_state_limit{}));
         const auto player = std::as_const(table)[input.player];
         size_t summon_count = 0;
         for(const auto existing : player.summons())
@@ -55,7 +57,7 @@ namespace givm::detail
         return context.advance(response_extent<this_summon_resummon>);
     }
 
-    template<bool Fixed>
+    template<bool Fixed, bool IgnoreLimit>
     execution_state execute_summon(
         const definition_library& library, unrestricted_table& table,
         execution_context& context, random_fn& random)
@@ -63,13 +65,13 @@ namespace givm::detail
         summon_input input;
         if constexpr(Fixed)
         {
-            const auto& command = context.instruction_data<1, summon>(library);
+            const auto& command = context.instruction_data<1, summon_state_change_data>(library);
             input = {
                 .player = command.player == relative_player::self
                     ? table.state().self_player.get() : other_player(table.state().self_player.get()),
-                .definition = command.definition.get<definition_category::summon>(), .state = command.state
+                .definition = command.definition, .state = command.state
             };
-            context.advance(instruction_extent<1, summon>);
+            context.advance(instruction_extent<1, summon_state_change_data>);
         }
         else
         {
@@ -78,7 +80,7 @@ namespace givm::detail
             context.enter_next();
         }
 
-        if(const auto state = prepare_summoning(library, table, context, random, input, context.position()))
+        if(const auto state = prepare_summoning<IgnoreLimit>(library, table, context, random, input, context.position()))
             return *state;
         return context.advance(response_extent<this_summon_resummon>);
     }
@@ -87,11 +89,16 @@ namespace givm::detail
     {
         if(command.definition)
         {
-            writer.write(execute_fn{ execute_summon<true> });
-            writer.write(command);
+            writer.write(command.ignore_limit
+                ? execute_fn{ execute_summon<true, true> }
+                : execute_fn{ execute_summon<true, false> });
+            writer.write(summon_state_change_data{
+                command.player, command.definition.get<definition_category::summon>(), command.state });
         }
         else
-            writer.write(execute_fn{ execute_summon<false> });
+            writer.write(command.ignore_limit
+                ? execute_fn{ execute_summon<false, true> }
+                : execute_fn{ execute_summon<false, false> });
         compile_single_response<this_summon_resummon, summon_id>(writer, finish_resummoning);
     }
 }

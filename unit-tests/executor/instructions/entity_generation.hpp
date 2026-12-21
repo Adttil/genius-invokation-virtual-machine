@@ -335,10 +335,12 @@ namespace
                 switch(action.operation)
                 {
                 case operation::generate:
-                    result.entries.push_back(context.add_normal_effect(std::tuple{ typename T::generate{ player, definition, state } }));
+                    result.entries.push_back(context.add_normal_effect(std::tuple{
+                        typename T::generate{ player, definition, state, action.ignore_limit } }));
                     break;
                 case operation::add:
-                    result.entries.push_back(context.add_normal_effect(std::tuple{ typename T::add{ player, definition, state } }));
+                    result.entries.push_back(context.add_normal_effect(std::tuple{
+                        typename T::add{ player, definition, state, action.ignore_limit } }));
                     break;
                 case operation::set:
                     result.entries.push_back(context.add_normal_effect(std::tuple{ set() }));
@@ -508,19 +510,20 @@ TEMPLATE_TEST_CASE("generation defaults to limits and repeated generation select
     CHECK(ids_of<T>(table, givm::player_id{ 0 }).empty());
 }
 
-TEMPLATE_TEST_CASE("generation addition and assignment clamp each supplied field to its definition limit",
+TEMPLATE_TEST_CASE("generation addition and assignment can bypass definition limits",
     "[entity-generation][entity-state]", summon_traits, combat_status_traits, attachment_traits)
 {
     using T = TestType;
     lifecycle_log<T> log;
     log.dynamic = GENERATE(false, true);
     const auto op = GENERATE(operation::generate, operation::add, operation::set);
+    const bool ignore_limit = GENERATE(false, true);
     const auto supplied = GENERATE(state_values{ maximum, 7 }, state_values{ 9, maximum }, state_values{ maximum, maximum });
     if(op == operation::set) log.actions.push_back({ operation::add, { 2, 3 } });
-    log.actions.push_back({ op, supplied });
+    log.actions.push_back({ .operation = op, .state = supplied, .ignore_limit = ignore_limit });
     const auto table = run_lifecycle(log, givm::compile_mode::normal);
     REQUIRE(log.created.size() == 1);
-    const state_values expected{ std::min(supplied[0], log.limit[0]), std::min(supplied[1], log.limit[1]) };
+    const auto expected = ignore_limit ? supplied : state_values{ std::min(supplied[0], log.limit[0]), std::min(supplied[1], log.limit[1]) };
     CHECK(T::values(table[log.created[0]].state()) == expected);
     CHECK(log.regenerated.empty());
     if(op == operation::set && not std::is_same_v<T, summon_traits>)
@@ -584,16 +587,20 @@ TEMPLATE_TEST_CASE("repeated generation delegates accumulation refresh and indep
     }
 }
 
-TEMPLATE_TEST_CASE("repeated generation clamps supplied state before notifying the existing entity",
+TEMPLATE_TEST_CASE("repeated generation applies the requested limits before notifying the existing entity",
     "[entity-generation]", summon_traits, combat_status_traits, attachment_traits)
 {
     using T = TestType;
     lifecycle_log<T> log;
     log.dynamic = GENERATE(false, true);
-    log.actions = { { operation::add, { 7, 8 } }, { operation::generate, { maximum, 4 } } };
+    const bool ignore_limit = GENERATE(false, true);
+    const auto supplied = GENERATE(state_values{ maximum, 4 }, state_values{ 7, 41 });
+    log.actions = { { operation::add, { 7, 8 } },
+        { .operation = operation::generate, .state = supplied, .ignore_limit = ignore_limit } };
     const auto table = run_lifecycle(log, givm::compile_mode::normal);
     REQUIRE(log.created.size() == 1);
-    CHECK(log.regenerated_states == std::vector<state_values>{ { 20, 4 } });
+    const auto expected = ignore_limit ? supplied : state_values{ std::min(supplied[0], log.limit[0]), std::min(supplied[1], log.limit[1]) };
+    CHECK(log.regenerated_states == std::vector{ expected });
     CHECK(T::values(table[log.created[0]].state()) == state_values{ 7, 8 });
 }
 
@@ -963,7 +970,7 @@ TEST_CASE("summon creation accepts zero usages including a zero definition limit
     CHECK(log.left.empty());
 }
 
-TEMPLATE_TEST_CASE("entity limit queries cache source results and default to the unsigned maximum",
+TEMPLATE_TEST_CASE("entity limit queries cache source results and default to zero",
     "[definition][query][entity-generation]", summon_traits, combat_status_traits, attachment_traits)
 {
     using T = TestType;
@@ -980,13 +987,15 @@ TEMPLATE_TEST_CASE("entity limit queries cache source results and default to the
     auto copied = library;
     auto moved = std::move(copied);
     CHECK(T::values(moved[id].query(typename T::query{})) == log.limit);
-    CHECK(T::values(library[default_id].query(typename T::query{})) == state_values{ maximum, maximum });
+    CHECK(T::values(library[default_id].query(typename T::query{})) == state_values{ 0, 0 });
     CHECK(log.limit_queries == 1);
     CHECK(T::values(typename T::generate{}.state) == state_values{ maximum, maximum });
     CHECK(T::values(typename T::generation{}.state) == state_values{ maximum, maximum });
     CHECK(T::values(typename T::add{}.state) == state_values{ maximum, maximum });
     CHECK(T::values(typename T::addition{}.state) == state_values{ maximum, maximum });
     CHECK(T::values(typename T::state{}) == state_values{ 0, 0 });
+    CHECK_FALSE(typename T::generate{}.ignore_limit);
+    CHECK_FALSE(typename T::add{}.ignore_limit);
     CHECK_FALSE(typename T::set{}.ignore_limit);
     CHECK_FALSE(typename T::modify{}.ignore_limit);
     if constexpr(std::is_same_v<T, summon_traits>)
@@ -1078,7 +1087,7 @@ TEST_CASE("removing a summon releases capacity while its departure information r
     CHECK(summon_traits::values(table[log.created[0]].state()) == state_values{ 2, 3 });
     CHECK(ids_of<summon_traits>(table) == std::vector{ log.created[1], log.created[2], log.created[3], log.created[4] });
     CHECK(table[log.created[4]].definition_id() != table[log.created[0]].definition_id());
-    CHECK(summon_traits::values(table[log.created[4]].state()) == state_values{ 7, 8 });
+    CHECK(summon_traits::values(table[log.created[4]].state()) == state_values{ 0, 0 });
     CHECK(log.regenerated.empty());
     CHECK(log.changed.empty());
 }

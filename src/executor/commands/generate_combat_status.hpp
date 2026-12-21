@@ -14,6 +14,7 @@
 
 namespace givm::detail
 {
+    template<bool IgnoreLimit>
     inline std::optional<execution_state> prepare_combat_status_generation(
         const definition_library& library, unrestricted_table& table, execution_context& context,
         random_fn& random, generate_combat_status_input input, execution_position resume)
@@ -23,7 +24,8 @@ namespace givm::detail
         debug_validate_definition(library, input.definition, "generate_combat_status", "definition");
 #endif
         const auto definition = library[input.definition];
-        input.state = clamp_combat_status_state(input.state, definition.query(combat_status_state_limit{}));
+        if constexpr(not IgnoreLimit)
+            input.state = clamp_combat_status_state(input.state, definition.query(combat_status_state_limit{}));
         for(const auto existing : std::as_const(table)[input.player].combat_statuses())
         {
             if(existing.definition_id() != input.definition)
@@ -49,7 +51,7 @@ namespace givm::detail
         return context.advance(response_extent<this_combat_status_regenerate>);
     }
 
-    template<bool Fixed>
+    template<bool Fixed, bool IgnoreLimit>
     execution_state execute_combat_status_generation(
         const definition_library& library, unrestricted_table& table,
         execution_context& context, random_fn& random)
@@ -57,13 +59,13 @@ namespace givm::detail
         generate_combat_status_input input;
         if constexpr(Fixed)
         {
-            const auto& command = context.instruction_data<1, generate_combat_status>(library);
+            const auto& command = context.instruction_data<1, combat_status_state_change_data>(library);
             input = {
                 .player = command.player == relative_player::self
                     ? table.state().self_player.get() : other_player(table.state().self_player.get()),
-                .definition = command.definition.get<definition_category::combat_status>(), .state = command.state
+                .definition = command.definition, .state = command.state
             };
-            context.advance(instruction_extent<1, generate_combat_status>);
+            context.advance(instruction_extent<1, combat_status_state_change_data>);
         }
         else
         {
@@ -72,7 +74,7 @@ namespace givm::detail
             context.enter_next();
         }
 
-        if(const auto state = prepare_combat_status_generation(library, table, context, random, input, context.position()))
+        if(const auto state = prepare_combat_status_generation<IgnoreLimit>(library, table, context, random, input, context.position()))
             return *state;
         return context.advance(response_extent<this_combat_status_regenerate>);
     }
@@ -81,11 +83,16 @@ namespace givm::detail
     {
         if(command.definition)
         {
-            writer.write(execute_fn{ execute_combat_status_generation<true> });
-            writer.write(command);
+            writer.write(command.ignore_limit
+                ? execute_fn{ execute_combat_status_generation<true, true> }
+                : execute_fn{ execute_combat_status_generation<true, false> });
+            writer.write(combat_status_state_change_data{
+                command.player, command.definition.get<definition_category::combat_status>(), command.state });
         }
         else
-            writer.write(execute_fn{ execute_combat_status_generation<false> });
+            writer.write(command.ignore_limit
+                ? execute_fn{ execute_combat_status_generation<false, true> }
+                : execute_fn{ execute_combat_status_generation<false, false> });
         compile_single_response<this_combat_status_regenerate, combat_status_id>(writer, finish_combat_status_regeneration);
     }
 }

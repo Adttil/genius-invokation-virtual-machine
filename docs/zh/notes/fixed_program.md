@@ -49,7 +49,7 @@ Debug 的 `command_input_error` 检查保留在各命令实际使用参数之前
 
 默认构造的 `set_active_character{}` 消费 `set_active_character_input`，显式提供 `target` 时使用固定目标；默认构造的 `add_attachment{}` 消费 `add_attachment_input`，显式提供 `definition` 时使用固定参数。`deal_damage` 使用非空 `damages` 作为固定描述；否则消费一个 `deal_damage_input`，其中的伤害数组长度在响应时确定，允许为空。以上选择均在编译时完成。其他动态命令同样通过 `input_type` 指定输入，字段相符的事件可显式复用为输入别名。输入声明紧邻命令放在 `definition/commands/` 的对应命令文件中，不另拆输入头文件。
 
-`summon`、`generate_combat_status`、`attach` 及对应直接添加命令携带本次 `state`，固定参数和动态输入均默认两个字段为 `UINT32_MAX`。执行时逐字段裁剪到定义通过 `*_state_limit` 查询提供的上限，缺少查询时上限同样为 `UINT32_MAX`；它是普通数值，不是省略状态的哨兵。绝对赋值同样裁剪到上限，相对修改以 `std::int64_t` 增量在执行时按当前值饱和到 `[0, 上限]`。详细生成、重复生成、耗尽与通知边界见[实体事件](event_dispatch/entity_events.md)。
+生成和直接添加命令的固定参数与动态输入省略 `state` 时均请求两个 `UINT32_MAX`。默认逐字段裁剪至对应的 `*_state_limit`，缺少上限查询时各字段上限均为零。设置和按增量修改状态时，普通模式允许保留已有超限值。命令的 `ignore_limit` 同时适用于固定参数与动态输入，设为 `true` 时跳过定义上限。详细规则见[实体事件](event_dispatch/entity_events.md)。
 
 固定版本不能机械地编译成“压入输入的 opcode，再跳到消费版本”。通常固定版与消费版各有开头执行函数，将初始化和首个连续不可中断步骤一起完成，后续恢复点才复用；避免固定版增加一次调度。
 

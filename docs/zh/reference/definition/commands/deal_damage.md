@@ -26,7 +26,7 @@
 
 每个目标依次处理 `damage_preparation`、`damage_calculation`、所选反应定义的加伤、倍率、`damage_effect`，然后扣除生命。加值和倍率修饰使用同一次 `damage_calculation`；全部加值完成后只计算一次倍率，向上取整并饱和至 `UINT32_MAX`。倍率分子和分母可直接修改；叠加倍率时各效果向分子增加相应增量，向分母乘入相应因子。
 
-反应槽位由元素组合确定，具体效果由目标对方的反应映射选择。`cancel_reaction_bonus` 取消所选反应的加伤响应。反应将发生时，`elemental_reaction_will_occur` 的 `new_aura` 已预填，可直接修改；`cancel_default_effects` 取消反应定义的后续效果。两个取消标记独立，反应事实仍进入通知。
+在 `damage_preparation` 结束后、`damage_calculation` 开始前，根据元素组合确定反应槽位。一旦确定反应，就在当前段登记 [`after_elemental_reaction`](../events/after_elemental_reaction.md)。具体效果由目标对方的反应映射选择。`cancel_reaction_bonus` 取消所选反应的加伤响应。反应将发生时，`elemental_reaction_will_occur` 的 `new_aura` 已预填，可直接修改；`cancel_default_effects` 取消反应定义的后续效果。两个取消标记独立，反应事实仍进入通知。
 
 扣血后立即执行本次元素附着及反应定义的后续程序，其产生的通知归于当前段。超导、感电与扩散的默认派生伤害带有 `reaction_damage` 标志。若引发反应的命中带有 `skill_damage`，派生伤害来源为[所属角色](../events/damage_source_id.md#技能伤害归属)，其余情况保留原始来源。反应事件始终保留引发反应的具体来源。反应生成实体的归属由目标所在一方决定。后续命令读取已经更新的牌桌。
 

@@ -3,6 +3,8 @@
 
 #include "../program_writer.hpp"
 
+#include <algorithm>
+#include <limits>
 #include <vector>
 
 #ifndef NDEBUG
@@ -16,7 +18,15 @@
 
 namespace givm::detail
 {
-    template<bool Fixed>
+    struct support_state_modification_data
+    {
+        relative_player player;
+        definition_id<definition_category::support> definition;
+        std::int64_t count;
+        std::int64_t round_usages;
+    };
+
+    template<bool Fixed, bool IgnoreLimit>
     inline execution_state execute_support_state_modification(
         const definition_library& library, unrestricted_table& table,
         execution_context& context, random_fn& random)
@@ -24,14 +34,14 @@ namespace givm::detail
         modify_support_state_input input;
         if constexpr(Fixed)
         {
-            const auto& command = context.instruction_data<1, modify_support_state>(library);
+            const auto& command = context.instruction_data<1, support_state_modification_data>(library);
             const auto player = command.player == relative_player::self
                 ? table.state().self_player.get() : other_player(table.state().self_player.get());
 #ifndef NDEBUG
-            debug_validate_required_entity(table, player, command.definition.get<definition_category::support>(), "modify_support_state", "support");
+            debug_validate_required_entity(table, player, command.definition, "modify_support_state", "support");
 #endif
-            input = { require_support(table, player, command.definition.get<definition_category::support>()), command.count, command.round_usages };
-            context.advance(instruction_extent<1, modify_support_state>);
+            input = { require_support(table, player, command.definition), command.count, command.round_usages };
+            context.advance(instruction_extent<1, support_state_modification_data>);
         }
         else
         {
@@ -47,7 +57,15 @@ namespace givm::detail
         GIVM_ASSERT(valid);
         [[assume(valid)]];
         const auto current = table[input.support].state();
-        const auto limit = library[table[input.support].definition_id()].query(support_state_limit{});
+        support_state limit{
+            std::numeric_limits<std::uint32_t>::max(), std::numeric_limits<std::uint32_t>::max()
+        };
+        if constexpr(not IgnoreLimit)
+        {
+            limit = library[table[input.support].definition_id()].query(support_state_limit{});
+            limit.count = std::max(current.count, limit.count);
+            limit.round_usages = std::max(current.round_usages, limit.round_usages);
+        }
         const auto add_saturated = [](std::uint32_t value, std::int64_t delta, std::uint32_t maximum)
         {
             const auto previous = static_cast<std::int64_t>(value);
@@ -68,12 +86,16 @@ namespace givm::detail
     {
         if(command.definition)
         {
-            writer.write(execute_fn{ execute_support_state_modification<true> });
-            writer.write(command);
+            writer.write(command.ignore_limit
+                ? execute_fn{ execute_support_state_modification<true, true> }
+                : execute_fn{ execute_support_state_modification<true, false> });
+            writer.write(support_state_modification_data{
+                command.player, command.definition.get<definition_category::support>(), command.count, command.round_usages });
         }
         else
-            writer.write(execute_fn{ execute_support_state_modification<false> });
-
+            writer.write(command.ignore_limit
+                ? execute_fn{ execute_support_state_modification<false, true> }
+                : execute_fn{ execute_support_state_modification<false, false> });
     }
 }
 

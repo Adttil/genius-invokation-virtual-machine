@@ -24,13 +24,11 @@
 
 ## 添加、替换与移除附件
 
-默认构造的 `add_attachment{}` 消费响应明确提交的 `add_attachment_input`，由输入提供目标、定义和初始状态。显式提供 `definition` 时使用固定参数，不消费输入，在执行时定位 `player` 指定一方的出战角色，再进入相同结算阶段。两种方式的初始状态都逐字段限制到定义上限，参数来源在编译时确定，不读取原响应事件。装备类别由 attachment 定义的 `weapon`、`artifact`、`talent`、`technique` 标签决定，这些类别标签互斥；没有类别标签时是普通附件。
+默认构造的 `add_attachment{}` 消费响应明确提交的 `add_attachment_input`，由输入提供目标、定义和初始状态。显式提供 `definition` 时使用固定参数，不消费输入，在执行时定位 `player` 指定一方的出战角色，再进入相同结算阶段。两种方式的初始状态默认逐字段限制到定义上限，参数来源在编译时确定，不读取原响应事件。装备类别由 attachment 定义的 `weapon`、`artifact`、`talent`、`technique` 标签决定，这些类别标签互斥；没有类别标签时是普通附件。
 
-普通附件独立追加。同类装备已有占用者时，先删除旧实体，再采样并完成 `attachment_removed`；最后创建新装备，不发送添加完成事件。删除只标记失效，保留旧信息，并清除仍指向自身的装备索引。
+普通附件独立追加。同类装备已有占用者时，先标记旧实体失效并登记离场通知，再创建新装备并登记 `attachment_added`。删除保留旧信息，并清除仍指向自身的装备索引。新装备排在现有附件之后。
 
-离场后响应可能安装其他装备，因此添加流程在恢复时重新读取该类别，直到无占用者才安装本次装备。`remove_attachment` 同样先删除再通知，只移除明确指定的实体，不追踪后续替代者。
-
-装备索引是角色数据中的固定数组，附件仍按加入顺序追加到原容器。附件数据只保存定义与失效标记、状态，不重复保存装备类别；添加时从定义库查询标签派生的类别，并更新角色的对应索引。删除时清除指向自身的装备索引；cleanup 按原顺序压缩附件，同时把装备索引从旧位置更新到新位置，不需要重新分类或访问定义库。公开的 `attachments()` 仍按加入顺序遍历；默认广播先通过角色装备接口访问武器、圣遗物、天赋、特技，再遍历非装备附件。类别来自定义标签，不对外提供独立的类别输入；特技主动行动机制尚未接入。
+装备索引是角色数据中的固定数组，附件仍按加入顺序追加到原容器。附件数据只保存定义与失效标记、状态，不重复保存装备类别；添加时从定义库查询标签派生的类别，并更新角色的对应索引。删除时清除指向自身的装备索引；cleanup 按原顺序压缩附件，同时把装备索引从旧位置更新到新位置，不需要重新分类或访问定义库。公开的 `attachments()` 和默认广播都按加入顺序遍历附件，包括装备。
 
 定义库仅用固定 `array` 保存装备类别标签的 ID，查询分类时读取定义已有的标签位，不再为每个 attachment 定义保存一份分类缓存。数组长度取 `equipment_type::none` 的底层值；有效类别从零开始连续编号，`none` 放在最后。角色视图使用 `has(type)` 与 `get(type)` 访问指定类别，普通附属实体不适用这两个接口。
 
@@ -46,13 +44,13 @@ table 内部的角色 handle 保留两个添加重载：`add(definition, state)`
 | `generate_combat_status` | `generate_combat_status_input` | `this_combat_status_regenerate` |
 | `attach` | `attach_input` | `this_attachment_reapply` |
 
-`add_summon`、`add_combat_status` 和 `add_attachment` 直接添加，不进行同定义实体判断，避免重复生成响应中的追加再次进入生成处理。新建实体没有全场的添加完成通知；只有重复生成和自身状态变化使用定向通知，离场后按类别全场广播 `summon_removed`、`combat_status_removed` 或 `attachment_removed`。
+`add_summon`、`add_combat_status` 和 `add_attachment` 直接添加，不进行同定义实体判断，避免重复生成响应中的追加再次进入生成处理。创建附件时登记 `attachment_added`。重复生成和自身状态变化使用定向通知，离场后按类别全场广播 `summon_removed`、`combat_status_removed` 或 `attachment_removed`。
 
 ### 状态上限与生成参数
 
-三类定义分别通过 `summon_state_limit`、`combat_status_state_limit` 和 `attachment_state_limit` 提供各字段上限。查询在定义库编译时求值并保存，不再把查询结果解释为初始状态；缺少查询时每个字段的上限都是 `UINT32_MAX`。
+支援、召唤物、出战状态和附件分别通过 `support_state_limit`、`summon_state_limit`、`combat_status_state_limit` 和 `attachment_state_limit` 提供各字段上限。定义库编译时保存查询结果，缺少查询时各字段上限均为零。
 
-生成和直接添加命令都携带本次希望写入的 `state`，固定命令值和动态输入的两个字段均默认 `UINT32_MAX`。执行时逐字段取 `min(输入值, 定义上限)`，再创建或交给已有实体的重复生成响应。因此省略状态相当于采用各字段上限；显式提供较小值可以生成部分层数或次数。`UINT32_MAX` 是普通数值，没有“未指定”的哨兵含义，也不触发另一套初始化协议。
+生成和直接添加命令的固定参数与动态输入在省略整个 `state` 时均请求两个 `UINT32_MAX`。默认逐字段取 `min(请求值, 定义上限)` 后创建实体或交给重复生成响应。命令指定 `ignore_limit = true` 时直接使用请求值，此时省略整个 `state` 会保留两个 `UINT32_MAX`。显式的 `.state = {}` 会将两字段初始化为零。
 
 创建新召唤物允许裁剪后的 `usages` 为零，仍正常占用召唤区容量；创建时不执行耗尽离场。
 
@@ -60,15 +58,23 @@ table 内部的角色 handle 保留两个添加重载：`add(definition, state)`
 
 ## 状态修改与耗尽
 
-召唤物的 state 明确区分效果量 `value` 与可用次数 `usages`。状态修改没有自身通知。`set_summon_state` 仅写状态，不判耗尽离场；`modify_summon_state` 先完成整批状态写入，再按目标顺序处理仍有效、带 `remove_at_zero_usages` 标签且实时次数为零的目标，每次离场完成全局 `summon_removed` 广播后才继续。没有此标签的召唤物可保留零次数。
+召唤物的状态区分效果量 `value` 与可用次数 `usages`。状态修改没有自身通知。`set_summon_state` 仅写状态。`modify_summon_state` 按目标顺序逐个写入，若目标带有 `remove_at_zero_usages` 标签且写入后次数为零，则立即移除并登记离场通知。没有此标签的召唤物可保留零次数。
 
-`set_summon_state_input` 含逐项目标与状态的数组，`modify_summon_state_input` 含目标 ID 数组及公共增量，`remove_summon_input` 仅含目标 ID 数组。这些数组在 invoke 时复制。批量 remove 每次只移除当前一个目标，不统一标记离场，也不清次数；前面的响应已移除的后续目标跳过，新增实体不纳入本批。先 set 特定子集、再 remove 全体即可表达部分目标先归零的强制清除。
+`set_summon_state_input` 含逐项目标与状态的数组，`modify_summon_state_input` 含目标 ID 数组及公共增量，`remove_summon_input` 仅含目标 ID 数组。这些数组在 invoke 时复制。批量移除按输入顺序移除目标并登记离场通知，保留离场时的次数。先 set 特定子集、再 remove 全体即可表达部分目标先归零的强制清除。
 
-attachment 与 combat_status 分别记录层数 `count` 和每回合剩余次数 `round_usages`。修改后仅向自身发送相应的 `state_changed`，由定义决定零层数时是否离场；回合次数的重置同样由定义响应回合事件后提交修改命令，执行器不统一重置。
+支援、出战状态和附件记录层数 `count` 和每回合剩余次数 `round_usages`。次数重置由定义响应回合事件后提交修改命令，执行器不统一重置。
 
-`set_*_state` 以绝对值覆盖状态，逐字段限制到定义上限。`modify_*_state` 接受 `std::int64_t` 增量：召唤物为 `value`、`usages`，两类状态为 `count`、`round_usages`。动态输入分别为 `modify_summon_state_input`、`modify_combat_status_state_input` 和 `modify_attachment_state_input`。相对修改在命令实际执行时读取当前值，再把数学上的“当前值 + 增量”饱和到 `[0, 定义上限]`，避免无符号下溢或加法溢出；零增量保留相应字段。扣层和次数消耗统一用负增量表达，不再提供专用的出战状态扣层命令。
+`set_*_state` 提交完整状态，`modify_*_state` 提交各字段的 `std::int64_t` 增量。写入时逐字段取上界 `max(当前值, 定义上限)`，允许保留超限值。命令指定 `ignore_limit = true` 时改用 `UINT32_MAX`。赋值取请求值和上界的较小者，增量修改将当前值与增量的和饱和到零与上界之间。
 
-支援和两类状态的定向通知不收集全场实体，只调用一个 handle。子程序返回后修改命令才结束；实体可能已经被响应删除，因此收尾不继续读取实体。通知的旧值和新值属于本次写入的快照。直接 table state 赋值只属于存储操作，通知由领域命令执行。
+支援、出战状态和附件写入后将自身通知加入混合队列，结算时只交给原实体，原实体已离场则跳过。事件保存单次写入前后的快照，响应时实体的实际状态可能已再次改变。定义可以在响应中决定零层数时是否离场。直接写牌桌数据不产生通知。
+
+### 按结算时的牌桌扣除生命之契
+
+以仆人天赋的减伤为例。被动技能在 `damage_effect` 响应中检查所受伤害和生命之契，减伤后用 `modify_attachment_state{ .ignore_limit = true }` 将天赋的内部计数加一。天赋的计数上限默认为零，普通创建时从零开始。
+
+天赋收到 `this_attachment_state_change` 时，根据事件的 `current.count > previous.count` 识别本次增加，再从佩戴者的有效附件中查找此刻的生命之契，找到才扣一层。每次增加独立处理。后续命中可能已经改过天赋的实时计数，期间也可能换过出战角色，因此这里以事件快照判断计数变化，以佩戴者定位生命之契。
+
+例如初始有一层契，风瓶两段都触发减伤。第一段消耗旧契后，血偿勒令重新附属两层契，新契排在天赋之后。第二段的通知找到新契并扣除一层，最终剩一层。若期间没有重新附属，第二次扣除直接跳过。
 
 ## 响应快照与执行前提
 

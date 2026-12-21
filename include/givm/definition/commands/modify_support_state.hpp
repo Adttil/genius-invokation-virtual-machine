@@ -56,6 +56,7 @@ namespace givm
         optional_definition_id<definition_category::support> definition{};
         std::int64_t count{};
         std::int64_t round_usages{};
+        bool ignore_limit = false;
     };
 }
 

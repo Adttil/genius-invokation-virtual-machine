@@ -32,6 +32,7 @@ namespace
         std::size_t target_index = 0;
         std::int64_t count = 0;
         std::int64_t round_usages = 0;
+        bool ignore_limit = false;
     };
     struct support_log
     {
@@ -107,14 +108,16 @@ namespace
                 switch(action.kind)
                 {
                 case operation::add:
-                    result.actions.push_back(context.add_normal_effect(std::tuple{ givm::add_support{ player, definition, action.state } }));
+                    result.actions.push_back(context.add_normal_effect(std::tuple{
+                        givm::add_support{ player, definition, action.state, action.ignore_limit } }));
                     break;
                 case operation::set:
-                    result.actions.push_back(context.add_normal_effect(std::tuple{ givm::set_support_state{ player, definition, action.state } }));
+                    result.actions.push_back(context.add_normal_effect(std::tuple{
+                        givm::set_support_state{ player, definition, action.state, action.ignore_limit } }));
                     break;
                 case operation::modify:
                     result.actions.push_back(context.add_normal_effect(std::tuple{
-                        givm::modify_support_state{ player, definition, action.count, action.round_usages } }));
+                        givm::modify_support_state{ player, definition, action.count, action.round_usages, action.ignore_limit } }));
                     break;
                 case operation::remove:
                     result.actions.push_back(context.add_normal_effect(std::tuple{ givm::remove_support{ player, definition } }));
@@ -244,6 +247,23 @@ namespace
     }
 }
 
+TEST_CASE("support limits default to zero while addition requests the full state", "[support][state-limit]")
+{
+    const givm::test::named_definition_source<givm::definition_category::support> source{ "DefaultSupport" };
+    const auto [library, ids] = givm::test::compile_definitions(source);
+    const auto limit = library.query(ids.get_id<givm::definition_category::support>(source.name()), givm::support_state_limit{});
+    CHECK(limit.count == 0);
+    CHECK(limit.round_usages == 0);
+    for(const auto state : { givm::add_support{}.state, givm::add_support_input{}.state })
+    {
+        CHECK(state.count == std::numeric_limits<std::uint32_t>::max());
+        CHECK(state.round_usages == std::numeric_limits<std::uint32_t>::max());
+    }
+    CHECK_FALSE(givm::add_support{}.ignore_limit);
+    CHECK_FALSE(givm::set_support_state{}.ignore_limit);
+    CHECK_FALSE(givm::modify_support_state{}.ignore_limit);
+}
+
 TEST_CASE("support capacity counts duplicate definitions and removal releases a place", "[support][entity-generation]")
 {
     support_log log;
@@ -316,6 +336,32 @@ TEST_CASE("support state changes preserve packed dice and saturate without delet
     CHECK(table[supports[1 - target_index]].state().count == 7);
     CHECK(log.removed.empty());
     CHECK(log.limit_queries == 2);
+}
+
+TEST_CASE("support state limits preserve excess and can be bypassed per command", "[support][entity-state][state-limit]")
+{
+    support_log log;
+    log.dynamic = GENERATE(false, true);
+    const auto mode = GENERATE(givm::compile_mode::normal, givm::compile_mode::observed);
+    log.actions = {
+        { .kind = operation::add, .state = { 300, 7 }, .ignore_limit = true },
+        { operation::set, { 310, 6 } },
+        { .kind = operation::modify, .count = -1, .round_usages = 1 },
+        { .kind = operation::set, .state = { 320, 9 }, .ignore_limit = true },
+        { .kind = operation::modify, .count = 2, .round_usages = 1, .ignore_limit = true },
+        { .kind = operation::modify, .count = std::numeric_limits<std::int64_t>::max(),
+            .round_usages = std::numeric_limits<std::int64_t>::min(), .ignore_limit = true }
+    };
+    const auto [library, ids] = compile_scenario(log, mode);
+    givm::table table{ { .self_player = givm::player_id{ 0 } }, { .active_character = givm::character_id{ givm::player_id{ 0 }, 0 } },
+        { .active_character = givm::character_id{ givm::player_id{ 1 }, 0 } } };
+    load_scenario(table, library, ids);
+    givm_test::executor_driver executor;
+    executor.start(library, table);
+    REQUIRE(advance(executor, library, table) == givm::execution_state::finished);
+    CHECK(log.previous == std::vector<values>{ { 300, 7 }, { 300, 6 }, { 299, 6 }, { 320, 9 }, { 322, 10 } });
+    CHECK(log.current == std::vector<values>{ { 300, 6 }, { 299, 6 }, { 320, 9 }, { 322, 10 },
+        { std::numeric_limits<std::uint32_t>::max(), 0 } });
 }
 
 TEST_CASE("support cards select a replacement only when full and wait for its removal programs", "[support][play_card]")

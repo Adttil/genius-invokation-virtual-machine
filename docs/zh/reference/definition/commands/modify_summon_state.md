@@ -47,11 +47,11 @@ struct modify_summon_state
 
 例如当前值为 3、定义上限为 2，普通模式增加 1 仍为 3，减少 1 得到 2；忽略上限时增加 1 得到 4。
 
-全部目标完成状态写入之后，按输入顺序处理耗尽离场：若目标仍有效、定义具有 `remove_at_zero_usages` 标签且其当前 `usages == 0`，则移除并广播 [summon_removed](../events/summon_removed.md)，完整结算该通知后再处理下一项。标签可通过 [`definition_library::remove_at_zero_usages`](../../executor/definition_library/remove_at_zero_usages.md) 查询。
+按目标顺序逐个修改状态。若写入后 `usages == 0` 且定义具有 `remove_at_zero_usages` 标签，立即移除该召唤物并登记离场通知。标签可通过 [`definition_library::remove_at_zero_usages`](../../executor/definition_library/remove_at_zero_usages.md) 查询。
 
-没有该标签的召唤物可以保留零次数。后续目标若被前面的离场响应删除，则跳过；若被恢复为非零次数，则不因本批修改离场。新产生的召唤物不加入本批。召唤物不接收状态修改自身通知。
+没有该标签的召唤物可以保留零次数。召唤物不接收状态修改自身通知。离场通知在结算时处理，因此本批所有修改和移除都先于首个 [summon_removed](../events/summon_removed.md) 响应。
 
-例如 `modify_summon_state_input{ .summons = targets, .usages = -1 }` 会先对列表中所有目标各扣除一次，再逐个处理符合条件的离场；`value` 默认保持不变。
+例如 `modify_summon_state_input{ .summons = targets, .usages = -1 }` 对每个目标扣除一次可用次数，`value` 默认保持不变。
 
 ## 编译检查
 

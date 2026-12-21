@@ -119,7 +119,13 @@ static Q::result_t query(const definition_type& definition, const Q& parameters)
 
 卡牌可通过 [`card_equipment_target_validation`](queries/card_equipment_target_validation.md) 回答能否装备给指定角色，缺省为 `false`。该查询与完整的用牌目标检查分开；用于减费时仍须保证整张牌的报价不依赖尚未确定的目标，包含支付时的消耗对象。允许重复角色并不放宽此前提，具体兼容边界见 [`cost_of_card`](events/cost_of_card.md)。
 
-支援、召唤物、出战状态和角色附属实体分别通过 [`support_state_limit`](queries/support_state_limit.md)、[`summon_state_limit`](queries/summon_state_limit.md)、[`combat_status_state_limit`](queries/combat_status_state_limit.md)、[`attachment_state_limit`](queries/attachment_state_limit.md) 提供各状态字段的上限，并在编译定义库时缓存。生成和直接添加命令的 `state` 成员默认将各字段设为 `UINT32_MAX`，执行时与显式输入一样按上限裁剪；显式的 `state{}` 仍将各字段初始化为零。召唤、生成和附属请求在实际执行时决定创建新实体，或通知首个已有同定义实体；支援则直接添加独立实体。重复请求仍使用普通 `handle` 接口。支援、出战状态与角色附属的状态修改会通知自身；召唤物不提供状态修改自身通知，`modify_summon_state` 通过 `remove_at_zero_usages` 标签处理耗尽离场，`set_summon_state` 仅写入状态。
+支援、召唤物、出战状态和角色附属实体分别通过 [`support_state_limit`](queries/support_state_limit.md)、[`summon_state_limit`](queries/summon_state_limit.md)、[`combat_status_state_limit`](queries/combat_status_state_limit.md)、[`attachment_state_limit`](queries/attachment_state_limit.md) 提供各状态字段的上限，并在编译定义库时缓存。缺少相应查询时，两个字段的上限均为零。
+
+生成和直接添加命令省略整个 `state` 时，各字段均请求 `UINT32_MAX`，默认裁剪到定义上限。显式的 `.state = {}` 将各字段初始化为零。命令设置 `ignore_limit = true` 时直接采用请求值。召唤、生成出战状态和附属请求在有同定义实体时将处理后的值交给首个匹配实体的 `handle`，由它决定如何更新状态。支援直接添加独立实体。
+
+定义可以把上限为零的字段用于内部计数，通过设置或修改状态命令的 `ignore_limit` 选项写入。上层可约定默认只显示上限非零的字段。此约定不限制 `state()` 的读取。
+
+支援、出战状态与角色附属实体在写入状态后将自身通知加入混合队列，结算时响应。召唤物没有状态修改自身通知。`modify_summon_state` 通过 `remove_at_zero_usages` 标签处理耗尽离场，`set_summon_state` 仅写入状态。
 
 角色初始技能通过有参查询 [`character_initial_skill`](queries/character_initial_skill.md) 按索引逐个取得，首次返回空 ID 时结束。定义源自行决定如何产生和保存这些结果，不要求使用特定容器。
 

@@ -21,6 +21,7 @@ struct add_support
         std::numeric_limits<std::uint32_t>::max(),
         std::numeric_limits<std::uint32_t>::max()
     };
+    bool ignore_limit = false;
 };
 ```
 
@@ -40,13 +41,15 @@ struct add_support
 
 ## 结算
 
-执行时读取 [support_state_limit](../queries/support_state_limit.md)，将提供的 `state` 各字段分别裁剪至对应上限。`state` 省略时，两个字段均为 `UINT32_MAX`，经同样的裁剪后得到该定义的上限；显式指定较小的值可以创建较少层数或次数的实体。
+`ignore_limit` 由命令指定，对固定和动态模式均生效。默认将 `state` 的每个字段裁剪至 [support_state_limit](../queries/support_state_limit.md) 给出的对应上限。设为 `true` 时，直接使用请求的状态。
+
+省略整个 `state` 时，两个字段均请求 `UINT32_MAX`。默认裁剪后得到定义上限。若启用 `ignore_limit`，两个字段都会保留 `UINT32_MAX`，请按需显式指定初值。
 
 目标玩家的有效支援数量小于其当前 [`player_state::support_limit`](../../table/player_state.md) 时，创建独立实体。同定义实体的存在不改变本次操作，不会刷新旧实体或向其发送重复添加通知。
 
 达到或超过上限时，不创建实体，也不移除已有支援或广播 [`support_removed`](../events/support_removed.md)。容量在本命令实际执行时判断；已移除支援不占容量，上限默认 4。
 
-手打支援牌需要替换旧支援时，由牌定义先执行 [`remove_support`](remove_support.md)，再执行本命令。旧支援的离场广播及响应程序全部完成后才尝试添加；若空位已被其他效果占满，添加同样无效。通过其他效果生成支援时，直接使用本命令即可。
+手打支援牌需要替换旧支援时，由牌定义先执行 [`remove_support`](remove_support.md)，再执行本命令。旧支援移除后立即腾出空位，离场通知到结算时才处理。通过其他效果生成支援时，直接使用本命令即可。
 
 显式指定 `.state = {}` 时，两个字段均为零；部分初始化 `state` 时，省略的字段也会初始化为零。
 

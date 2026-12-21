@@ -56,6 +56,7 @@ namespace givm
         relative_player player = relative_player::self;
         optional_definition_id<definition_category::combat_status> definition{};
         combat_status_state state{ std::numeric_limits<std::uint32_t>::max(), std::numeric_limits<std::uint32_t>::max() };
+        bool ignore_limit = false;
     };
 }
 

@@ -4,7 +4,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 
 #include "events.hpp"
 
@@ -140,22 +139,22 @@ namespace givm
 
     constexpr summon_state query_default(const summon_state_limit&) noexcept
     {
-        return { std::numeric_limits<std::uint32_t>::max(), std::numeric_limits<std::uint32_t>::max() };
+        return {};
     }
 
     constexpr support_state query_default(const support_state_limit&) noexcept
     {
-        return { std::numeric_limits<std::uint32_t>::max(), std::numeric_limits<std::uint32_t>::max() };
+        return {};
     }
 
     constexpr combat_status_state query_default(const combat_status_state_limit&) noexcept
     {
-        return { std::numeric_limits<std::uint32_t>::max(), std::numeric_limits<std::uint32_t>::max() };
+        return {};
     }
 
     constexpr attachment_state query_default(const attachment_state_limit&) noexcept
     {
-        return { std::numeric_limits<std::uint32_t>::max(), std::numeric_limits<std::uint32_t>::max() };
+        return {};
     }
 
     constexpr optional_definition_id<definition_category::skill> query_default(const character_initial_skill&) noexcept

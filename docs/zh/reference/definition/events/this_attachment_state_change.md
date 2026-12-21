@@ -4,7 +4,7 @@
 
 定义于头文件 `<givm/definition.hpp>`
 
-角色附属实体的状态修改后的自身通知。设置和按增量修改状态都会在写入后通知该实体；响应读取牌桌时已经能看到新状态，返回的程序在修改命令结束前完成。
+角色附属实体收到的自身状态修改通知。[set_attachment_state](../commands/set_attachment_state.md) 和 [modify_attachment_state](../commands/modify_attachment_state.md) 写入状态后，将通知加入混合队列。结算时仅交给原实体。若它已离场，则跳过通知。
 
 ```cpp
 struct this_attachment_state_change
@@ -20,6 +20,8 @@ struct this_attachment_state_change
 | 名称 | 类型 | 说明 |
 | --- | --- | --- |
 | `previous` | `const attachment_state` | 本次修改前的状态 |
-| `current` | `const attachment_state` | 本次修改并裁剪后的状态 |
+| `current` | `const attachment_state` | 本次实际写入的状态 |
+
+`previous` 和 `current` 记录这一次写入前后的状态。响应时若要读取此刻的状态，请使用实体的 `state()`，它可能已被后续命令修改。
 
 层数或本回合次数为零时，定义可返回移除自身的程序，也可保留实体。每回合次数重置由定义响应适当的回合事件完成。

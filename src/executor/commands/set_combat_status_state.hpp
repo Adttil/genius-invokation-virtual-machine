@@ -16,13 +16,6 @@
 
 namespace givm::detail
 {
-    struct combat_status_state_change_data
-    {
-        relative_player player;
-        definition_id<definition_category::combat_status> definition;
-        combat_status_state state;
-    };
-
     inline execution_state change_combat_status_state(
         const definition_library& library, unrestricted_table& table,
         execution_context& context, random_fn& random, const set_combat_status_state_input& input)

@@ -82,6 +82,10 @@ namespace
         {
             return { log, context.add_preview_effect(std::tuple{ givm::modify_attachment_state{} }) };
         }
+        static constexpr givm::attachment_state query(const definition_type&, const givm::attachment_state_limit&)
+        {
+            return { .round_usages = 1 };
+        }
         static givm::preview_effect handle(const definition_type& data,
             givm::cost_of_card& event, givm::handle_context<givm::attachment_view, givm::event_category::preview>& context)
         {

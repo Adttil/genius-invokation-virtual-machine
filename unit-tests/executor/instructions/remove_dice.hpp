@@ -105,6 +105,10 @@ namespace
         collection_log* log;
 
         constexpr std::string_view name() const { return "DiceCollector"; }
+        static constexpr givm::support_state query(const definition_type&, const givm::support_state_limit&)
+        {
+            return { .count = 1 };
+        }
         definition_type compile(givm::definition_compile_context& context) const
         {
             return { log, context.add_normal_effect(std::tuple{ givm::remove_dice{}, givm::set_support_state{} }) };

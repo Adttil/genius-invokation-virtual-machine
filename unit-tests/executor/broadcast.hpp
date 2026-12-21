@@ -451,7 +451,7 @@ TEST_CASE("consecutive broadcasts mix missing empty and parameterized response p
     CHECK(execution.view_in<givm::execution_state::finished>().result() == givm::game_result::both_loss);
 }
 
-TEST_CASE("global broadcasts follow acting player cyclic character and equipment order", "[broadcast][order]")
+TEST_CASE("global broadcasts follow acting player, cyclic character and attachment insertion order", "[broadcast][order]")
 {
     const auto mode = GENERATE(givm::compile_mode::normal, givm::compile_mode::observed);
     std::vector<std::string> log;
@@ -493,11 +493,11 @@ TEST_CASE("global broadcasts follow acting player cyclic character and equipment
         }
     };
     const std::vector<std::string> first{
-        "0:Skill:1", "0:Weapon:1", "0:Artifact:1", "0:Talent:1", "0:Technique:1", "0:OrdinaryA:1", "0:OrdinaryB:1",
+        "0:Skill:1", "0:OrdinaryA:1", "0:Talent:1", "0:Weapon:1", "0:Technique:1", "0:OrdinaryB:1", "0:Artifact:1",
         "0:CombatStatus", "0:Skill:2", "0:Skill:0", "0:Summon", "0:hand:0", "0:deck:0", "0:deck:1"
     };
     const std::vector<std::string> second{
-        "1:Skill:2", "1:Weapon:2", "1:Artifact:2", "1:Talent:2", "1:Technique:2", "1:OrdinaryA:2", "1:OrdinaryB:2",
+        "1:Skill:2", "1:OrdinaryA:2", "1:Talent:2", "1:Weapon:2", "1:Technique:2", "1:OrdinaryB:2", "1:Artifact:2",
         "1:CombatStatus", "1:Skill:0", "1:Skill:1", "1:Summon", "1:hand:0", "1:deck:0", "1:deck:1"
     };
     auto expected = first;

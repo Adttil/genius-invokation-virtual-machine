@@ -40,6 +40,10 @@ namespace
                 context.add_normal_effect(std::tuple{ givm::replace_cards{ .player = givm::player_id{ 0 } } }),
                 context.add_preview_effect(std::tuple{ givm::modify_attachment_state{} }) };
         }
+        static constexpr givm::attachment_state query(const definition_type&, const givm::attachment_state_limit&)
+        {
+            return { .count = 2 };
+        }
         static givm::action_cost_requirement query(const definition_type&, const givm::technique_initial_cost&)
         {
             return { .dice_requirement = { .any = 2 }, .energy = 1 };

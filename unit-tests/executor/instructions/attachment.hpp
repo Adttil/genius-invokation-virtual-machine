@@ -50,6 +50,10 @@ namespace
         std::string_view name() const { return source_name; }
         const auto& tags() const { return source_tags; }
         definition_type compile(givm::definition_compile_context&) const { return { log, source_name }; }
+        static givm::attachment_state query(const definition_type&, const givm::attachment_state_limit&)
+        {
+            return { .count = UINT32_MAX };
+        }
         static givm::normal_effect handle(const definition_type& data, givm::before_action&, givm::handle_context<givm::attachment_view>&, std::uint32_t = 0)
         {
             data.log->responders.emplace_back(data.name);
@@ -351,7 +355,7 @@ TEST_CASE("equipment cards validate targets and resume replacement after the rem
     givm_test::executor_driver execution;
     execution.start(library, table);
     REQUIRE(givm_test::is_action_selection(advance(execution, library, table)));
-    const std::vector<std::string> initial_order{ "Weapon", "Artifact", "Talent", "Technique", "OrdinaryA", "OrdinaryB" };
+    const std::vector<std::string> initial_order{ "Weapon", "OrdinaryA", "Technique", "Talent", "OrdinaryB", "Artifact" };
     CHECK(log.responders == initial_order);
     const auto character = table[equipped_character];
     REQUIRE(character.has(givm::equipment_type::weapon));
@@ -395,7 +399,7 @@ TEST_CASE("equipment cards validate targets and resume replacement after the rem
         branch.submitted(branch.with_view<givm::execution_state::card_selection0, givm::execution_state::card_selection1>([&](auto view) -> decltype(auto) { return view.select(library, branch_table, zero_random, {}); }));
         REQUIRE(givm_test::is_action_selection(advance(branch, library, branch_table)));
         CHECK(log.events == std::vector<std::string>{ "left:7" });
-        CHECK(log.responders == std::vector<std::string>{ "NewWeapon", "Artifact", "Talent", "Technique", "OrdinaryA", "OrdinaryB" });
+        CHECK(log.responders == std::vector<std::string>{ "OrdinaryA", "Technique", "Talent", "OrdinaryB", "Artifact", "NewWeapon" });
         CHECK_FALSE(branch_table[old_weapon].is_valid());
         CHECK(branch_table[old_weapon].definition_id() == ids.get_id<givm::definition_category::attachment>("Weapon"));
         CHECK(branch_table[old_weapon].state().count == 7);
@@ -495,7 +499,7 @@ TEST_CASE("a non-card response supplies multiple attachment inputs and removes o
         }, std::tuple{}, givm::test::with_passive_skill(dynamic_attachment_character_source{ &log }),
         givm::test::initialized_character_source{ "LowerHealth", { .max_health = 10, .health = 3 } },
         givm::test::initialized_character_source{ "HigherHealth", { .max_health = 10, .health = 9 } },
-        givm::test::named_definition_source<givm::definition_category::attachment>{ "DynamicAttachment" },
+        attachment_source{ &equipment_log, "DynamicAttachment" },
         attachment_source{ &equipment_log, "DynamicWeapon", { "weapon", "sword" } });
     givm::table table{ { .self_player = givm::player_id{ 0 } }, { .active_character = givm::character_id{ givm::player_id{ 0 }, 0 } },
         { .active_character = givm::character_id{ givm::player_id{ 1 }, 0 } } };

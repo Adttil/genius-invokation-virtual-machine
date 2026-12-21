@@ -19,6 +19,7 @@ struct modify_support_state
     optional_definition_id<givm::definition_category::support> definition{};
     std::int64_t count{};
     std::int64_t round_usages{};
+    bool ignore_limit = false;
 };
 ```
 
@@ -36,13 +37,17 @@ struct modify_support_state
 
 `player` 沿用 [relative_player](relative_player.md) 的含义，相对于当前效果的本方。动态输入直接指定要操作的有效实体。
 
+`ignore_limit` 由命令指定，对固定和动态模式均生效。
+
 ## 结算
 
-执行到命令时，分别读取目标各字段的当前值，加上对应的有符号增量，再将结果限制在零与 [support_state_limit](../queries/support_state_limit.md) 对应字段之间。负增量表示消耗，正增量表示增加；`INT64_MIN`、`INT64_MAX` 也按这一规则处理，不发生算术回绕。
+执行到命令时，分别读取目标各字段的当前值 `v`，加上对应的有符号增量 `delta`。`ignore_limit == false` 时，结果限制在零与 `max(v, L)` 之间，其中 `L` 是 [support_state_limit](../queries/support_state_limit.md) 对应字段的默认上限。已经超限的字段不会继续增加，也不会因上限裁剪而减少。负增量正常扣除，零增量保持原值。
 
-先写入新状态，再仅向被修改的实体发送 [this_support_state_change](../events/this_support_state_change.md)。层数或本回合次数为零时是否离场，由定义在此响应中决定。
+`ignore_limit == true` 时忽略定义上限，结果仅限制在零与 `UINT32_MAX` 之间。两种模式均支持 `INT64_MIN`、`INT64_MAX`，不发生算术回绕。
 
-通知包含修改前和裁剪后的状态；返回的响应程序完整结算后才继续下一条命令。
+例如当前值为 3、定义上限为 2，普通模式增加 1 仍为 3，减少 1 得到 2。忽略上限时增加 1 得到 4。
+
+命令立即写入状态，并将 [this_support_state_change](../events/this_support_state_change.md) 加入混合队列。后续命令可直接读取新状态。结算时由原实体响应，层数或本回合次数归零时是否离场由定义决定。
 
 例如，动态输入 `modify_support_state_input{ .support = target, .round_usages = -1 }` 会在本命令实际执行时扣除一次可用次数；另一个字段的增量默认是零。
 

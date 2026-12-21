@@ -24,6 +24,6 @@ struct add_summon_input
 | --- | --- | --- |
 | `player` | `player_id` | 目标玩家 |
 | `definition` | `definition_id<givm::definition_category::summon>` | 本次使用的定义 |
-| `state` | `summon_state` | 本次请求的状态，各字段默认 `UINT32_MAX`；命令执行时裁剪至定义上限 |
+| `state` | `summon_state` | 本次请求的状态。省略整个成员时两个字段均为 `UINT32_MAX`。仅在命令的 `ignore_limit` 为 `false` 时按定义上限裁剪 |
 
 显式指定 `.state = {}` 时，两个字段均为零；部分初始化 `state` 时，省略的字段也会初始化为零。

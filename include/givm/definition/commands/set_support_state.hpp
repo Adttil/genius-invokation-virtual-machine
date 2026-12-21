@@ -54,6 +54,7 @@ namespace givm
         relative_player player = relative_player::self;
         optional_definition_id<definition_category::support> definition{};
         support_state state{};
+        bool ignore_limit = false;
     };
 }
 

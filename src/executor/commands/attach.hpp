@@ -15,6 +15,7 @@
 
 namespace givm::detail
 {
+    template<bool IgnoreLimit>
     inline std::optional<execution_state> prepare_attachment_application(
         const definition_library& library, unrestricted_table& table, execution_context& context,
         random_fn& random, attach_input input, execution_position reapplication_resume)
@@ -26,7 +27,8 @@ namespace givm::detail
         if(library.is_control(input.definition) && library.is_control_immune(std::as_const(table)[input.target]))
             return std::nullopt;
         const auto definition = library[input.definition];
-        input.state = clamp_attachment_state(input.state, definition.query(attachment_state_limit{}));
+        if constexpr(not IgnoreLimit)
+            input.state = clamp_attachment_state(input.state, definition.query(attachment_state_limit{}));
         for(const auto attachment : std::as_const(table)[input.target].attachments())
         {
             if(attachment.definition_id() != input.definition) continue;
@@ -49,7 +51,7 @@ namespace givm::detail
         return context.advance(response_extent<this_attachment_reapply>);
     }
 
-    template<bool Fixed>
+    template<bool Fixed, bool IgnoreLimit>
     execution_state execute_attachment_application(
         const definition_library& library, unrestricted_table& table,
         execution_context& context, random_fn& random)
@@ -57,14 +59,14 @@ namespace givm::detail
         attach_input input;
         if constexpr(Fixed)
         {
-            const auto& command = context.instruction_data<1, attach>(library);
+            const auto& command = context.instruction_data<1, attachment_addition_data>(library);
             const auto player = command.player == relative_player::self
                 ? table.state().self_player.get() : other_player(table.state().self_player.get());
 #ifndef NDEBUG
             debug_validate_active_character(table, player, "attach");
 #endif
-            input = { *table[player].state().active_character, command.definition.get<definition_category::attachment>(), command.state };
-            context.advance(instruction_extent<1, attach>);
+            input = { *table[player].state().active_character, command.definition, command.state };
+            context.advance(instruction_extent<1, attachment_addition_data>);
         }
         else
         {
@@ -72,7 +74,7 @@ namespace givm::detail
             context.stack().pop<attach_input>();
             context.enter_next();
         }
-        if(const auto state = prepare_attachment_application(library, table, context, random, input,
+        if(const auto state = prepare_attachment_application<IgnoreLimit>(library, table, context, random, input,
             context.position())) return *state;
         return context.advance(response_extent<this_attachment_reapply>);
     }
@@ -81,11 +83,16 @@ namespace givm::detail
     {
         if(command.definition)
         {
-            writer.write(execute_fn{ execute_attachment_application<true> });
-            writer.write(command);
+            writer.write(command.ignore_limit
+                ? execute_fn{ execute_attachment_application<true, true> }
+                : execute_fn{ execute_attachment_application<true, false> });
+            writer.write(attachment_addition_data{
+                command.player, command.definition.get<definition_category::attachment>(), command.state });
         }
         else
-            writer.write(execute_fn{ execute_attachment_application<false> });
+            writer.write(command.ignore_limit
+                ? execute_fn{ execute_attachment_application<false, true> }
+                : execute_fn{ execute_attachment_application<false, false> });
         compile_single_response<this_attachment_reapply, attachment_id>(writer, finish_attachment_reapplication);
     }
 }

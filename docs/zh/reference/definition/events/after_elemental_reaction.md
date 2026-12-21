@@ -6,6 +6,8 @@
 
 `source` 和 `flags` 保留引发反应的原始来源和该次命中的标志。直接附着时 `flags` 为空。`source_player()` 返回引发玩家，`reaction.slot()` 返回元素组合槽位。该槽位的实际定义可以按玩家映射替换。多种扩散和结晶分别保留自己的槽位。
 
+伤害在 `damage_preparation` 后、`damage_calculation` 前判定反应，直接附着在 `elemental_reaction_will_occur` 前判定。判定发生反应时即登记通知，等到结算点才广播。例如扩散冰元素引发超导时，先通知扩散，再通知超导。
+
 每次实际发生的反应只登记一次通知。同一槽位多次触发时逐次通知。同一目标的多段 [`after_damage`](after_damage.md) 可以共享反应槽位集合，这不会重复登记本事件。
 
 ## 示例

@@ -99,6 +99,10 @@ namespace
 
         transfer_log* log;
         std::string_view name() const { return "TransferController"; }
+        static constexpr givm::support_state query(const definition_type&, const givm::support_state_limit&)
+        {
+            return { .count = 2 };
+        }
         auto attachment_dependencies() const
         {
             return std::array<std::string_view, 3>{ "Moving", "Old", "Replacement" };
@@ -251,6 +255,18 @@ namespace
         FAIL("attachment transfer did not finish");
         return givm::execution_state::finished;
     }
+
+    struct retained_attachment_source
+    {
+        static constexpr auto category = givm::definition_category::attachment;
+        struct definition_type {};
+        std::string_view name() const { return "RetainedAttachment"; }
+        definition_type compile(givm::definition_compile_context&) const { return {}; }
+        static constexpr givm::attachment_state query(const definition_type&, const givm::attachment_state_limit&)
+        {
+            return { 10, 4 };
+        }
+    };
 
     struct zero_health_source
     {
@@ -458,7 +474,7 @@ TEST_CASE("fixed attachment state and removal commands retain a zero-health char
     const auto mode = GENERATE(givm::compile_mode::normal, givm::compile_mode::observed);
     std::vector<givm::attachment_id> removed;
     const zero_health_source controller{ &removed };
-    const givm_test::reaction_source<givm::definition_category::attachment> attachment{ "RetainedAttachment" };
+    const retained_attachment_source attachment;
     const givm::test::initialized_character_source zero_health{ "ZeroHealth", { .max_health = 10, .health = 0 } };
     const givm::test::initialized_character_source living;
     auto sources = givm_test::make_source_library();

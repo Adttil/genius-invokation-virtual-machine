@@ -21,6 +21,7 @@ struct add_attachment
         std::numeric_limits<std::uint32_t>::max(),
         std::numeric_limits<std::uint32_t>::max()
     };
+    bool ignore_limit = false;
 };
 ```
 
@@ -42,7 +43,9 @@ struct add_attachment
 
 若本次定义带 `control` 标签，且目标当前具有 `control_immunity` 附属，则忽略本次添加，不移除现有装备。保护不解除已有控制；相关查询见 [`definition_library::is_control_immune`](../../executor/definition_library/is_control_immune.md)。
 
-执行时读取 [attachment_state_limit](../queries/attachment_state_limit.md)，将提供的 `state` 各字段分别裁剪至对应上限。`state` 省略时，两个字段均为 `UINT32_MAX`，经同样的裁剪后得到该定义的上限；显式指定较小的值可以创建较少层数或次数的实体。
+`ignore_limit` 由命令指定，对固定和动态模式均生效。默认将 `state` 的每个字段裁剪至 [attachment_state_limit](../queries/attachment_state_limit.md) 给出的对应上限。设为 `true` 时，直接使用请求的状态。
+
+省略整个 `state` 时，两个字段均请求 `UINT32_MAX`。默认裁剪后得到定义上限。若启用 `ignore_limit`，两个字段都会保留 `UINT32_MAX`，请按需显式指定初值。
 
 直接创建独立实体，同定义实体的存在不改变本次操作。
 
@@ -54,7 +57,7 @@ attachment 定义的 `weapon`、`artifact`、`talent`、`technique` 标签分别
 
 同类装备至多保留一个。武器类型用 `sword`、`claymore`、`polearm`、`bow` 或 `catalyst` 标签表示，这些标签互斥；角色状态提供允许的武器类型掩码，实际用牌条件由卡牌定义决定。
 
-角色的 `attachments()` 按加入顺序遍历，包括装备。通常广播中，同一角色的附属实体依次按武器、圣遗物、天赋、特技、普通附属实体响应；普通附属实体保持加入顺序。
+角色的 `attachments()` 按加入顺序遍历，包括装备。通常广播对同一角色先采样技能，再按这个顺序采样有效的附属实体。替换装备或删除后重新添加的实体排在末尾。
 
 显式指定 `.state = {}` 时，两个字段均为零；部分初始化 `state` 时，省略的字段也会初始化为零。
 

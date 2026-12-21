@@ -138,10 +138,8 @@ namespace givm::detail
             if(not character || not character.state().alive)
                 return advance_target(library, table, context, random);
             const auto aura = character.state().aura;
-            optional_reaction_id reaction;
-            const auto reaction_slot = reaction_from_aura(aura, element_from_damage_type(event.type));
-            if(reaction_slot != elemental_reaction::none)
-                reaction = reaction_id{ other_player(event.target.player_id()), reaction_slot };
+            const auto reaction = reaction_driver::record(context, event.source, event.target,
+                element_from_damage_type(event.type), aura, element_application_cause::damage, event.flags);
             const auto position = get<0>(context.stack().top<damage_progress>()).instructions + damage_calculation_offset;
             prepare_broadcast(library, damage_calculation{ event.source, event.target, event.value,
                 event.multiplier_numerator, event.multiplier_denominator, event.type, event.flags, reaction, aura },
@@ -230,8 +228,7 @@ namespace givm::detail
             const auto hit = get<0>(get<1>(frames));
             return reaction_driver::start(library, table, context, random, hit.source, hit.target,
                 element_from_damage_type(hit.type), hit.reacted_aura, hit.reaction,
-                element_application_cause::damage, hit.flags, progress.instructions + damage_reaction_offset<Observed>,
-                progress.instructions + damage_finish_offset<Observed>);
+                element_application_cause::damage, hit.flags, progress.instructions + damage_reaction_offset<Observed>);
         }
 
         static execution_state finish(const definition_library& library, unrestricted_table& table,

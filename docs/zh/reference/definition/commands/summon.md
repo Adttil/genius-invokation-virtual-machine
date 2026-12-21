@@ -21,6 +21,7 @@ struct summon
         std::numeric_limits<std::uint32_t>::max(),
         std::numeric_limits<std::uint32_t>::max()
     };
+    bool ignore_limit = false;
 };
 ```
 
@@ -40,12 +41,14 @@ struct summon
 
 ## 结算
 
-执行时读取 [summon_state_limit](../queries/summon_state_limit.md)，将提供的 `state` 各字段分别裁剪至对应上限。`state` 省略时，两个字段均为 `UINT32_MAX`，经同样的裁剪后得到该定义的上限；显式指定较小的值可以创建效果量或可用次数较少的召唤物。
+`ignore_limit` 由命令指定，对固定和动态模式均生效。默认将 `state` 的每个字段裁剪至 [summon_state_limit](../queries/summon_state_limit.md) 给出的对应上限。设为 `true` 时，直接使用请求的状态。
+
+省略整个 `state` 时，两个字段均请求 `UINT32_MAX`。默认裁剪后得到定义上限。若启用 `ignore_limit`，两个字段都会保留 `UINT32_MAX`，请按需显式指定初值。
 
 在目标范围查找首个有效、定义 ID 相同的实体：
 
-- 没有匹配实体时，目标玩家的有效召唤物数量小于其当前 [`player_state::summon_limit`](../../table/player_state.md) 才使用裁剪后的状态创建实体。达到或超过上限时，本次请求不创建实体，也不移除已有召唤物或广播 [summon_removed](../events/summon_removed.md)。
-- 已有匹配实体时，仅向该实体发送 [this_summon_resummon](../events/this_summon_resummon.md)，携带本次裁剪后的状态；响应可从自身读取原有状态。即使召唤区已满或上限为零，仍会发送该事件。
+- 没有匹配实体时，目标玩家的有效召唤物数量小于其当前 [`player_state::summon_limit`](../../table/player_state.md) 才使用上述状态创建实体。达到或超过上限时，本次请求不创建实体，也不移除已有召唤物或广播 [summon_removed](../events/summon_removed.md)。
+- 已有匹配实体时，仅向该实体发送 [this_summon_resummon](../events/this_summon_resummon.md)，携带按本命令选项处理的请求状态。响应可从自身读取原有状态。即使召唤区已满或上限为零，仍会发送该事件。
 - 返回的响应程序完整结算后，本命令结束。未提供响应或返回空入口时，不再追加实体。多个同定义实体也只通知首个。
 
 创建新实体时，`usages` 可以为零，创建时不执行耗尽离场。

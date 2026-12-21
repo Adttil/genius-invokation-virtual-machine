@@ -17,12 +17,19 @@
 
 namespace givm::detail
 {
+    struct support_state_change_data
+    {
+        relative_player player;
+        definition_id<definition_category::support> definition;
+        support_state state;
+    };
+
     constexpr support_state clamp_support_state(support_state state, support_state limit) noexcept
     {
         return { std::min(state.count, limit.count), std::min(state.round_usages, limit.round_usages) };
     }
 
-    template<bool Fixed>
+    template<bool Fixed, bool IgnoreLimit>
     inline execution_state apply_support_addition(
         const definition_library& library, unrestricted_table& table,
         execution_context& context, random_fn&)
@@ -30,13 +37,13 @@ namespace givm::detail
         add_support_input input;
         if constexpr(Fixed)
         {
-            const auto& command = context.instruction_data<1, add_support>(library);
+            const auto& command = context.instruction_data<1, support_state_change_data>(library);
             input = {
                 .player = command.player == relative_player::self
                     ? table.state().self_player.get() : other_player(table.state().self_player.get()),
-                .definition = command.definition.get<definition_category::support>(), .state = command.state
+                .definition = command.definition, .state = command.state
             };
-            context.advance(instruction_extent<1, add_support>);
+            context.advance(instruction_extent<1, support_state_change_data>);
         }
         else
         {
@@ -58,7 +65,8 @@ namespace givm::detail
             if(--remaining_capacity == 0)
                 return continue_execution;
         }
-        input.state = clamp_support_state(input.state, library[input.definition].query(support_state_limit{}));
+        if constexpr(not IgnoreLimit)
+            input.state = clamp_support_state(input.state, library[input.definition].query(support_state_limit{}));
         table[input.player].add(input.definition, input.state);
         return continue_execution;
     }
@@ -67,11 +75,16 @@ namespace givm::detail
     {
         if(command.definition)
         {
-            writer.write(execute_fn{ apply_support_addition<true> });
-            writer.write(command);
+            writer.write(command.ignore_limit
+                ? execute_fn{ apply_support_addition<true, true> }
+                : execute_fn{ apply_support_addition<true, false> });
+            writer.write(support_state_change_data{
+                command.player, command.definition.get<definition_category::support>(), command.state });
         }
         else
-            writer.write(execute_fn{ apply_support_addition<false> });
+            writer.write(command.ignore_limit
+                ? execute_fn{ apply_support_addition<false, true> }
+                : execute_fn{ apply_support_addition<false, false> });
     }
 }
 

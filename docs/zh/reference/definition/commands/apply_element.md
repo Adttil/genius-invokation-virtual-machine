@@ -61,13 +61,13 @@ struct apply_element_error;
 
 ## 注意
 
-反应判定后先发出 [`elemental_reaction_will_occur`](../events/elemental_reaction_will_occur.md)。其 `new_aura` 已由选中反应定义预填，普通响应可直接修改最终附着；将 `cancel_default_effects` 设为 true 可取消反应定义的默认后续。写入附着后执行未取消的默认效果，反应事实及反应后通知始终保留。
+判定发生反应时先登记 [`after_elemental_reaction`](../events/after_elemental_reaction.md)，再立即广播 [`elemental_reaction_will_occur`](../events/elemental_reaction_will_occur.md)。其 `new_aura` 已由选中反应定义预填，普通响应可直接修改最终附着；将 `cancel_default_effects` 设为 true 可取消反应定义的默认后续。写入附着后执行未取消的默认效果，反应事实及反应后通知始终保留。
 
 独立附着默认使用 `element_application_cause::effect`，没有主伤害和反应加伤。随库提供的超导、感电和扩散仅在 `cause` 为 `damage` 时造成派生伤害。独立附着仍可引发反应并触发其他默认后续效果。来源玩家从原始 `source` 取得，反应定义表则使用目标对手的本局映射。
 
 默认结晶在反应目标的对方生成一点护盾，采用所选结晶反应定义声明依赖并按名称解析的出战状态定义；独立附着不产生结晶的 1 点反应加伤。随库提供的护盾重复生成时累加至两层，已有超出上限的层数不会因此降低。
 
-默认超载同样支持强制切换。反应判定及标签选择完成时，若目标是其所属玩家的出战角色，就登记该玩家；附着处理完成后，以该玩家当时的出战位置为起点，循环选择下一个存活角色，完成切换及其通知后再广播反应后通知。原目标后来死亡或中途换人不取消已登记的切换；若唯一存活角色已出战则不切换、不通知。观察模式也会报告实际切换产生的 `active_character_changed` 现场。
+默认超载在写入附着后检查目标是否仍为出战角色。若是，从该位置起循环选择下一名生命值大于零的存活角色并强制切换。找不到目标或当前出战角色免疫控制时跳过切换。切换产生的 `active_character_changed` 通知排在本次反应通知之后。观察模式另行报告切换现场。
 
 执行超载时，若当时的出战角色具有 `control_immunity` 附属，则取消此次切换，不产生通知或切人观察现场。该保护不撤销已完成的附着处理。
 

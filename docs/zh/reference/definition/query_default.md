@@ -28,10 +28,10 @@ constexpr bool query_default(const card_equipment_target_validation&) noexcept;
 | 查询 | 默认结果 |
 | --- | --- |
 | [`character_initial_state`](queries/character_initial_state.md) | `character_state{}`。 |
-| [`support_state_limit`](queries/support_state_limit.md) | `support_state`，两个字段均为 `UINT32_MAX`。 |
-| [`summon_state_limit`](queries/summon_state_limit.md) | `summon_state`，两个字段均为 `UINT32_MAX`。 |
-| [`combat_status_state_limit`](queries/combat_status_state_limit.md) | `combat_status_state`，两个字段均为 `UINT32_MAX`。 |
-| [`attachment_state_limit`](queries/attachment_state_limit.md) | `attachment_state`，两个字段均为 `UINT32_MAX`。 |
+| [`support_state_limit`](queries/support_state_limit.md) | `support_state{}`，两个字段均为零。 |
+| [`summon_state_limit`](queries/summon_state_limit.md) | `summon_state{}`，两个字段均为零。 |
+| [`combat_status_state_limit`](queries/combat_status_state_limit.md) | `combat_status_state{}`，两个字段均为零。 |
+| [`attachment_state_limit`](queries/attachment_state_limit.md) | `attachment_state{}`，两个字段均为零。 |
 | [`character_initial_skill`](queries/character_initial_skill.md) | 无效 ID，表示没有初始技能。 |
 | [`skill_initial_cost`](queries/skill_initial_cost.md) | 零骰子、零充能费用，行动速度为 `action_speed::combat`。 |
 | [`skill_target_validation`](queries/skill_target_validation.md) | `target_count() == 0` 时为 `valid_complete`，否则为 `invalid`。 |

@@ -18,6 +18,7 @@ struct set_support_state
     relative_player player = relative_player::self;
     optional_definition_id<givm::definition_category::support> definition{};
     support_state state{};
+    bool ignore_limit = false;
 };
 ```
 
@@ -35,13 +36,17 @@ struct set_support_state
 
 `player` 沿用 [relative_player](relative_player.md) 的含义，相对于当前效果的本方。动态输入直接指定要操作的有效实体。
 
+`ignore_limit` 由命令指定，对固定和动态模式均生效。
+
 ## 结算
 
-执行时读取 [support_state_limit](../queries/support_state_limit.md)，将提供的 `state` 各字段分别裁剪至对应上限。然后以裁剪结果替换目标的完整状态。`state{}` 的两个字段均为零。
+执行时逐字段写入新状态。`ignore_limit == false` 时，每个字段的结果为 `min(requested, max(v, L))`，其中 `requested` 是要求设置的值，`v` 是当前值，`L` 是 [support_state_limit](../queries/support_state_limit.md) 对应字段的默认上限。允许保留已有的超限值，也允许明确将它设为更小的值。
 
-先写入新状态，再仅向被修改的实体发送 [this_support_state_change](../events/this_support_state_change.md)。层数或本回合次数为零时是否离场，由定义在此响应中决定。
+`ignore_limit == true` 时直接采用提供的完整状态，不按定义上限裁剪。`state{}` 的两个字段均为零。
 
-通知包含修改前和裁剪后的状态；返回的响应程序完整结算后才继续下一条命令。
+例如当前值为 3、定义上限为 2，普通模式设置为 3 或 4 均得到 3，设置为 2 得到 2。
+
+命令立即写入状态，并将 [this_support_state_change](../events/this_support_state_change.md) 加入混合队列。后续命令可直接读取新状态。结算时由原实体响应，层数或本回合次数归零时是否离场由定义决定。
 
 ## 编译检查
 

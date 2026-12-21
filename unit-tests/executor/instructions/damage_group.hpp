@@ -481,8 +481,9 @@ TEST_CASE("reaction damage finishes before the next initial description", "[deal
     for(const auto& health : log.after_health) CHECK(health == std::vector<std::uint32_t>{ 8, 4, 9 });
 }
 
-TEST_CASE("swirled damage can expand another reaction inside the same group", "[deal_damage][group][reaction]")
+TEST_CASE("swirl is reported before the superconduct it triggers in the same segment", "[deal_damage][group][reaction]")
 {
+    const auto mode = GENERATE(givm::compile_mode::normal, givm::compile_mode::observed);
     group_log log;
     const auto observer = givm::test::with_passive_skill(group_source{ &log });
     const givm::test::initialized_character_source front{ "Front",
@@ -494,7 +495,7 @@ TEST_CASE("swirled damage can expand another reaction inside the same group", "[
     const std::array damages{ givm::deal_damage{
         .source = givm::relative_character_target{ givm::relative_player::self, 0 }, .target = givm::relative_character_target{ givm::relative_player::opponent, 0 }, .value = 1,
         .type = givm::damage_type::anemo } };
-    const auto [library, ids] = givm::test::compile_definitions_with_program(givm::compile_mode::normal,
+    const auto [library, ids] = givm::test::compile_definitions_with_program(mode,
         std::tuple{ damages[0], givm::settle{}, givm::end_game{ givm::game_result::both_loss } },
         std::tuple{}, observer, front, electro, empty);
     givm::table table{ { .self_player = givm::player_id{ 0 } },
@@ -506,10 +507,13 @@ TEST_CASE("swirled damage can expand another reaction inside the same group", "[
     givm_test::executor_driver executor;
     executor.start(library, table);
     zero_random random;
-    REQUIRE(givm_test::advance_selecting_first_alive(executor, library, table, random) == givm::execution_state::finished);
+    auto state = executor.advance(library, table, random);
+    while(state == givm::execution_state::health_reduced) state = executor.advance(library, table, random);
+    REQUIRE(state == givm::execution_state::finished);
     CHECK(targets_at(log, phase::effect) == std::vector<std::size_t>{ 0, 1, 2, 0, 2 });
     CHECK(targets_at(log, phase::after_damage) == std::vector<std::size_t>{ 0, 1, 2 });
-    CHECK(targets_at(log, phase::after_reaction) == std::vector<std::size_t>{ 1, 0 });
+    CHECK(log.reactions == std::vector{ givm::elemental_reaction::swirl_cryo, givm::elemental_reaction::superconduct });
+    CHECK(targets_at(log, phase::after_reaction) == std::vector<std::size_t>{ 0, 1 });
     for(const auto& health : log.after_health) CHECK(health == std::vector<std::uint32_t>{ 8, 8, 8 });
     CHECK(table[victim(2)].state().aura == givm::element_aura::cryo);
 }

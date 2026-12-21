@@ -70,6 +70,10 @@ namespace
                 context.add_normal_effect(givm::remove_attachment{}, givm::settle{}, givm::deal_damage{}),
                 context.add_normal_effect(givm::remove_attachment{}) };
         }
+        static constexpr givm::attachment_state query(const definition_type&, const givm::attachment_state_limit&)
+        {
+            return { .count = 3 };
+        }
         static givm::normal_effect handle(const definition_type& data,
             givm::this_action_replacement& event, givm::handle_context<givm::attachment_view>& context, std::uint32_t = 0)
         {

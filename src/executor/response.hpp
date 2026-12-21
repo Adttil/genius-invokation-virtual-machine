@@ -2,8 +2,6 @@
 #define GIVM_PRIVATE_EXECUTOR_RESPONSE_HPP
 
 #include <cstddef>
-#include <array>
-#include <algorithm>
 #include <span>
 #include <type_traits>
 #include <utility>
@@ -50,27 +48,9 @@ namespace givm::detail
         {
             if(not character || not character.state().alive) return;
             for(auto skill : character.skills())
-            {
                 append_broadcast_target<TEvent>(library, skill, targets);
-            }
-            std::array<std::size_t, static_cast<std::size_t>(equipment_type::none)> equipment{};
-            std::size_t equipment_count = 0;
-            for(std::size_t index = 0; index != equipment.size(); ++index)
-            {
-                const auto type = static_cast<equipment_type>(index);
-                if(character.has(type))
-                {
-                    const auto attachment = character.get(type);
-                    equipment[equipment_count++] = attachment.id().index();
-                    append_broadcast_target<TEvent>(library, attachment, targets);
-                }
-            }
             for(auto attachment : character.attachments())
-            {
-                const auto end = equipment.begin() + equipment_count;
-                if(std::find(equipment.begin(), end, attachment.id().index()) == end)
-                    append_broadcast_target<TEvent>(library, attachment, targets);
-            }
+                append_broadcast_target<TEvent>(library, attachment, targets);
         };
 
         // Each broadcast snapshots the acting player and relative character order here.

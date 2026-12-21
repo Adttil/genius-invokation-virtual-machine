@@ -11,31 +11,28 @@
 
 namespace givm::detail
 {
-    struct element_application_frame
-    {
-        after_elemental_reaction event;
-        execution_position resume;
-    };
-
     inline constexpr std::size_t reaction_effect_extent = 2 * response_extent<elemental_reaction_will_occur>;
 
     struct reaction_driver
     {
+        static optional_reaction_id record(execution_context& context, const element_application_source_id& source,
+            character_id target, element incoming, element_aura aura, element_application_cause cause, damage_flags flags)
+        {
+            const auto slot = reaction_from_aura(aura, incoming);
+            if(slot == elemental_reaction::none) return {};
+            const reaction_id reaction{ other_player(target.player_id()), slot };
+            // Reserve the reaction's place before modifiers and nested reactions register their effects.
+            append_event_record(context, after_elemental_reaction{ source, target, incoming, aura, reaction, cause, flags });
+            return reaction;
+        }
+
         static execution_state complete(const definition_library& library, unrestricted_table& table,
             execution_context& context, random_fn& random)
         {
             if(not continue_single_response<elemental_reaction_will_occur, reaction_id>(library, table, context, random))
                 return continue_execution;
             pop_single_response<elemental_reaction_will_occur, reaction_id>(context);
-            return finish(context);
-        }
-
-        static execution_state finish(execution_context& context)
-        {
-            const auto frame = get<0>(context.stack().top<element_application_frame>());
-            append_event_record(context, frame.event);
-            context.stack().pop<element_application_frame>();
-            return context.jump(frame.resume);
+            return context.advance(response_extent<elemental_reaction_will_occur>);
         }
 
         static execution_state apply(const definition_library& library, unrestricted_table& table,
@@ -47,7 +44,7 @@ namespace givm::detail
             pop_broadcast<elemental_reaction_will_occur>(context);
             const auto target = table[event.target];
             if(target && target.state().alive) target.state().aura = event.new_aura;
-            if(event.cancel_default_effects) return finish(context);
+            if(event.cancel_default_effects) return context.advance(reaction_effect_extent);
             context.advance(response_extent<elemental_reaction_will_occur>);
             prepare_single_response(event, event.reaction, table, context, context.position());
             return complete(library, table, context, random);
@@ -56,8 +53,9 @@ namespace givm::detail
         static execution_state start(const definition_library& library, unrestricted_table& table,
             execution_context& context, random_fn& random, const element_application_source_id& source,
             character_id target, element incoming, element_aura aura, optional_reaction_id reaction,
-            element_application_cause cause, damage_flags flags, execution_position position, execution_position resume)
+            element_application_cause cause, damage_flags flags, execution_position position)
         {
+            const auto resume = position + reaction_effect_extent;
             const auto character = table[target];
             if(not character || not character.state().alive) return context.jump(resume);
             if(incoming == element::none)
@@ -72,8 +70,6 @@ namespace givm::detail
             }
             const auto reaction_entity = reaction.get<entity_category::reaction>();
             const auto new_aura = library[table[reaction_entity].definition_id()].query(reaction_aura{ reaction_entity.slot(), aura, incoming });
-            context.stack().push(element_application_frame{
-                { source, target, incoming, aura, reaction_entity, cause, flags }, resume });
             prepare_broadcast(library, elemental_reaction_will_occur{
                 source, target, incoming, aura, reaction_entity, cause, new_aura, false, flags }, table, context.stack(), position);
             context.jump(position);
@@ -112,12 +108,9 @@ namespace givm::detail
         const auto target = table[input.target];
         if(not target || not target.state().alive) return context.advance(reaction_effect_extent);
         const auto aura = target.state().aura;
-        optional_reaction_id reaction;
-        const auto reaction_slot = reaction_from_aura(aura, input.element);
-        if(reaction_slot != elemental_reaction::none)
-            reaction = reaction_id{ other_player(input.target.player_id()), reaction_slot };
+        const auto reaction = reaction_driver::record(context, input.source, input.target, input.element, aura, input.cause, {});
         return reaction_driver::start(library, table, context, random, input.source, input.target,
-            input.element, aura, reaction, input.cause, {}, context.position(), context.position() + reaction_effect_extent);
+            input.element, aura, reaction, input.cause, {}, context.position());
     }
 
     inline void compile_reaction_effect(program_writer& writer)

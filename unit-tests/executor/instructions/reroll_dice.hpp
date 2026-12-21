@@ -39,7 +39,7 @@ namespace
         {
             const auto command = log->dynamic ? givm::reroll_dice{}
                 : givm::reroll_dice{ .player = log->target, .reroll_count = log->count };
-            return { log, context.add_normal_effect(std::tuple{ command, givm::set_support_state{} }) };
+            return { log, context.add_normal_effect(std::tuple{ command, givm::set_support_state{ .ignore_limit = true } }) };
         }
         static givm::normal_effect handle(const definition_type& data,
             givm::round_started&, givm::handle_context<givm::support_view>& context, std::uint32_t = 0)
