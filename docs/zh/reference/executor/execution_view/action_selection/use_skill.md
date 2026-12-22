@@ -41,7 +41,7 @@ Debug 检查现场、候选或报价标识的有效性，并以结构化异常�
 
 ## 注意
 
-相当于先调用 `calculate_skill_cost`，再使用返回标识调用 `use_skill_with_cached_cost`。只用于尚未报价的操作与目标组合。需要预览费用、检查支付或修正输入时，先显式报价并保存标识。
+相当于先调用 `calculate_skill_cost`，再使用返回标识调用 [`use_skill_with_cached_cost`](use_skill_with_cached_cost.md)。只用于尚未报价的操作与目标组合。需要预览费用、检查支付或修正输入时，先显式报价并保存标识。
 
 如果直接接口在完成报价后抛出 Debug 支付异常，它不会返回报价标识，也不回滚报价；调用方不能在本窗口重算这个组合。
 

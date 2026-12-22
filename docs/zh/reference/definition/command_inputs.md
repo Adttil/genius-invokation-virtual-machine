@@ -40,6 +40,7 @@
 | [`modify_card_status_state_input`](command_inputs/modify_card_status_state_input.md) | [`modify_card_status_state`](commands/modify_card_status_state.md) 的动态输入 |
 | [`remove_card_status_input`](command_inputs/remove_card_status_input.md) | [`remove_card_status`](commands/remove_card_status.md) 的动态输入 |
 | [`set_card_count_input`](command_inputs/set_card_count_input.md) | [`set_card_count`](commands/set_card_count.md) 的动态输入 |
+| [`set_card_definition_input`](command_inputs/set_card_definition_input.md) | [`set_card_definition`](commands/set_card_definition.md) 的动态输入 |
 | [`deal_damage_input`](command_inputs/deal_damage_input.md) | [`deal_damage`](commands/deal_damage.md) 的动态输入 |
 | [`damage`](command_inputs/damage.md) | 动态伤害数组中的一次伤害参数 |
 | [`discard_deck_cards_input`](command_inputs/discard_deck_cards_input.md) | [`discard_deck_cards`](commands/discard_deck_cards.md) 的动态输入 |
@@ -59,10 +60,14 @@
 | [`set_attachment_state_input`](command_inputs/set_attachment_state_input.md) | [`set_attachment_state`](commands/set_attachment_state.md) 的动态输入 |
 | [`set_combat_status_state_input`](command_inputs/set_combat_status_state_input.md) | [`set_combat_status_state`](commands/set_combat_status_state.md) 的动态输入 |
 | [`set_energy_input`](command_inputs/set_energy_input.md) | [`set_energy`](commands/set_energy.md) 的动态输入 |
+| [`set_character_element_input`](command_inputs/set_character_element_input.md) | [`set_character_element`](commands/set_character_element.md) 的动态输入 |
 | [`set_health_input`](command_inputs/set_health_input.md) | [`set_health`](commands/set_health.md) 的动态输入 |
 | [`set_skill_state_input`](command_inputs/set_skill_state_input.md) | [`set_skill_state`](commands/set_skill_state.md) 的动态输入 |
+| [`set_skill_definition_input`](command_inputs/set_skill_definition_input.md) | [`set_skill_definition`](commands/set_skill_definition.md) 的动态输入 |
 | [`set_summon_state_input`](command_inputs/set_summon_state_input.md) | [`set_summon_state`](commands/set_summon_state.md) 的动态输入 |
+| [`set_summon_definition_input`](command_inputs/set_summon_definition_input.md) | [`set_summon_definition`](commands/set_summon_definition.md) 的动态输入 |
 | [`set_support_state_input`](command_inputs/set_support_state_input.md) | [`set_support_state`](commands/set_support_state.md) 的动态输入 |
+| [`set_support_definition_input`](command_inputs/set_support_definition_input.md) | [`set_support_definition`](commands/set_support_definition.md) 的动态输入 |
 | [`summon_input`](command_inputs/summon_input.md) | [`summon`](commands/summon.md) 的动态输入 |
 
 ## 类型别名

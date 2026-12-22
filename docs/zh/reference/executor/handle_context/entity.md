@@ -16,4 +16,6 @@ const TEntity& entity() const noexcept;
 
 ## 注意
 
+视图反映当前牌桌。[广播](../../definition/events.md)收集响应者后，若该实体已更换定义，`entity().definition_id()` 返回新定义 ID，本次响应仍由原定义执行。
+
 返回的引用只在本次响应上下文存活期间有效；实体视图本身不拥有牌桌。视图的存活要求见[实体的身份与访问](../../table/entity_access.md)。

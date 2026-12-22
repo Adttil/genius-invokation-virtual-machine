@@ -12,10 +12,12 @@ namespace givm::detail
     )
     {
         if(not continue_single_response<this_card_play, hand_card_id>(library, table, context, random)) return continue_execution;
-        const auto event = get<1>(context.stack().top<single_response_progress<hand_card_id>, this_card_play, response_return>());
+        const auto frame = context.stack().top<single_response_progress<hand_card_id>, this_card_play, response_return>();
+        const auto definition = get<0>(frame).definition;
+        const auto event = get<1>(frame);
         pop_single_response<this_card_play, hand_card_id>(context);
         const auto speed = get<0>(context.stack().top<action_speed>());
-        append_event_record(context, card_played{ event.card, table[event.card].definition_id(), event.targets, speed });
+        append_event_record(context, card_played{ event.card, definition, event.targets, speed });
         if constexpr(not ActionSelection) context.stack().pop<action_speed>();
         return context.advance(response_extent<this_card_play>);
     }
@@ -37,7 +39,7 @@ namespace givm::detail
         context.stack().push(event.speed);
         // The played card is already out of hand, but retains its definition and state.
         prepare_single_response(this_card_play{ .card = event.card, .targets = event.targets },
-            event.card, table, context, context.position(), true, not event.effect_cancelled);
+            event.card, event.definition_id, table, context, context.position(), true, not event.effect_cancelled);
         return finish_card_effect<ActionSelection>(library, table, context, random);
     }
 

@@ -38,6 +38,8 @@ struct use_skill
 
 ## 结算
 
+命令在执行时解析技能并确定本次使用的定义。以下三个事件中的 `definition_id` 始终指向此定义，即使技能在使用过程中[更换了定义](set_skill_definition.md)。
+
 1. 立即广播 [`skill_will_be_used`](../events/skill_will_be_used.md)。速度初始为 `fast`，可由响应修改。
 2. 未取消时执行该技能的 [`this_skill_use`](../events/this_skill_use.md) 及其结算。取消效果仍计作一次角色技能使用。
 3. 将 [`skill_used`](../events/skill_used.md) 登记到当前结算域，随后继续下一条命令。通知保存最终速度，外层行动速度和行动权由外层决定。

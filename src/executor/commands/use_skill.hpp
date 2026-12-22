@@ -58,14 +58,15 @@ namespace givm::detail
 #endif
         pop_broadcast<skill_will_be_used>(context);
         begin_character_skill(table[event.skill.character_id().player_id()].state());
-        const auto flags = library.using_skill_flags(std::as_const(table)[event.skill]);
+        const auto flags = library.using_skill_flags(std::as_const(table)[event.skill.character_id().player_id()], event.definition_id);
         context.advance(response_extent<skill_will_be_used>);
         context.stack().push(skill_used{
-            .skill = event.skill, .targets = event.targets, .speed = event.speed,
+            .skill = event.skill, .definition_id = event.definition_id, .targets = event.targets, .speed = event.speed,
             .effect_cancelled = event.effect_cancelled
         });
-        prepare_single_response(this_skill_use{ .skill = event.skill, .flags = flags, .targets = event.targets },
-            event.skill, table, context, context.position(), false, not event.effect_cancelled);
+        prepare_single_response(this_skill_use{
+            .skill = event.skill, .definition_id = event.definition_id, .flags = flags, .targets = event.targets
+        }, event.skill, event.definition_id, table, context, context.position(), false, not event.effect_cancelled);
         return finish_skill_effect<ActionSelection>(library, table, context, random);
     }
 
@@ -123,7 +124,8 @@ namespace givm::detail
         if(not skill || not library[table[*skill].definition_id()].can_handle<this_skill_use, entity_category::skill>())
             return context.advance(response_extent<skill_will_be_used> + response_extent<this_skill_use>);
         prepare_broadcast(library, skill_will_be_used{
-            .skill = *skill, .flags = library.using_skill_flags(std::as_const(table)[*skill]),
+            .skill = *skill, .definition_id = table[*skill].definition_id(),
+            .flags = library.using_skill_flags(std::as_const(table)[*skill]),
             .targets = input.targets, .speed = action_speed::fast
         }, table, context.stack(), context.position());
         return broadcast_skill_will_be_used<false>(library, table, context, random);

@@ -65,6 +65,14 @@ namespace givm
             character_id energy_payer;
         };
 
+        template<>
+        struct paid_action_selection<cost_of_skill>
+        {
+            std::size_t cost_offset;
+            dice_counts paid_dice;
+            skill_definition_id definition;
+        };
+
         using switch_selection = paid_action_selection<cost_of_switch>;
         using card_selection = paid_action_selection<cost_of_card>;
         using skill_selection = paid_action_selection<cost_of_skill>;
@@ -863,9 +871,9 @@ namespace givm
             if(is_controlled(library, card_table))
                 throw view_input_error{ "use_skill_with_cached_cost", action_unavailable::controlled };
 #endif
-            const auto payer = *card_table[card_table.state().active_player].state().active_character;
+            const auto skill = skill_cost(quote).skill;
             get<0>(executor_->context_.stack().top<detail::action_selection, substack_t>()) = detail::action_selection{
-                detail::skill_selection{ .cost_offset = quote.offset_, .paid_dice = paid_dice, .energy_payer = payer }
+                detail::skill_selection{ .cost_offset = quote.offset_, .paid_dice = paid_dice, .definition = card_table[skill].definition_id() }
             };
             return executor_->advance(library, card_table, random_source);
         }

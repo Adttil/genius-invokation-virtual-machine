@@ -79,7 +79,7 @@ namespace givm::detail
             add_saturated(current.count, input.count, limit.count),
             add_saturated(current.round_usages, input.round_usages, limit.round_usages)
         };
-        return change_support_state(library, table, context, random, set_support_state_input{ input.support, state });
+        return change_support_state(table, context, set_support_state_input{ input.support, state });
     }
 
     inline void compile(program_writer& writer, const givm::modify_support_state& command, compile_mode)

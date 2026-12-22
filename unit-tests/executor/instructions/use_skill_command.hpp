@@ -97,7 +97,7 @@ namespace
             givm::skill_used& event, givm::handle_context<givm::skill_view>& context, std::uint32_t = 0)
         {
             CHECK(event.skill == data.log->skill);
-            CHECK(context.library().used_skill_flags(context.table()[event.skill]).value() == data.log->flags.value());
+            CHECK(context.library().used_skill_flags(event, context.table()).value() == data.log->flags.value());
             CHECK(event.targets == data.log->targets);
             CHECK(event.effect_cancelled == data.log->cancelled);
             CHECK(event.speed != data.log->card_speed);

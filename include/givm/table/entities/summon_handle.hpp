@@ -95,6 +95,12 @@ namespace givm::detail
                 storage_.data->definition_and_flags & detail::definition_index_mask};
         }
 
+        constexpr void set_definition(summon_definition_id definition) const requires is_mutable
+        {
+            auto& value = storage_.data->definition_and_flags;
+            value = (value & ~detail::definition_index_mask) | definition.value();
+        }
+
         constexpr auto& state() const
         {
             GIVM_ASSERT(storage_.data->definition_and_flags != static_cast<std::uint64_t>(-1));

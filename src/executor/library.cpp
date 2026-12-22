@@ -10,6 +10,7 @@ namespace givm::detail
     template<> inline constexpr std::string_view debug_command_name<shuffle_deck> = "shuffle_deck";
     template<> inline constexpr std::string_view debug_command_name<set_active_character> = "set_active_character";
     template<> inline constexpr std::string_view debug_command_name<swap_character_positions> = "swap_character_positions";
+    template<> inline constexpr std::string_view debug_command_name<set_character_element> = "set_character_element";
     template<> inline constexpr std::string_view debug_command_name<select_active_character_both> = "select_active_character_both";
     template<> inline constexpr std::string_view debug_command_name<draw_cards> = "draw_cards";
     template<> inline constexpr std::string_view debug_command_name<return_hand_card> = "return_hand_card";
@@ -17,6 +18,7 @@ namespace givm::detail
     template<> inline constexpr std::string_view debug_command_name<swap_hand_cards> = "swap_hand_cards";
     template<> inline constexpr std::string_view debug_command_name<remove_hand_card> = "remove_hand_card";
     template<> inline constexpr std::string_view debug_command_name<set_card_count> = "set_card_count";
+    template<> inline constexpr std::string_view debug_command_name<set_card_definition> = "set_card_definition";
     template<> inline constexpr std::string_view debug_command_name<add_card_status> = "add_card_status";
     template<> inline constexpr std::string_view debug_command_name<set_card_status_state> = "set_card_status_state";
     template<> inline constexpr std::string_view debug_command_name<modify_card_status_state> = "modify_card_status_state";
@@ -26,12 +28,14 @@ namespace givm::detail
     template<> inline constexpr std::string_view debug_command_name<discard_deck_cards> = "discard_deck_cards";
     template<> inline constexpr std::string_view debug_command_name<add_support> = "add_support";
     template<> inline constexpr std::string_view debug_command_name<set_support_state> = "set_support_state";
+    template<> inline constexpr std::string_view debug_command_name<set_support_definition> = "set_support_definition";
     template<> inline constexpr std::string_view debug_command_name<modify_support_state> = "modify_support_state";
     template<> inline constexpr std::string_view debug_command_name<remove_support> = "remove_support";
     template<> inline constexpr std::string_view debug_command_name<transfer_support> = "transfer_support";
     template<> inline constexpr std::string_view debug_command_name<summon> = "summon";
     template<> inline constexpr std::string_view debug_command_name<add_summon> = "add_summon";
     template<> inline constexpr std::string_view debug_command_name<set_summon_state> = "set_summon_state";
+    template<> inline constexpr std::string_view debug_command_name<set_summon_definition> = "set_summon_definition";
     template<> inline constexpr std::string_view debug_command_name<modify_summon_state> = "modify_summon_state";
     template<> inline constexpr std::string_view debug_command_name<remove_summon> = "remove_summon";
     template<> inline constexpr std::string_view debug_command_name<trigger_end_phase> = "trigger_end_phase";
@@ -54,6 +58,7 @@ namespace givm::detail
     template<> inline constexpr std::string_view debug_command_name<use_skill> = "use_skill";
     template<> inline constexpr std::string_view debug_command_name<play_card> = "play_card";
     template<> inline constexpr std::string_view debug_command_name<set_skill_state> = "set_skill_state";
+    template<> inline constexpr std::string_view debug_command_name<set_skill_definition> = "set_skill_definition";
     template<> inline constexpr std::string_view debug_command_name<set_energy> = "set_energy";
     template<> inline constexpr std::string_view debug_command_name<modify_energy> = "modify_energy";
     template<> inline constexpr std::string_view debug_command_name<end_round> = "end_round";

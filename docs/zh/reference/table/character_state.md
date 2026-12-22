@@ -29,7 +29,7 @@ struct character_state;
 
 `alive && health != 0` 表示正常存活，`alive && health == 0` 表示濒死，`!alive` 表示已经确认击倒。濒死的免于击倒恢复和击倒后的复苏由不同治疗种类表达。
 
-`element` 表示角色自身的元素，`aura` 表示角色当前受到的元素附着，两者互相独立。角色元素通过 [`character_initial_state`](../definition/queries/character_initial_state.md) 初始化；正常定义应保证它与角色定义的元素标签一致，库不自动同步。元素调和以当前出战角色的 `element` 作为默认转换结果。
+`element` 表示角色自身的元素，`aura` 表示角色当前受到的元素附着，两者互相独立。角色元素通过 [`character_initial_state`](../definition/queries/character_initial_state.md) 初始化，可用 [`set_character_element`](../definition/commands/set_character_element.md) 修改。角色定义上的元素标签独立于此字段。元素调和以当前出战角色的 `element` 作为默认转换结果。
 
 普通充能和替代充能共用 `energy` 与 `max_energy`，分别表示当前点数与上限。角色在同一时刻只持有 `energy_tag` 指定的一种充能。
 

@@ -391,9 +391,15 @@ namespace givm::detail
             table.state().self_player = program.self_player;
             return context.enter(prepared);
         }
-        const auto energy = cost_event<TCost>(context.stack(), selected.cost_offset).requirement.energy;
+        const auto& cost = cost_event<TCost>(context.stack(), selected.cost_offset);
+        const auto payer = [&]
+        {
+            if constexpr(std::same_as<TCost, cost_of_skill>) return cost.skill.character_id();
+            else return selected.energy_payer;
+        }();
+        const auto energy = cost.requirement.energy;
         context.stack().pop<response_return>();
-        return pay_action_cost<From, Next>(library, table, context, selected.energy_payer, selected.paid_dice, energy);
+        return pay_action_cost<From, Next>(library, table, context, payer, selected.paid_dice, energy);
     }
 
     inline execution_state continue_switch_onpay(const definition_library& library, unrestricted_table& table,
@@ -506,7 +512,8 @@ namespace givm::detail
         const auto& selected = std::get<skill_selection>(get<0>(context.stack().top<action_selection, substack_t>()));
         const auto& cost = cost_event<cost_of_skill>(context.stack(), selected.cost_offset);
         prepare_broadcast(library, skill_will_be_used{
-            .skill = cost.skill, .flags = library.using_skill_flags(std::as_const(table)[cost.skill]),
+            .skill = cost.skill, .definition_id = selected.definition,
+            .flags = library.using_skill_flags(std::as_const(table)[cost.skill.character_id().player_id()], selected.definition),
             .targets = cost.targets, .speed = cost.requirement.speed
         }, table, context.stack(), context.position() + sizeof(execute_fn));
         return context.enter_next();

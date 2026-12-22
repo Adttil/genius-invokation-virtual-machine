@@ -2,6 +2,7 @@
 #define GIVM_PRIVATE_EXECUTOR_RESPONSE_HPP
 
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <type_traits>
 #include <utility>
@@ -21,28 +22,41 @@ namespace givm::detail
     template<class TEvent>
     inline constexpr std::size_t response_extent = response_instruction_count<TEvent> * sizeof(execute_fn);
 
+    // A response keeps the definition that subscribed, even if a nested effect replaces it.
+    template<class TEvent>
+    struct response_target
+    {
+        handler_id<TEvent> entity;
+        std::uint64_t definition_index;
+    };
+
+    template<class TEvent>
+    using broadcast_target = std::conditional_t<TEvent::category == event_category::preview,
+        handler_id<TEvent>, response_target<TEvent>>;
+
     template<class TEvent, class TEntity>
     void append_broadcast_target(
-        const definition_library& library, TEntity entity, std::vector<handler_id<TEvent>>& targets
+        const definition_library& library, TEntity entity, std::vector<broadcast_target<TEvent>>& targets
     )
     {
-        using entity_view = std::remove_cvref_t<TEntity>;
-        if constexpr(requires { subscribed_events<std::remove_cvref_t<entity_view>::category>::template index_of<TEvent>(); })
+        if constexpr(requires { subscribed_events<TEntity::category>::template index_of<TEvent>(); })
         {
-            if(not entity || not library[entity.definition_id()].template can_handle<TEvent, std::remove_cvref_t<entity_view>::category>())
-            {
-                return;
-            }
-            targets.push_back(entity.id());
+            if(not entity) return;
+            const auto definition = entity.definition_id();
+            if(not library[definition].template can_handle<TEvent, TEntity::category>()) return;
+            if constexpr(TEvent::category == event_category::preview)
+                targets.push_back(entity.id());
+            else
+                targets.push_back({ entity.id(), definition.value() });
         }
     }
 
     template<class TEvent>
-    std::vector<handler_id<TEvent>> collect_all_broadcast_targets(
+    std::vector<broadcast_target<TEvent>> collect_all_broadcast_targets(
         const definition_library& library, const unrestricted_table& table
     )
     {
-        std::vector<handler_id<TEvent>> targets;
+        std::vector<broadcast_target<TEvent>> targets;
 
         const auto append_character = [&](auto character)
         {
@@ -115,12 +129,12 @@ namespace givm::detail
 
     template<class TEvent>
     void prepare_broadcast(
-        std::span<const handler_id<TEvent>> targets, const TEvent& event, const unrestricted_table& table,
+        std::span<const broadcast_target<TEvent>> targets, const TEvent& event, const unrestricted_table& table,
         frame_stack& stack, execution_position return_position
     )
     {
         const auto saved_event = event;
-        stack.push(dynamic_array<handler_id<TEvent>>(targets), broadcast_progress{}, saved_event,
+        stack.push(dynamic_array<broadcast_target<TEvent>>(targets), broadcast_progress{}, saved_event,
             response_return{ table.state().self_player, return_position });
     }
 
@@ -138,7 +152,7 @@ namespace givm::detail
     bool continue_broadcast(const definition_library& library, unrestricted_table& table,
         execution_context& context, random_fn& random, execute_fn completion = nullptr)
     {
-        auto frame = context.stack().top<handler_id<TEvent>[], broadcast_progress, TEvent, response_return>();
+        auto frame = context.stack().top<broadcast_target<TEvent>[], broadcast_progress, TEvent, response_return>();
         while(get<1>(frame).cursor < get<0>(frame).size())
         {
             const auto handler = get<0>(frame)[get<1>(frame).cursor];
@@ -148,11 +162,11 @@ namespace givm::detail
             if constexpr(Queued) context.stack().push(queued_response_completion{ completion });
             context.stack().push(response_return{ previous_player, return_position });
             const auto [caller, call] = context.stack().top<
-                givm::frame<handler_id<TEvent>[], broadcast_progress, TEvent, response_return>, [] { if constexpr(Queued) return givm::frame<queued_response_completion, response_return>;
+                givm::frame<broadcast_target<TEvent>[], broadcast_progress, TEvent, response_return>, [] { if constexpr(Queued) return givm::frame<queued_response_completion, response_return>;
                     else return givm::frame<response_return>; }()>();
             auto& event = get<2>(caller);
             player_id player{};
-            const auto entry = handler.visit([&](auto id) -> effect<TEvent::category>
+            const auto entry = handler.entity.visit([&](auto id) -> effect<TEvent::category>
             {
                 const auto entity = std::as_const(table)[id];
                 if(not entity) return {};
@@ -160,7 +174,8 @@ namespace givm::detail
                     if(not entity.character().state().alive) return {};
                 player = entity.player().id();
                 auto response = context.make_handle_context<TEvent::category>(library, entity, random);
-                return library[entity.definition_id()].template handle<TEvent>(event, response, index);
+                using definition = decltype(entity.definition_id());
+                return library[definition{ handler.definition_index }].template handle<TEvent>(event, response, index);
             });
             if(entry)
             {
@@ -170,7 +185,7 @@ namespace givm::detail
             }
             if constexpr(Queued) context.stack().pop<queued_response_completion, response_return>();
             else context.stack().pop<response_return>();
-            frame = context.stack().top<handler_id<TEvent>[], broadcast_progress, TEvent, response_return>();
+            frame = context.stack().top<broadcast_target<TEvent>[], broadcast_progress, TEvent, response_return>();
             ++get<1>(frame).cursor;
             get<1>(frame).response_index = 0;
         }
@@ -183,7 +198,7 @@ namespace givm::detail
     {
         const auto result = get<0>(context.stack().top<response_return>()).result;
         context.stack().pop<response_return>();
-        const auto frame = context.stack().top<handler_id<TEvent>[], broadcast_progress, TEvent, response_return>();
+        const auto frame = context.stack().top<broadcast_target<TEvent>[], broadcast_progress, TEvent, response_return>();
         auto& progress = get<1>(frame);
         if(result == return_response::null) { ++progress.cursor; progress.response_index = 0; }
         else progress.response_index = result;
@@ -193,13 +208,14 @@ namespace givm::detail
     template<class TEvent>
     void pop_broadcast(execution_context& context)
     {
-        context.stack().pop<handler_id<TEvent>[], broadcast_progress, TEvent, response_return>();
+        context.stack().pop<broadcast_target<TEvent>[], broadcast_progress, TEvent, response_return>();
     }
 
     template<class TId>
     struct single_response_progress
     {
         TId handler;
+        definition_id<definition_category_of<TId::category>> definition;
         std::uint32_t response_index = 0;
         bool allow_removed = false;
         bool enabled = true;
@@ -216,7 +232,7 @@ namespace givm::detail
         if(not progress.allow_removed && not entity) return true;
         if constexpr(requires { entity.character(); })
             if(not progress.allow_removed && not entity.character().state().alive) return true;
-        const auto definition = library[entity.definition_id()];
+        const auto definition = library[progress.definition];
         if(not definition.template can_handle<TEvent, std::remove_cvref_t<decltype(entity)>::category>()) return true;
         const auto player = entity.player().id();
         const auto previous_player = get<2>(frame).previous_player;
@@ -252,12 +268,20 @@ namespace givm::detail
     }
 
     template<class TEvent, class TId>
+    void prepare_single_response(const TEvent& event, TId handler,
+        definition_id<definition_category_of<TId::category>> definition, const unrestricted_table& table,
+        execution_context& context, execution_position resume, bool allow_removed, bool enabled)
+    {
+        const auto saved_event = event;
+        context.stack().push(single_response_progress<TId>{ handler, definition, 0, allow_removed, enabled }, saved_event,
+            response_return{ table.state().self_player, resume });
+    }
+
+    template<class TEvent, class TId>
     void prepare_single_response(const TEvent& event, TId handler, const unrestricted_table& table,
         execution_context& context, execution_position resume, bool allow_removed = false, bool enabled = true)
     {
-        const auto saved_event = event;
-        context.stack().push(single_response_progress<TId>{ handler, 0, allow_removed, enabled }, saved_event,
-            response_return{ table.state().self_player, resume });
+        prepare_single_response(event, handler, table[handler].definition_id(), table, context, resume, allow_removed, enabled);
     }
 
     template<class TEvent, class TId>

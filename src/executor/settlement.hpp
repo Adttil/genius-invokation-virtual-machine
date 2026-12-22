@@ -48,7 +48,7 @@ namespace givm::detail
         {
             if(not continue_broadcast<TEvent, true>(library, table, context, random, complete))
                 return continue_execution;
-            finish_notification(table, get<2>(context.stack().top<handler_id<TEvent>[], broadcast_progress, TEvent, response_return>()));
+            finish_notification(table, get<2>(context.stack().top<broadcast_target<TEvent>[], broadcast_progress, TEvent, response_return>()));
             pop_broadcast<TEvent>(context);
             if constexpr(TEvent::category == event_category::immediate)
                 return resume_notification(library, table, context, random);
@@ -60,7 +60,7 @@ namespace givm::detail
         {
             const auto result = get<1>(context.stack().top<queued_response_completion, response_return>()).result;
             context.stack().pop<queued_response_completion, response_return>();
-            const auto frame = context.stack().top<handler_id<TEvent>[], broadcast_progress, TEvent, response_return>();
+            const auto frame = context.stack().top<broadcast_target<TEvent>[], broadcast_progress, TEvent, response_return>();
             auto& progress = get<1>(frame);
             if(result == return_response::null) { ++progress.cursor; progress.response_index = 0; }
             else progress.response_index = result;
@@ -69,7 +69,7 @@ namespace givm::detail
 
         static execution_state start(const definition_library& library, unrestricted_table& table,
             execution_context& context, random_fn& random, const TEvent& event,
-            std::span<const handler_id<TEvent>> targets, execute_fn next, execution_position response_position)
+            std::span<const broadcast_target<TEvent>> targets, execute_fn next, execution_position response_position)
         {
             library.record_history(event, table);
             context.stack().push(notification_continuation{ next, context.position() });
@@ -116,7 +116,7 @@ namespace givm::detail
         static execution_state begin_notification(const definition_library& library, unrestricted_table& table,
             execution_context& context, random_fn& random)
         {
-            const auto event = get<2>(context.stack().top<handler_id<TEvent>[], broadcast_progress, TEvent, response_return>());
+            const auto event = get<2>(context.stack().top<broadcast_target<TEvent>[], broadcast_progress, TEvent, response_return>());
             library.record_history(event, table);
             return queued_broadcast<TEvent>::resume(library, table, context, random);
         }
@@ -578,7 +578,7 @@ namespace givm::detail
 
                 // Snapshot ordinary removal targets before the attachment reacts to the defeat.
                 const auto frames = context.stack().top<
-                    frame<handler_id<after_damage>[], broadcast_progress, after_damage, response_return>,
+                    frame<broadcast_target<after_damage>[], broadcast_progress, after_damage, response_return>,
                     frame<defeated_attachment_progress>>();
                 const this_character_defeated event{ get<2>(get<0>(frames)) };
                 removal::prepare(library, table, context, id, attachment_removed{ id }, clear_defeated_attachments, position);
@@ -586,7 +586,7 @@ namespace givm::detail
                     random, event, id, queued_single_response<this_attachment_remove, attachment_id>::resume, position);
             }
             context.stack().pop<defeated_attachment_progress>();
-            const auto event = get<2>(context.stack().top<handler_id<after_damage>[], broadcast_progress, after_damage, response_return>());
+            const auto event = get<2>(context.stack().top<broadcast_target<after_damage>[], broadcast_progress, after_damage, response_return>());
             library.record_history(event, table);
             return queued_broadcast<after_damage>::resume(library, table, context, random);
         }

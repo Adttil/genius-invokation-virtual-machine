@@ -462,9 +462,14 @@ namespace givm
             return attack_flags(source.player(), skill_flags(source.definition_id()), false);
         }
 
-        givm::skill_flags used_skill_flags(skill_view skill) const noexcept
+        givm::skill_flags using_skill_flags(player_view player, skill_definition_id definition) const noexcept
         {
-            return attack_flags(skill.player(), skill_flags(skill.definition_id()), true);
+            return attack_flags(player, skill_flags(definition), false);
+        }
+
+        givm::skill_flags used_skill_flags(const skill_used& event, const table& table) const noexcept
+        {
+            return attack_flags(table[event.skill.character_id().player_id()], skill_flags(event.definition_id), true);
         }
 
         bool is_control(definition_id<definition_category::attachment> id) const noexcept

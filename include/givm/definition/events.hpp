@@ -263,6 +263,7 @@ namespace givm
     {
         static constexpr event_category category = event_category::normal;
         const skill_id skill;
+        const skill_definition_id definition_id;
         const skill_flags flags{};
         const action_targets targets;
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(this_skill_use);
@@ -272,6 +273,7 @@ namespace givm
     {
         static constexpr event_category category = event_category::immediate;
         const skill_id skill;
+        const skill_definition_id definition_id;
         const skill_flags flags{};
         const action_targets targets;
         action_speed speed;
@@ -283,6 +285,7 @@ namespace givm
     {
         static constexpr event_category category = event_category::normal;
         const skill_id skill;
+        const skill_definition_id definition_id;
         const action_targets targets;
         const action_speed speed;
         const bool effect_cancelled;

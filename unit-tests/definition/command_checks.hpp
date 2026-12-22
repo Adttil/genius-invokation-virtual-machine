@@ -101,6 +101,33 @@ TEST_CASE("card and targeted end phase commands validate root input and fixed de
     CHECK(std::get<transfer_hand_card_error>(errors[13].reason).cause == transfer_hand_card_error::reason::invalid_definition);
 }
 
+TEST_CASE("definition changes require dynamic inputs and character elements validate fixed targets", "[definition][compile][command_check]")
+{
+    using namespace givm;
+    const std::vector<any_command> commands{
+        set_skill_definition{}, set_summon_definition{}, set_support_definition{}, set_card_definition{},
+        set_character_element{}, set_character_element{
+            .character = { static_cast<relative_player>(255), 0, character_selection::all },
+            .value = static_cast<element>(255)
+        }
+    };
+    const auto sources = givm_test::make_source_library();
+    const auto result = givm::compile(sources, givm_test::basic_sources, commands, std::tuple{}, compile_mode::normal);
+    REQUIRE_FALSE(result);
+    const auto& errors = result.error();
+    REQUIRE(errors.size() == 8);
+    for(std::size_t i = 0; i != 5; ++i) CHECK(errors[i].location.command_index == i);
+    CHECK(std::get<set_skill_definition_error>(errors[0].reason).cause == set_skill_definition_error::reason::dynamic_input_in_root);
+    CHECK(std::get<set_summon_definition_error>(errors[1].reason).cause == set_summon_definition_error::reason::dynamic_input_in_root);
+    CHECK(std::get<set_support_definition_error>(errors[2].reason).cause == set_support_definition_error::reason::dynamic_input_in_root);
+    CHECK(std::get<set_card_definition_error>(errors[3].reason).cause == set_card_definition_error::reason::dynamic_input_in_root);
+    using reason = set_character_element_error::reason;
+    CHECK(std::get<set_character_element_error>(errors[4].reason).cause == reason::dynamic_input_in_root);
+    CHECK(std::get<set_character_element_error>(errors[5].reason).cause == reason::invalid_character_player);
+    CHECK(std::get<set_character_element_error>(errors[6].reason).cause == reason::invalid_character_selection);
+    CHECK(std::get<set_character_element_error>(errors[7].reason).cause == reason::invalid_element);
+}
+
 TEST_CASE("variant command programs collect independent parameter errors with their locations", "[definition][compile][command_check]")
 {
     bool finished = false;

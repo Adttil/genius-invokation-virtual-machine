@@ -18,6 +18,8 @@ namespace givm_test::executor::runtime_argument_errors
     enum class scenario
     {
         invalid_character,
+        invalid_skill_definition,
+        invalid_character_element,
         removed_summon,
         duplicate_deck_card,
         insufficient_dice,
@@ -62,6 +64,8 @@ namespace givm_test::executor::runtime_argument_errors
             switch(selected)
             {
             case scenario::invalid_character: commands.emplace_back(givm::set_energy{}); break;
+            case scenario::invalid_skill_definition: commands.emplace_back(givm::set_skill_definition{}); break;
+            case scenario::invalid_character_element: commands.emplace_back(givm::set_character_element{}); break;
             case scenario::removed_summon:
                 commands.emplace_back(givm::remove_summon{});
                 commands.emplace_back(givm::set_summon_state{});
@@ -87,6 +91,11 @@ namespace givm_test::executor::runtime_argument_errors
             const auto self = context.entity().character();
             switch(data.selected)
             {
+            case scenario::invalid_skill_definition:
+                return context.invoke(data.effect, givm::set_skill_definition_input{
+                    context.entity().id(), givm::skill_definition_id{ 99 } });
+            case scenario::invalid_character_element:
+                return context.invoke(data.effect, givm::set_character_element_input{ self.id(), static_cast<givm::element>(255) });
             case scenario::invalid_character:
             {
                 auto target = self.id();
@@ -192,6 +201,40 @@ namespace givm_test::executor::runtime_argument_errors
                     }
                     CHECK(std::string{ error.what() }.find(error.command) != std::string::npos);
                 }
+            });
+    }
+
+    TEST_CASE("definition and element changes diagnose invalid dynamic values before writing", "[runtime-input][debug][definition_change]")
+    {
+        for(const auto selected : { scenario::invalid_skill_definition, scenario::invalid_character_element })
+            with_fixture(selected, [&](auto& execution, const auto& library, auto& table, auto& random, bool&)
+            {
+                const givm::character_id actor{ givm::player_id{ 0 }, 0 };
+                const givm::skill_id skill{ actor, 0 };
+                const auto original = table[skill].definition_id();
+                const auto element = table[actor].state().element;
+                try
+                {
+                    execution.advance(library, table, random);
+                    FAIL("invalid dynamic value did not throw");
+                }
+                catch(const givm::command_input_error& error)
+                {
+                    if(selected == scenario::invalid_skill_definition)
+                    {
+                        CHECK(error.command == "set_skill_definition");
+                        const auto& reason = std::get<givm::invalid_definition_argument>(error.reason);
+                        CHECK(reason.category == givm::definition_category::skill);
+                        CHECK(reason.value == 99);
+                    }
+                    else
+                    {
+                        CHECK(error.command == "set_character_element");
+                        CHECK(std::get<givm::invalid_enum_argument>(error.reason).value == 255);
+                    }
+                }
+                CHECK(table[skill].definition_id() == original);
+                CHECK(table[actor].state().element == element);
             });
     }
 

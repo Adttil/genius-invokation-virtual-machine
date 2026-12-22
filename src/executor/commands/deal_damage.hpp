@@ -157,7 +157,7 @@ namespace givm::detail
             if(not event.reaction || event.cancel_reaction_bonus)
                 return prepare_effect(library, table, context, random, event);
             const auto position = get<0>(context.stack().top<damage_progress>()).instructions + damage_reaction_calculation_offset;
-            prepare_single_response(event, event.reaction, table, context, position);
+            prepare_single_response(event, *event.reaction, table, context, position);
             context.jump(position);
             return complete_reaction_bonus(library, table, context, random);
         }

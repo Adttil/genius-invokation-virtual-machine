@@ -127,7 +127,7 @@ namespace
                                          givm::skill_used& event, givm::handle_context<givm::skill_view>& context, std::uint32_t = 0)
         {
             const auto self = context.entity();
-            if(self.id() == event.skill) data.log->used.push_back(context.library().used_skill_flags(self));
+            if(self.id() == event.skill) data.log->used.push_back(context.library().used_skill_flags(event, context.table()));
             return {};
         }
     };
@@ -151,7 +151,7 @@ namespace
         static givm::normal_effect handle(const definition_type& data, givm::skill_used& event,
             givm::handle_context<givm::attachment_view>& context, std::uint32_t)
         {
-            data.log->used.push_back(context.library().used_skill_flags(context.table()[event.skill]));
+            data.log->used.push_back(context.library().used_skill_flags(event, context.table()));
             if(data.remove) return context.invoke(data.remove, givm::remove_attachment_input{ context.entity().id() });
             return {};
         }

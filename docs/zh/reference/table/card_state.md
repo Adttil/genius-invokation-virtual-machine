@@ -31,6 +31,6 @@ struct card_state
 
 初始属性由卡牌定义的 [`card_initial_state`](../definition/queries/card_initial_state.md) 给出。卡牌附属状态可通过 [`card_state_modification`](../definition/queries/card_state_modification.md) 修改这些属性；该查询只依赖定义和传入的卡牌、附属状态数据，不根据牌外的动态状态自动改变结果。
 
-抽牌、换牌等区域转移保留当前属性。整张牌离场时也保留最后的属性，后续事件在清理前仍可通过原 ID 读取。
+[更换卡牌定义](../definition/commands/set_card_definition.md)时，保留 `count`，其他属性从新定义的初始值和原有附属状态重新计算。抽牌、换牌等区域转移保留当前属性。整张牌离场时也保留最后的属性，后续事件在清理前仍可通过原 ID 读取。
 
 出牌报价先复制 `cost`，再进行 [`cost_of_card`](../definition/events/cost_of_card.md) 广播。减少本次支付费用与改变卡牌自身费用是两种不同的效果。
