@@ -12,7 +12,7 @@ execution_state elemental_tuning(
 ) const;
 ```
 
-选择一张手牌与一枚元素骰进行元素调和。提交后立即推进，手牌离场，骰子转换为当前出战角色的元素；转换结果可以被调和修饰事件改变。
+选择一张手牌与一枚元素骰进行元素调和。提交后立即推进，手牌离场，骰子转换为手牌指定的目标元素，未指定时采用出战角色的元素；转换结果可以被调和修饰事件改变。
 
 ## 模板参数
 
@@ -40,7 +40,7 @@ execution_state elemental_tuning(
 
 ## 注意
 
-本操作提交并推进，Debug 自动检查输入，Release 由调用方保证输入合法。调用方须保证该牌允许调和、选择的是持有的基础元素骰，且与出战角色自身元素不同；可分别使用 [`elemental_tuning_card_validate`](elemental_tuning_card_validate.md) 和 [`elemental_tuning_dice_validate`](elemental_tuning_dice_validate.md) 检查。
+本操作提交并推进，Debug 自动检查输入，Release 由调用方保证输入合法。调用方须保证该牌允许调和、选择的是持有的基础元素骰，且与调和目标元素不同；可分别使用 [`elemental_tuning_card_validate`](elemental_tuning_card_validate.md) 和 [`elemental_tuning_dice_validate`](elemental_tuning_dice_validate.md) 检查。
 
 调和与出牌共享 [`card_count`](card_count.md)、[`card_id`](card_id.md) 提供的手牌候选。无需计算出牌费用，也不采用出牌的支付或目标检查。
 

@@ -64,9 +64,7 @@ struct create_hand_card_error;
 
 默认构造 `create_hand_card{}` 使用动态模式，由响应通过 `invoke` 提交一个 [`create_hand_card_input`](../command_inputs/create_hand_card_input.md)。显式指定 `definition` 时采用固定模式，不消费响应输入。动态输入的玩家与定义必须有效。
 
-命令执行时读取接收玩家当前的 [`player_state::hand_limit`](../../table/player_state.md)。手牌已达到或超过上限时，本次生成无效，不创建实体、不发送通知，也不属于舍弃。
-
-存在空位时，新牌采用其定义的 [`card_initial_state`](../queries/card_initial_state.md)，加入手牌后全场广播 [`hand_card_added`](../events/hand_card_added.md)，其响应及效果结算完毕后再继续后续命令。
+新牌采用其定义的 [`card_initial_state`](../queries/card_initial_state.md)。加入后超过接收方的 [`player_state::hand_limit`](../../table/player_state.md) 时立即标记为爆牌，不触发舍弃。命令登记 [`hand_card_added`](../events/hand_card_added.md) 并继续执行，入手通知在结算点处理。
 
 生成手牌不属于抽牌，不发出 [`card_drawn`](../events/card_drawn.md)。需要响应所有加入手牌情形的定义，应同时响应 `hand_card_added` 与 `card_drawn`。命令本身不调用随机源；通知响应产生的效果可以使用随机源。
 

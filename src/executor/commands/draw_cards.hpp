@@ -10,13 +10,14 @@
 
 namespace givm::detail
 {
-    inline void add_drawn_card(execution_context& context, player_handle<unrestricted_table> player, card_data data)
+    template<hand_entry_kind Kind>
+    inline void add_hand_entry(execution_context& context, player_handle<unrestricted_table> player, card_data data)
     {
         const auto card = player.add_hand_card(std::move(data));
         const auto id = card.id();
         const bool overflow = player.hand_card_count() > player.state().hand_limit;
         if(overflow) card.erase();
-        record_hand_entry(context, id, hand_entry_kind::drawn, overflow);
+        record_hand_entry(context, id, Kind, overflow);
     }
 
     inline execution_state draw_fixed_cards_execute(const definition_library& library, unrestricted_table& table,
@@ -30,14 +31,14 @@ namespace givm::detail
         {
             const auto count = std::min(command.count, player.deck_card_count());
             for(std::size_t index = 0; index != count; ++index)
-                add_drawn_card(context, player, player.take_top_deck_card());
+                add_hand_entry<hand_entry_kind::drawn>(context, player, player.take_top_deck_card());
         }
         else for(std::size_t index = 0; index != command.count; ++index)
         {
             const auto deck = player.template deck_cards<false>();
             if(command.position >= deck.size()) break;
             const auto card = deck[deck.size() - 1 - command.position].id();
-            add_drawn_card(context, player, player.take_deck_card(card));
+            add_hand_entry<hand_entry_kind::drawn>(context, player, player.take_deck_card(card));
             player.compact_deck_card_order();
         }
         return continue_execution;
@@ -55,7 +56,7 @@ namespace givm::detail
         for(const auto card : cards)
         {
             const auto player = table[card.player_id()];
-            add_drawn_card(context, player, player.take_deck_card(card));
+            add_hand_entry<hand_entry_kind::drawn>(context, player, player.take_deck_card(card));
             changed[card.player_id().index()] = true;
         }
         for(std::size_t index = 0; index != changed.size(); ++index)

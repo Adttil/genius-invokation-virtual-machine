@@ -8,9 +8,11 @@
 struct round_ended;
 ```
 
-本回合结束的通知。响应者可以结算回合结束时生效的效果。全部响应结束后，双方的 [`plunging`](../../enums/plunging_status.md) 同时变为 `none`。
+本回合结束的通知。响应者可以结算回合结束时生效的效果。由 [`end_round`](../commands/end_round.md) 发起的全场广播完成后，双方的 [`plunging`](../../enums/plunging_status.md) 同时变为 `none`。
 
 ## 注意
+
+[`trigger_end_phase`](../commands/trigger_end_phase.md) 可在回合中向指定召唤物单播本事件。单播不会执行回合结束的收尾工作。
 
 在 [`end_round`](../commands/end_round.md) 按约定接在双方结束声明之后执行时，广播中的 `table.state().active_player` 是首先结束的玩家，也就是下一回合的先手；`first_ended` 已清除，`round_number` 尚未递增。
 

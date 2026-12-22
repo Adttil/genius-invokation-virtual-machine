@@ -79,6 +79,28 @@ TEST_CASE("root programs report dynamic input commands in every build mode", "[d
     }
 }
 
+TEST_CASE("card and targeted end phase commands validate root input and fixed definitions", "[definition][compile][command_check]")
+{
+    using namespace givm;
+    const std::vector<any_command> commands{
+        trigger_end_phase{}, play_card{}, return_hand_card{}, transfer_hand_card{}, remove_hand_card{},
+        set_card_count{}, add_card_status{}, set_card_status_state{}, modify_card_status_state{}, remove_card_status{},
+        play_card{ .definition = card_definition_id{ 99 } },
+        trigger_end_phase{ .definition = summon_definition_id{ 99 } },
+        transfer_hand_card{ .player = static_cast<relative_player>(255), .definition = card_definition_id{ 99 } }
+    };
+    const auto sources = givm_test::make_source_library();
+    const auto result = givm::compile(sources, givm_test::basic_sources, commands, std::tuple{}, compile_mode::normal);
+    REQUIRE_FALSE(result);
+    const auto& errors = result.error();
+    REQUIRE(errors.size() == 14);
+    for(std::size_t i = 0; i != 13; ++i) CHECK(errors[i].location.command_index == i);
+    CHECK(std::get<play_card_error>(errors[10].reason).cause == play_card_error::reason::invalid_definition);
+    CHECK(std::get<trigger_end_phase_error>(errors[11].reason).cause == trigger_end_phase_error::reason::invalid_definition);
+    CHECK(std::get<transfer_hand_card_error>(errors[12].reason).cause == transfer_hand_card_error::reason::invalid_player);
+    CHECK(std::get<transfer_hand_card_error>(errors[13].reason).cause == transfer_hand_card_error::reason::invalid_definition);
+}
+
 TEST_CASE("variant command programs collect independent parameter errors with their locations", "[definition][compile][command_check]")
 {
     bool finished = false;

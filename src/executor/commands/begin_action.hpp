@@ -22,6 +22,7 @@
 #include "remove_dice.hpp"
 #include "set_active_character.hpp"
 #include "use_skill.hpp"
+#include "play_card.hpp"
 #include <givm/definition.hpp>
 
 #include <givm/macro_define.hpp>
@@ -301,7 +302,7 @@ namespace givm::detail
             const auto active = *table[card.player_id()].state().active_character;
             const elemental_tuning_modification event{
                 .card = card, .from = selected->from,
-                .to = static_cast<elemental_dice>(table[active].state().element)
+                .to = table[card].state().tuning_target.value_or(static_cast<elemental_dice>(table[active].state().element))
             };
             jump_to_action_instruction<
                 execute_action_selection_offset, elemental_tuning_modification_broadcast_offset<Observed>
@@ -471,45 +472,10 @@ namespace givm::detail
         const auto& cost = cost_event<cost_of_card>(context.stack(), selected.cost_offset);
         prepare_broadcast(library, card_will_be_played{
             .card = cost.card, .definition_id = table[cost.card].definition_id(),
-            .targets = cost.targets, .speed = cost.requirement.speed
+            .targets = cost.targets, .speed = cost.requirement.speed,
+            .effect_cancelled = table[cost.card].state().effect_cancelled
         }, table, context.stack(), context.position() + sizeof(execute_fn));
         return context.enter_next();
-    }
-
-    inline execution_state finish_card_effect(
-        const definition_library& library, unrestricted_table& table,
-        execution_context& context, random_fn& random
-    )
-    {
-        if(not continue_single_response<this_card_play, hand_card_id>(library, table, context, random)) return continue_execution;
-        pop_single_response<this_card_play, hand_card_id>(context);
-        const auto& selected = std::get<card_selection>(get<0>(context.stack().top<action_selection, substack_t>()));
-        const auto& cost = cost_event<cost_of_card>(context.stack(), selected.cost_offset);
-        append_event_record(context, card_played{
-            .card = cost.card, .definition_id = table[cost.card].definition_id(),
-            .targets = cost.targets, .speed = cost.requirement.speed
-        });
-        context.stack().push(cost.requirement.speed);
-        return context.advance(response_extent<this_card_play>);
-    }
-
-    inline execution_state broadcast_card_will_be_played(
-        const definition_library& library, unrestricted_table& table,
-        execution_context& context, random_fn& random
-    )
-    {
-        if(not continue_broadcast<card_will_be_played>(library, table, context, random))
-        {
-            return continue_execution;
-        }
-        const auto event = get<0>(context.stack().top<
-            card_will_be_played, response_return>());
-        pop_broadcast<card_will_be_played>(context);
-        context.advance(response_extent<card_will_be_played>);
-        // The played card is already out of hand, but retains its definition and state.
-        prepare_single_response(this_card_play{ .card = event.card, .targets = event.targets },
-            event.card, table, context, context.position(), true, not event.effect_cancelled);
-        return finish_card_effect(library, table, context, random);
     }
 
     template<bool Observed>
@@ -721,8 +687,8 @@ namespace givm::detail
         writer.write(execute_fn{ broadcast_switch_action<Observed> });
         compile_onpay_response(writer, continue_card_onpay<Observed>);
         writer.write<execute_fn>(&prepare_card_play);
-        compile_broadcast<card_will_be_played>(writer, broadcast_card_will_be_played);
-        compile_single_response<this_card_play, hand_card_id>(writer, finish_card_effect);
+        compile_broadcast<card_will_be_played>(writer, broadcast_card_will_be_played<true>);
+        compile_single_response<this_card_play, hand_card_id>(writer, finish_card_effect<true>);
         compile_settlement(writer, begin_settlement);
         writer.write(execute_fn{ broadcast_card_played<Observed> });
         compile_onpay_response(writer, continue_skill_onpay<Observed>);

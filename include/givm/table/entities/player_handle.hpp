@@ -292,7 +292,7 @@ namespace givm::detail
             storage_.data->deck_card_order.pop_back();
             auto& source = storage_.data->deck_card_datas[slot];
             card_data result = std::move(source);
-            source.definition_and_flags = static_cast<size_t>(-1);
+            source.definition_and_flags |= deck_card_erased_mask;
             source.first_status = invalid_status_index;
             source.last_status = invalid_status_index;
             return result;
@@ -307,7 +307,7 @@ namespace givm::detail
             auto& source = storage_.data->deck_card_datas[card_id.index()];
             GIVM_ASSERT((source.definition_and_flags & deck_card_erased_mask) == 0);
             card_data result = std::move(source);
-            source.definition_and_flags = static_cast<size_t>(-1);
+            source.definition_and_flags |= deck_card_erased_mask;
             source.first_status = invalid_status_index;
             source.last_status = invalid_status_index;
             return result;
@@ -349,7 +349,7 @@ namespace givm::detail
                 GIVM_ASSERT(index < previous_index);
                 auto& source = storage_.data->deck_card_datas[storage_.data->deck_card_order[index]];
                 std::invoke(consume, std::move(source));
-                source.definition_and_flags = static_cast<size_t>(-1);
+                source.definition_and_flags |= deck_card_erased_mask;
                 source.first_status = invalid_status_index;
                 source.last_status = invalid_status_index;
                 previous_index = index;
@@ -381,7 +381,7 @@ namespace givm::detail
             auto& source = storage_.data->hand_card_datas[card_id.index()];
             GIVM_ASSERT((source.definition_and_flags & hand_card_erased_mask) == 0);
             card_data result = std::move(source);
-            source.definition_and_flags = static_cast<size_t>(-1);
+            source.definition_and_flags |= hand_card_erased_mask;
             source.first_status = invalid_status_index;
             source.last_status = invalid_status_index;
             return result;

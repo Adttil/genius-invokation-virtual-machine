@@ -586,6 +586,9 @@ namespace givm
     template<entity_category Category>
     using optional_entity_id = variant_entity_id<entity_category::null, Category>;
 
+    using card_id = variant_entity_id<entity_category::hand_card, entity_category::deck_card>;
+    using card_status_id = variant_entity_id<entity_category::hand_card_status, entity_category::deck_card_status>;
+
     using optional_player_id = optional_entity_id<entity_category::player>;
     using optional_hand_card_id = optional_entity_id<entity_category::hand_card>;
     using optional_deck_card_id = optional_entity_id<entity_category::deck_card>;

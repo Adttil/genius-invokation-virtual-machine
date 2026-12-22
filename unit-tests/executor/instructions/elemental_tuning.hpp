@@ -46,18 +46,19 @@ namespace
     struct tuning_card_source
     {
         static constexpr auto category = givm::definition_category::card;
-        struct definition_type { tuning_log* log; bool allowed; bool empowered; };
+        struct definition_type { tuning_log* log; bool allowed; bool empowered; std::optional<givm::elemental_dice> target; };
         tuning_log* log;
         std::string_view source_name;
         bool allowed = true;
         bool empowered = false;
+        std::optional<givm::elemental_dice> target{};
 
         std::string_view name() const noexcept { return source_name; }
-        definition_type compile(givm::definition_compile_context&) const { return { log, allowed, empowered }; }
+        definition_type compile(givm::definition_compile_context&) const { return { log, allowed, empowered, target }; }
         static givm::card_state query(const definition_type& data, const givm::card_initial_state&)
         {
             return { .cost = { .dice_requirement = { .any = 2 }, .speed = givm::action_speed::fast },
-                .elemental_tuning_allowed = data.allowed };
+                .elemental_tuning_allowed = data.allowed, .tuning_target = data.target };
         }
         static givm::immediate_effect handle(const definition_type& data,
             givm::elemental_tuning_modification& event, givm::handle_context<givm::hand_card_view, givm::event_category::immediate>& context, std::uint32_t = 0)
@@ -181,7 +182,9 @@ TEST_CASE("elemental tuning shares card candidates and validates card attributes
     const auto element = GENERATE(givm::element::pyro, givm::element::none);
     tuning_log log;
     const auto character = givm::test::with_passive_skill(tuning_character_source{ &log, element });
-    const tuning_card_source allowed{ &log, "TunableCard", true, true };
+    const bool override_target = GENERATE(false, true);
+    const tuning_card_source allowed{ &log, "TunableCard", true, true,
+        override_target ? std::optional{ givm::elemental_dice::omni } : std::nullopt };
     const tuning_card_source blocked{ &log, "UntunableCard", false };
     const tuning_opponent_source opponent;
     const auto [library, ids] = givm::test::compile_definitions_with_program(
@@ -200,16 +203,20 @@ TEST_CASE("elemental tuning shares card candidates and validates card attributes
     CHECK(action.elemental_tuning_card_validate(table, 0));
     CHECK_FALSE(action.elemental_tuning_card_validate(table, 1));
     using result = givm::elemental_tuning_dice_validation;
-    CHECK(action.elemental_tuning_dice_validate(table, givm::elemental_dice::omni) == result::omni_not_allowed);
-    if(element == givm::element::none)
+    CHECK(action.elemental_tuning_dice_validate(table, 0, givm::elemental_dice::omni) == result::omni_not_allowed);
+    if(override_target)
     {
-        CHECK(action.elemental_tuning_dice_validate(table, givm::elemental_dice::cryo) == result::missing_character_element);
+        CHECK(action.elemental_tuning_dice_validate(table, 0, givm::elemental_dice::pyro) == result::valid);
+    }
+    else if(element == givm::element::none)
+    {
+        CHECK(action.elemental_tuning_dice_validate(table, 0, givm::elemental_dice::cryo) == result::missing_character_element);
     }
     else
     {
-        CHECK(action.elemental_tuning_dice_validate(table, givm::elemental_dice::pyro) == result::same_element);
-        CHECK(action.elemental_tuning_dice_validate(table, givm::elemental_dice::hydro) == result::insufficient_dice);
-        CHECK(action.elemental_tuning_dice_validate(table, givm::elemental_dice::cryo) == result::valid);
+        CHECK(action.elemental_tuning_dice_validate(table, 0, givm::elemental_dice::pyro) == result::same_element);
+        CHECK(action.elemental_tuning_dice_validate(table, 0, givm::elemental_dice::hydro) == result::insufficient_dice);
+        CHECK(action.elemental_tuning_dice_validate(table, 0, givm::elemental_dice::cryo) == result::valid);
     }
     CHECK(log.quotes == 0);
     CHECK(log.modifications == 0);
@@ -219,12 +226,14 @@ TEST_CASE("elemental tuning converts one die and resumes both broadcasts without
 {
     std::optional<givm::card_cost_id> quote_1;
     const auto mode = GENERATE(givm::compile_mode::normal, givm::compile_mode::observed);
-    const bool empowered = GENERATE(false, true);
+    const auto tuning = GENERATE(0, 1, 2);
+    const bool empowered = tuning != 0;
     const bool nested = GENERATE(false, true);
     const bool quoted = GENERATE(false, true);
     tuning_log log{ .nested = nested };
     const auto character = givm::test::with_passive_skill(tuning_character_source{ &log });
-    const tuning_card_source card{ &log, "SelectedTuningCard", true, empowered };
+    const tuning_card_source card{ &log, "SelectedTuningCard", true, tuning == 1,
+        tuning == 2 ? std::optional{ givm::elemental_dice::omni } : std::nullopt };
     const givm::test::named_definition_source<givm::definition_category::card> filler{ "TuningFiller" };
     const tuning_opponent_source opponent;
     const auto [library, ids] = givm::test::compile_definitions_with_program(

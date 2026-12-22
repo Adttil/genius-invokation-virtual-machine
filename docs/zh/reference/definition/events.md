@@ -66,6 +66,7 @@
 | | |
 | --- | --- |
 | [`hand_card_added`](events/hand_card_added.md) | 非抽牌方式加入手牌后的通知 |
+| [`card_status_added`](events/card_status_added.md) | 给手牌或牌堆中的牌附加状态后的通知 |
 | [`card_drawn`](events/card_drawn.md) | 一张牌抽取完成后的通知 |
 | [`this_hand_card_discard`](events/this_hand_card_discard.md) | 仅向手牌自身发送的舍弃效果事件 |
 | [`this_deck_card_discard`](events/this_deck_card_discard.md) | 仅向牌堆牌自身发送的舍弃效果事件 |

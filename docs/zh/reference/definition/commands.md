@@ -16,7 +16,7 @@
 
 命令是否消费响应输入，由编译时给出的具体命令值决定。每个动态命令要求响应通过 `invoke` 提交一个由其成员类型 `input_type` 指定的 [命令输入](command_inputs.md) 对象；使用固定参数的命令不占输入位置。每个已编译入口所需输入对象的数量、类型和顺序固定，对象中的数组长度可以在响应时决定。仅支持固定模式的命令没有 `input_type`。输入类型可以显式复用事件类型，但命令不借用外层响应事件。相对玩家参数以当前效果的本方为基准。命令的内部执行函数不属于公开接口；对局通过 [执行器](../executor/executor.md) 推进，并通过执行现场观察结果和提交行动输入。
 
-`set_active_character{}`、`use_skill{}`、`set_skill_state{}`、`set_energy{}`、`modify_energy{}`、`deal_damage{}`、`apply_element{}`、`heal{}`、`increase_max_health{}`、`create_hand_card{}`、`add_dice{}`、`remove_dice{}`、`reroll_dice{}`，以及实体生成、添加、转移、状态设置、按增量修改和移除命令默认构造时采用动态输入；也可以显式指定固定参数，具体用法见各自页面。角色附属实体的状态修改、移除和转移命令使用 [relative_attachment_target](commands/attachment_target.md) 按定义或装备类别定位；其他按定义定位的命令显式指定 `definition`。
+`set_active_character{}`、`use_skill{}`、`play_card{}`、`trigger_end_phase{}`、`return_hand_card{}`、`transfer_hand_card{}`、`remove_hand_card{}`、`set_skill_state{}`、`set_energy{}`、`modify_energy{}`、`deal_damage{}`、`apply_element{}`、`heal{}`、`increase_max_health{}`、`create_hand_card{}`、`add_dice{}`、`remove_dice{}`、`reroll_dice{}`，以及实体生成、添加、转移、状态设置、按增量修改和移除命令默认构造时采用动态输入；也可以显式指定固定参数，具体用法见各自页面。角色附属实体的状态修改、移除和转移命令使用 [relative_attachment_target](commands/attachment_target.md) 按定义或装备类别定位；其他按定义定位的命令显式指定 `definition`。
 
 固定效果命令使用角色位置、本方或对方身份、定义 ID，不保存对局中才分配的实体 ID。具体实体 ID 由响应在运行时通过动态输入提交。角色位置在命令执行时解析，仅使用相对于所选一方当前出战角色的有符号偏移。
 
@@ -33,6 +33,15 @@
 | [`select_active_character_both`](commands/select_active_character_both.md) | 双方开局出战角色的选择命令 |
 | [`draw_cards`](commands/draw_cards.md) | 抽牌命令 |
 | [`create_hand_card`](commands/create_hand_card.md) | 向手牌中生成一张指定牌的命令 |
+| [`return_hand_card`](commands/return_hand_card.md) | 将手牌放回所属玩家的牌堆 |
+| [`transfer_hand_card`](commands/transfer_hand_card.md) | 把手牌移交给另一方 |
+| [`swap_hand_cards`](commands/swap_hand_cards.md) | 交换双方的全部手牌 |
+| [`remove_hand_card`](commands/remove_hand_card.md) | 直接移除手牌，不触发舍弃 |
+| [`add_card_status`](commands/add_card_status.md) | 给手牌或牌堆中的牌附加状态 |
+| [`set_card_status_state`](commands/set_card_status_state.md) | 覆盖卡牌附属状态的数据 |
+| [`modify_card_status_state`](commands/modify_card_status_state.md) | 按增量修改卡牌附属状态的层数 |
+| [`remove_card_status`](commands/remove_card_status.md) | 移除指定的卡牌附属状态 |
+| [`set_card_count`](commands/set_card_count.md) | 设置一张牌自身的计数 |
 | [`discard_hand_card`](commands/discard_hand_card.md) | 整批舍弃手牌，再逐张处理自身效果和全场通知 |
 | [`discard_deck_cards`](commands/discard_deck_cards.md) | 整批舍弃牌堆顶的牌，再逐张处理自身效果和全场通知 |
 | [`replace_cards`](commands/replace_cards.md) | 单方换牌命令 |
@@ -57,6 +66,7 @@
 | [`remove_dice`](commands/remove_dice.md) | 扣除指定种类和数量的元素骰并通知的命令 |
 | [`reroll_dice`](commands/reroll_dice.md) | 指定玩家逐次选择骰子进行重投的命令 |
 | [`use_skill`](commands/use_skill.md) | 直接使用技能并通知，不支付技能费用 |
+| [`play_card`](commands/play_card.md) | 从手牌自动打出一张牌，跳过费用和玩家选择 |
 | [`set_skill_state`](commands/set_skill_state.md) | 技能完整状态的赋值命令 |
 | [`set_energy`](commands/set_energy.md) | 角色充能的赋值命令 |
 | [`modify_energy`](commands/modify_energy.md) | 按有符号增量修改单角色或多个角色充能的命令 |
@@ -78,6 +88,7 @@
 | [`set_summon_state`](commands/set_summon_state.md) | 设置召唤物的完整状态 |
 | [`modify_summon_state`](commands/modify_summon_state.md) | 按增量修改召唤物的状态 |
 | [`remove_summon`](commands/remove_summon.md) | 移除召唤物并通知离场 |
+| [`trigger_end_phase`](commands/trigger_end_phase.md) | 让指定召唤物响应一次结束阶段事件 |
 | [`generate_combat_status`](commands/generate_combat_status.md) | 生成出战状态，由已有同类实体处理重复请求 |
 | [`add_combat_status`](commands/add_combat_status.md) | 直接添加独立出战状态 |
 | [`set_combat_status_state`](commands/set_combat_status_state.md) | 设置出战状态的完整状态 |

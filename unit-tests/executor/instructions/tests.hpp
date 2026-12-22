@@ -4,6 +4,7 @@
 #include "attack_flags.hpp"
 #include "begin_action.hpp"
 #include "bond_of_life.hpp"
+#include "card_operations.hpp"
 #include "control_frozen.hpp"
 #include "create_hand_card.hpp"
 #include "damage_group.hpp"

@@ -151,6 +151,14 @@ namespace givm
     };
 
     // Card-zone and candidate events.
+    struct card_status_added
+    {
+        static constexpr event_category category = event_category::normal;
+        const card_id card;
+        const card_status_definition_id definition_id;
+        GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(card_status_added);
+    };
+
     struct hand_card_added
     {
         static constexpr event_category category = event_category::normal;

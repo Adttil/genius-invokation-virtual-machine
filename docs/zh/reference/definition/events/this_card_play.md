@@ -19,7 +19,7 @@ struct this_card_play;
 
 ## 注意
 
-可打出的牌必须提供本事件的响应，没有后续效果时也可返回空入口。本事件仅调用打出的牌自己的定义。在支付和 [`card_will_be_played`](card_will_be_played.md) 的响应完成后，只有未被反制的牌才执行本事件。其效果完成后再广播 [`card_played`](card_played.md)。
+可打出的牌必须提供本事件的响应，没有后续效果时也可返回空入口。本事件仅调用打出的牌自己的定义。在主动打牌的支付（自动打牌跳过）和 [`card_will_be_played`](card_will_be_played.md) 的响应完成后，只有未被反制的牌才执行本事件。其效果完成后再广播 [`card_played`](card_played.md)。
 
 此时牌已经离开手牌；其 ID 在牌桌 [`clean_up`](../../table/table/clean_up.md) 前仍能读取原牌信息，但普通手牌遍历与广播不会再包括该牌。牌自身效果仍按这次打出时的定义执行。
 

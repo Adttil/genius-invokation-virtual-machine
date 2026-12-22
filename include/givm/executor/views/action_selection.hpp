@@ -1009,28 +1009,27 @@ namespace givm
         }
 
         constexpr elemental_tuning_dice_validation elemental_tuning_dice_validate(
-            const table& card_table, elemental_dice from
+            const table& card_table, std::size_t card_index, elemental_dice from
         ) const noexcept(detail::view_checks_disabled)
         {
 #ifndef NDEBUG
             validate_view();
 #endif
 
-#ifndef NDEBUG
             if(std::to_underlying(from) > std::to_underlying(elemental_dice::omni))
                 return elemental_tuning_dice_validation::invalid_element;
-#endif
             if(from == elemental_dice::omni)
             {
                 return elemental_tuning_dice_validation::omni_not_allowed;
             }
             const auto& player = card_table[card_table.state().active_player].state();
             const auto active_element = card_table[*player.active_character].state().element;
-            if(active_element == element::none)
+            const auto target = card_table[card_id(card_index)].state().tuning_target;
+            if(not target && active_element == element::none)
             {
                 return elemental_tuning_dice_validation::missing_character_element;
             }
-            if(from == static_cast<elemental_dice>(active_element))
+            if(from == target.value_or(static_cast<elemental_dice>(active_element)))
             {
                 return elemental_tuning_dice_validation::same_element;
             }
@@ -1051,7 +1050,7 @@ namespace givm
             validate_view();
             if(not elemental_tuning_card_validate(card_table, card_index))
                 throw view_input_error{ "elemental_tuning", action_unavailable::elemental_tuning_forbidden };
-            const auto result = elemental_tuning_dice_validate(card_table, from);
+            const auto result = elemental_tuning_dice_validate(card_table, card_index, from);
             if(result != elemental_tuning_dice_validation::valid)
                 throw view_input_error{ "elemental_tuning", result };
 #endif

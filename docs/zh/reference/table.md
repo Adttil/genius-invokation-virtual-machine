@@ -47,7 +47,7 @@
 
 ### 实体 ID
 
-[`entity_id<Category>`](table/entity_id.md) 保存单一实体类别的身份；[`variant_entity_id`](table/variant_entity_id.md) 在同样一个 64 位字中保存多个可能类别。以下具名类型均为独立的 ID 类。
+[`entity_id<Category>`](table/entity_id.md) 保存单一实体类别的身份；[`variant_entity_id`](table/variant_entity_id.md) 在同样一个 64 位字中保存多个可能类别。下表列出各实体类别的 ID 与跨区域的卡牌 ID 别名。
 
 |  |  |
 | --- | --- |
@@ -56,6 +56,8 @@
 | [`deck_card_id`](table/deck_card_id.md) | 牌库卡牌的身份 |
 | [`hand_card_status_id`](table/hand_card_status_id.md) | 手牌上的状态的身份 |
 | [`deck_card_status_id`](table/deck_card_status_id.md) | 牌库卡牌上的状态的身份 |
+| [`card_id`](table/card_id.md) | 手牌或牌堆中的牌的 ID 别名 |
+| [`card_status_id`](table/card_status_id.md) | 两种卡牌附属状态的 ID 别名 |
 | [`support_id`](table/support_id.md) | 支援的身份 |
 | [`summon_id`](table/summon_id.md) | 召唤物的身份 |
 | [`combat_status_id`](table/combat_status_id.md) | 出战状态的身份 |

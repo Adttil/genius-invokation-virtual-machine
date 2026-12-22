@@ -2,6 +2,8 @@
 #define GIVM_TABLE_DATA_CARD_DATA_HPP
 
 #include <cstddef>
+#include <cstdint>
+#include <optional>
 
 #include "../definition_id.hpp"
 
@@ -14,6 +16,9 @@ namespace givm
     {
         action_cost_requirement cost{ .dice_requirement = {}, .speed = action_speed::fast };
         bool elemental_tuning_allowed = true;
+        bool effect_cancelled = false;
+        std::optional<elemental_dice> tuning_target{};
+        std::uint32_t count{};
     };
 }
 

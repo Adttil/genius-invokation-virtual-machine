@@ -5,16 +5,17 @@
 定义于头文件 `<givm/runtime.hpp>`
 
 ```cpp
-constexpr elemental_tuning_dice_validation elemental_tuning_dice_validate(const table& card_table, elemental_dice from) const noexcept(/* Release 为 true，Debug 为 false */);
+constexpr elemental_tuning_dice_validation elemental_tuning_dice_validate(const table& card_table, std::size_t card_index, elemental_dice from) const noexcept(/* Release 为 true，Debug 为 false */);
 ```
 
-检查一枚指定元素的骰子能否用于元素调和。正常转换的目标元素取自当前出战角色的 `state().element`。
+检查一枚指定元素的骰子能否用于元素调和。目标元素优先采用所选手牌的 `state().tuning_target`，未指定时采用出战角色自身元素。
 
 ## 参数
 
 | | |
 | --- | --- |
 | `card_table` | 当前行动发生的牌桌。 |
+| `card_index` | 当前行动候选中的手牌下标。 |
 | `from` | 选择转换的骰子元素。 |
 
 ## 返回值
@@ -25,8 +26,8 @@ constexpr elemental_tuning_dice_validation elemental_tuning_dice_validate(const 
 | --- | --- |
 | `invalid_element` | 传入值不属于 `elemental_dice` 的有效枚举项。 |
 | `omni_not_allowed` | 选择的是万能骰。 |
-| `missing_character_element` | 出战角色的自身元素为 `element::none`。 |
-| `same_element` | 选择的骰子与出战角色自身元素相同。 |
+| `missing_character_element` | 未指定调和目标且出战角色的自身元素为 `element::none`。 |
+| `same_element` | 选择的骰子与调和目标元素相同。 |
 | `insufficient_dice` | 当前玩家没有这种元素骰。 |
 | `valid` | 所有检查通过。 |
 

@@ -30,6 +30,14 @@
 | [`apply_element_input`](command_inputs/apply_element_input.md) | [`apply_element`](commands/apply_element.md) 的动态输入 |
 | [`attach_input`](command_inputs/attach_input.md) | [`attach`](commands/attach.md) 的动态输入 |
 | [`create_hand_card_input`](command_inputs/create_hand_card_input.md) | [`create_hand_card`](commands/create_hand_card.md) 的动态输入 |
+| [`return_hand_card_input`](command_inputs/return_hand_card_input.md) | [`return_hand_card`](commands/return_hand_card.md) 的动态输入 |
+| [`transfer_hand_card_input`](command_inputs/transfer_hand_card_input.md) | [`transfer_hand_card`](commands/transfer_hand_card.md) 的动态输入 |
+| [`remove_hand_card_input`](command_inputs/remove_hand_card_input.md) | [`remove_hand_card`](commands/remove_hand_card.md) 的动态输入 |
+| [`add_card_status_input`](command_inputs/add_card_status_input.md) | [`add_card_status`](commands/add_card_status.md) 的动态输入 |
+| [`set_card_status_state_input`](command_inputs/set_card_status_state_input.md) | [`set_card_status_state`](commands/set_card_status_state.md) 的动态输入 |
+| [`modify_card_status_state_input`](command_inputs/modify_card_status_state_input.md) | [`modify_card_status_state`](commands/modify_card_status_state.md) 的动态输入 |
+| [`remove_card_status_input`](command_inputs/remove_card_status_input.md) | [`remove_card_status`](commands/remove_card_status.md) 的动态输入 |
+| [`set_card_count_input`](command_inputs/set_card_count_input.md) | [`set_card_count`](commands/set_card_count.md) 的动态输入 |
 | [`deal_damage_input`](command_inputs/deal_damage_input.md) | [`deal_damage`](commands/deal_damage.md) 的动态输入 |
 | [`damage`](command_inputs/damage.md) | 动态伤害数组中的一次伤害参数 |
 | [`discard_deck_cards_input`](command_inputs/discard_deck_cards_input.md) | [`discard_deck_cards`](commands/discard_deck_cards.md) 的动态输入 |
@@ -43,6 +51,7 @@
 | [`remove_attachment_input`](command_inputs/remove_attachment_input.md) | [`remove_attachment`](commands/remove_attachment.md) 的动态输入 |
 | [`remove_combat_status_input`](command_inputs/remove_combat_status_input.md) | [`remove_combat_status`](commands/remove_combat_status.md) 的动态输入 |
 | [`remove_summon_input`](command_inputs/remove_summon_input.md) | [`remove_summon`](commands/remove_summon.md) 的动态输入 |
+| [`trigger_end_phase_input`](command_inputs/trigger_end_phase_input.md) | [`trigger_end_phase`](commands/trigger_end_phase.md) 的动态输入 |
 | [`remove_support_input`](command_inputs/remove_support_input.md) | [`remove_support`](commands/remove_support.md) 的动态输入 |
 | [`set_attachment_state_input`](command_inputs/set_attachment_state_input.md) | [`set_attachment_state`](commands/set_attachment_state.md) 的动态输入 |
 | [`set_combat_status_state_input`](command_inputs/set_combat_status_state_input.md) | [`set_combat_status_state`](commands/set_combat_status_state.md) 的动态输入 |
@@ -61,6 +70,7 @@
 | [`increase_max_health_input`](command_inputs/increase_max_health_input.md) | [`increase_max_health`](commands/increase_max_health.md) 的动态输入 |
 | [`set_active_character_input`](command_inputs/set_active_character_input.md) | [`set_active_character`](commands/set_active_character.md) 的动态输入 |
 | [`use_skill_input`](command_inputs/use_skill_input.md) | [`use_skill`](commands/use_skill.md) 的动态输入 |
+| [`play_card_input`](command_inputs/play_card_input.md) | [`play_card`](commands/play_card.md) 的动态输入 |
 | [`attachment_target`](commands/attachment_target.md) | 附属实体输入中的具体 ID 或装备定位 |
 
 ## 参阅

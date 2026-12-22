@@ -9,6 +9,7 @@ struct hand_card_added
 {
     static constexpr event_category category = event_category::normal;
     const hand_card_id card;
+    const bool overflow = false;
 };
 ```
 
@@ -25,7 +26,7 @@ struct hand_card_added
 
 入手时先取得手牌 ID，爆牌立即标记失效，`overflow` 保留该事实。段收尾时保留爆牌记录以及仍在接收方手牌中的记录，之后不因混合事件中的转移或移除再次筛选。事件中的牌 ID 因此可能已经失效；读取前不能假定它仍在手牌中。
 
-[`create_hand_card`](../commands/create_hand_card.md) 成功生成手牌后发出本通知。手牌已满而未生成新牌时，不发送通知。
+[`create_hand_card`](../commands/create_hand_card.md)、[`transfer_hand_card`](../commands/transfer_hand_card.md) 和 [`swap_hand_cards`](../commands/swap_hand_cards.md) 登记本通知。生成和转移时因超过手牌上限而爆牌的记录也会保留。
 
 抽牌仅发送 [`card_drawn`](card_drawn.md)，不会再发送本通知。需要响应任意方式加入手牌的定义，应同时响应这两种事件；这两类入手通知互斥，响应者按该次广播的顺序结算。
 
