@@ -25,7 +25,7 @@ namespace givm::detail
         const definition_library& library, unrestricted_table& table, execution_context& context, random_fn&)
     {
         if(table.state().round_number > table.state().max_rounds) [[unlikely]]
-            return context.end_game(game_result::both_loss);
+            return context.end_game(table, game_result::both_loss);
         for(auto player : table.players())
             player.state().dice = {};
         if constexpr(Repeat)

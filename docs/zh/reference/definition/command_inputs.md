@@ -20,6 +20,8 @@
 | [`defer_program_input`](command_inputs/defer_program_input.md) | [`defer_program`](commands/defer_program.md) 的目标入口及参数 |
 | [`program_inputs`](program_inputs.md) | 已准备并拥有的程序输入 |
 | [`draw_cards_input`](command_inputs/draw_cards_input.md) | [`draw_cards`](commands/draw_cards.md) 的动态输入 |
+| [`insert_deck_card_input`](command_inputs/insert_deck_card_input.md) | [`insert_deck_card`](commands/insert_deck_card.md) 的动态输入 |
+| [`deck_card_insertion`](command_inputs/insert_deck_card_input.md) | 一张待插入的牌及其插入位置 |
 | [`reroll_dice_input`](command_inputs/reroll_dice_input.md) | [`reroll_dice`](commands/reroll_dice.md) 的动态输入 |
 | [`discard_hand_card_input`](command_inputs/discard_hand_card_input.md) | [`discard_hand_card`](commands/discard_hand_card.md) 的动态输入 |
 | [`add_attachment_input`](command_inputs/add_attachment_input.md) | [`add_attachment`](commands/add_attachment.md) 的动态输入 |
@@ -53,9 +55,11 @@
 | [`remove_summon_input`](command_inputs/remove_summon_input.md) | [`remove_summon`](commands/remove_summon.md) 的动态输入 |
 | [`trigger_end_phase_input`](command_inputs/trigger_end_phase_input.md) | [`trigger_end_phase`](commands/trigger_end_phase.md) 的动态输入 |
 | [`remove_support_input`](command_inputs/remove_support_input.md) | [`remove_support`](commands/remove_support.md) 的动态输入 |
+| [`transfer_support_input`](command_inputs/transfer_support_input.md) | [`transfer_support`](commands/transfer_support.md) 的动态输入 |
 | [`set_attachment_state_input`](command_inputs/set_attachment_state_input.md) | [`set_attachment_state`](commands/set_attachment_state.md) 的动态输入 |
 | [`set_combat_status_state_input`](command_inputs/set_combat_status_state_input.md) | [`set_combat_status_state`](commands/set_combat_status_state.md) 的动态输入 |
 | [`set_energy_input`](command_inputs/set_energy_input.md) | [`set_energy`](commands/set_energy.md) 的动态输入 |
+| [`set_health_input`](command_inputs/set_health_input.md) | [`set_health`](commands/set_health.md) 的动态输入 |
 | [`set_skill_state_input`](command_inputs/set_skill_state_input.md) | [`set_skill_state`](commands/set_skill_state.md) 的动态输入 |
 | [`set_summon_state_input`](command_inputs/set_summon_state_input.md) | [`set_summon_state`](commands/set_summon_state.md) 的动态输入 |
 | [`set_support_state_input`](command_inputs/set_support_state_input.md) | [`set_support_state`](commands/set_support_state.md) 的动态输入 |
@@ -67,6 +71,7 @@
 | --- | --- |
 | [`add_dice_input`](command_inputs/add_dice_input.md) | [`add_dice`](commands/add_dice.md) 的动态输入 |
 | [`remove_dice_input`](command_inputs/remove_dice_input.md) | [`remove_dice`](commands/remove_dice.md) 的动态输入 |
+| [`convert_dice_input`](command_inputs/convert_dice_input.md) | [`convert_dice`](commands/convert_dice.md) 的动态输入 |
 | [`increase_max_health_input`](command_inputs/increase_max_health_input.md) | [`increase_max_health`](commands/increase_max_health.md) 的动态输入 |
 | [`set_active_character_input`](command_inputs/set_active_character_input.md) | [`set_active_character`](commands/set_active_character.md) 的动态输入 |
 | [`use_skill_input`](command_inputs/use_skill_input.md) | [`use_skill`](commands/use_skill.md) 的动态输入 |

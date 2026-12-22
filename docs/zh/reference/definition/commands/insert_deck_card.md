@@ -14,6 +14,7 @@ struct insert_deck_card;
 
 | | |
 | --- | --- |
+| `input_type` | [`insert_deck_card_input`](../command_inputs/insert_deck_card_input.md)，动态模式下的输入类型 |
 | [`error_type`](#编译检查) | `insert_deck_card_error` 的别名，即本命令的编译检查错误类型 |
 
 ## 成员对象
@@ -21,8 +22,10 @@ struct insert_deck_card;
 | 名称 | 类型 | 说明 |
 | --- | --- | --- |
 | `player` | [`player_id`](../../table/player_id.md) | 接收牌的玩家 |
-| `definition` | `optional_definition_id<givm::definition_category::card>` | 要插入的牌定义 |
+| `definition` | `optional_card_definition_id` | 要插入的牌定义。留空时使用动态输入 |
 | `position` | `std::int32_t` | 插入位置，初始为 -1，即牌堆顶 |
+
+指定 `definition` 时，命令向 `player` 的牌堆插入一张牌。留空时，命令消费一个 [`insert_deck_card_input`](../command_inputs/insert_deck_card_input.md)，按输入顺序向同一玩家的牌堆插入零张或多张牌，忽略命令自身的 `player` 和 `position`。双方各自插入时使用两条命令。
 
 ## 编译检查
 
@@ -36,6 +39,7 @@ struct insert_deck_card_error;
 
 | | |
 | --- | --- |
+| `dynamic_input_in_root` | 初始化或回合根流程使用了动态输入模式 |
 | `invalid_player` | `player.index()` 不是固定席位 `0` 或 `1` |
 | `invalid_definition` | `definition` 的定义 ID 数值超出本次编译集合的 `card_definition` 定义数量 |
 
@@ -53,7 +57,7 @@ struct insert_deck_card_error;
 
 新牌采用其定义已保存的 [`card_initial_state`](../queries/card_initial_state.md) 查询结果，包含卡牌自身费用与元素调和许可。
 
-位置非负时，从牌堆底起计数，`0` 表示最底端，牌堆大小表示最顶端；负数从顶端计数，`-1` 表示顶端、`-2` 表示顶端下一张的位置。位置必须落在现有牌之间或两端。本命令不调用随机源。
+位置非负时，从牌堆底起计数，`0` 表示最底端，牌堆大小表示最顶端。负数从顶端计数，`-1` 表示顶端、`-2` 表示顶端下一张的位置。位置必须落在现有牌之间或两端。动态输入中每张牌的位置按此前所有插入完成后的牌堆计算。本命令不调用随机源。
 
 ## 示例
 

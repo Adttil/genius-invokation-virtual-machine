@@ -29,6 +29,7 @@ namespace givm
         constexpr auto support_limit() const { return player_.state().support_limit; }
         constexpr bool can_charge() const { return player_.state().can_charge; }
         constexpr plunging_status plunging() const { return player_.state().plunging; }
+        constexpr bool skip_action() const { return player_.state().skip_action; }
         constexpr const dice_counts& dice() const { return player_.state().dice; }
         constexpr auto hand_card_count() const { return player_.hand_card_count(); }
         constexpr auto deck_card_count() const { return player_.deck_card_count(); }
@@ -79,6 +80,7 @@ namespace givm
         constexpr auto support_limit() const { return player_.state().support_limit; }
         constexpr bool can_charge() const { return player_.state().can_charge; }
         constexpr plunging_status plunging() const { return player_.state().plunging; }
+        constexpr bool skip_action() const { return player_.state().skip_action; }
         constexpr auto hand_card_count() const { return player_.hand_card_count(); }
         constexpr auto deck_card_count() const { return player_.deck_card_count(); }
         constexpr auto reaction(elemental_reaction slot) const { return player_.reaction(slot); }

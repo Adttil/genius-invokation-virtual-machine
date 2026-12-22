@@ -3,6 +3,8 @@
 
 #include "response.hpp"
 
+#include <utility>
+
 #include <givm/macro_define.hpp>
 
 namespace givm::detail
@@ -278,7 +280,8 @@ namespace givm::detail
         execution_position loop;
         std::array<optional_entity_id<entity_category::character>, 2> selected{};
         player_id first_player;
-        std::size_t cursor = 0;
+        std::uint8_t cursor = 0;
+        bool previous_resolving_defeat_switch;
     };
 
     struct settlement_driver
@@ -303,7 +306,8 @@ namespace givm::detail
                         const auto active = table[player].state().active_character;
                         if(not active || table[*active].state().alive) continue;
                         context.stack().push(active_selection_progress{ .resume = resume, .loop = context.position(),
-                            .first_player = table.state().active_player });
+                            .first_player = table.state().active_player,
+                            .previous_resolving_defeat_switch = std::exchange(table.state().resolving_defeat_switch, true) });
                         context.stack().push(player, character_id{});
                         context.advance(2 * sizeof(execute_fn));
                         return context.yield(player == player_id{ 0 }
@@ -436,7 +440,7 @@ namespace givm::detail
                 {
                     const auto player0 = all_defeated(table, player_id{ 0 });
                     const auto player1 = all_defeated(table, player_id{ 1 });
-                    if(player0 || player1) return context.end_game(player0 && player1 ? game_result::both_loss
+                    if(player0 || player1) return context.end_game(table, player0 && player1 ? game_result::both_loss
                         : player0 ? game_result::player_1_win : game_result::player_0_win);
                 }
                 const auto begin = current_segment(context);
@@ -651,6 +655,7 @@ namespace givm::detail
                 return start_records(library, table, context, random, context.position(), progress.loop);
             }
             const auto resume = progress.resume;
+            table.state().resolving_defeat_switch = progress.previous_resolving_defeat_switch;
             context.stack().pop<active_selection_progress>();
             return context.jump(resume);
         }

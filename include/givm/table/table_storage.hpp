@@ -22,6 +22,7 @@ namespace givm
         std::uint32_t max_rounds = 14;
         player_id active_player{ 0 };
         bool first_ended = false;
+        bool resolving_defeat_switch = false;
         optional_player_id self_player{};
     };
 

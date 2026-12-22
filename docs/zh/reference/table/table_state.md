@@ -19,8 +19,15 @@ struct table_state;
 | `active_player` | [`player_id`](player_id.md) | 当前行动玩家，初始为玩家 0 |
 | `self_player` | [`optional_player_id`](optional_entity_id.md) | 当前效果的本方；初始为空 |
 | `first_ended` | `bool` | 本回合是否已经有玩家率先宣布结束，初始为 false |
+| `resolving_defeat_switch` | `bool` | 是否正在处理出战角色被击倒后的选人及其引发的效果，默认 false |
 
 进入根回合流程前自动增加回合数，超过 `max_rounds` 时双方失败；初始化流程不受此项限制。详见 [`compile`](../executor/compile.md#自动回合推进)。
+
+## 击倒后的选人
+
+由执行器维护 `resolving_defeat_switch`。从要求玩家选择新出战角色起，到所有相关玩家的 [`active_character_changed`](../definition/events/active_character_changed.md) 响应及其引发的结算全部完成，这个字段保持为真。若其中再次发生击倒选人，内层完成后外层仍为真。后续独立的伤害结算看到的值已恢复为假。
+
+开局选人、主动切换和效果自动切换都不会自行开启这段流程。
 
 ## 当前效果的本方
 

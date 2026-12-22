@@ -35,6 +35,7 @@ namespace givm
         std::uint32_t support_limit = 4;
         bool can_charge = false;
         plunging_status plunging = plunging_status::none;
+        bool skip_action = false;
     };
 }
 

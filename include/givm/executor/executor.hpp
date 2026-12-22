@@ -220,9 +220,10 @@ namespace givm::detail
             return jump(entry.position_);
         }
 
-        constexpr execution_state end_game(game_result result)
+        constexpr execution_state end_game(unrestricted_table& table, game_result result)
         {
             GIVM_ASSERT(result != game_result::no_result);
+            table.state().resolving_defeat_switch = false;
             stack_.push(result);
             return execution_state::finished;
         }

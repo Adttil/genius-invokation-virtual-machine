@@ -29,6 +29,15 @@ namespace givm::detail
         return { std::min(state.count, limit.count), std::min(state.round_usages, limit.round_usages) };
     }
 
+    inline bool has_support_space(player_view player)
+    {
+        auto remaining = player.state().support_limit;
+        if(remaining == 0) return false;
+        for([[maybe_unused]] const auto existing : player.supports())
+            if(--remaining == 0) return false;
+        return true;
+    }
+
     template<bool Fixed, bool IgnoreLimit>
     inline execution_state apply_support_addition(
         const definition_library& library, unrestricted_table& table,
@@ -56,15 +65,8 @@ namespace givm::detail
         debug_validate_entity(table, input.player, "add_support", "player");
         debug_validate_definition(library, input.definition, "add_support", "definition");
 #endif
-        const auto player = std::as_const(table)[input.player];
-        auto remaining_capacity = player.state().support_limit;
-        if(remaining_capacity == 0)
+        if(not has_support_space(std::as_const(table)[input.player]))
             return continue_execution;
-        for([[maybe_unused]] const auto existing : player.supports())
-        {
-            if(--remaining_capacity == 0)
-                return continue_execution;
-        }
         if constexpr(not IgnoreLimit)
             input.state = clamp_support_state(input.state, library[input.definition].query(support_state_limit{}));
         table[input.player].add(input.definition, input.state);

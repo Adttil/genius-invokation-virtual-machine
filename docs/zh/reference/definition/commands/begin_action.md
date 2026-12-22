@@ -28,6 +28,8 @@ enum class begin_action_error {};
 
 先发出 [`action_phase_started`](../events/action_phase_started.md)，每次选择行动前发出 [`before_action`](../events/before_action.md)。支持使用技能或特技、打出手牌、元素调和、主动切换出战角色和宣布结束；当前行动方必须已有出战角色。双方均宣布结束后，本命令才结束行动阶段。
 
+确定行动方时，先处理 [`skip_action`](skip_action.md) 登记的跳过标记。被跳过的玩家不触发 `before_action`，不重算重击资格，也不执行替代行动或选择行动。观察模式只为实际获得新行动机会的玩家报告 `action_started`。
+
 每次 `before_action` 及其响应完成后，按当前行动玩家的骰子总数更新重击资格，再检查出战角色的替代行动。若角色未受控制，按附属遍历顺序选中第一个支持 [`this_action_replacement`](../events/this_action_replacement.md) 的有效实体，执行它提供的行动，跳过玩家选择。快速行动后再次选择时也会检查。受控制时跳过替代行动，正常提供玩家选择。
 
 替代行动不额外支付费用，由附属定义维护次数和移除时机。速度默认为战斗行动，响应可改为快速行动。速度只决定是否交接行动权。角色技能使用和切人更新[下落攻击资格](../../enums/plunging_status.md)。
@@ -56,7 +58,7 @@ enum class begin_action_error {};
 
 在 [`compile_mode::observed`](../../executor/compile_mode.md) 模式下推进主动切人时，在写入新出战角色之前返回 `execution_state::active_character_changed`。相应[视图](../../executor/execution_view/active_character_changed.md)给出目标，牌桌仍可读取切换前的出战角色及其准备技能附属；随后推进才实际切换并处理通知。到达此现场前，费用效果及其派生结算已经完成，骰子与充能已经实际扣除；付款通知仍归入行动段，随后与切换通知一起结算。
 
-以 [`compile_mode::observed`](../../executor/compile_mode.md) 编译时，每次新的行动机会先返回 `execution_state::action_started`，随后才处理 `before_action`。快速行动不结束当前机会；战斗行动结束后，即使另一方已经宣布结束、仍由当前玩家行动，也会报告新的行动机会。宣布结束时先返回 `execution_state::round_end_declared`，此时牌桌上的 `active_player` 仍是宣布结束的一方，随后推进才处理其结束响应。
+以 [`compile_mode::observed`](../../executor/compile_mode.md) 编译时，每次新的行动机会先返回 `execution_state::action_started`，随后才处理 `before_action`。快速行动后若仍由原玩家继续同一次行动机会，就不重复报告。战斗行动结束后，即使另一方已经宣布结束、仍由当前玩家行动，也会报告新的行动机会。宣布结束时先返回 `execution_state::round_end_declared`，此时牌桌上的 `active_player` 仍是宣布结束的一方，随后推进才处理其结束响应。
 
 ## 示例
 

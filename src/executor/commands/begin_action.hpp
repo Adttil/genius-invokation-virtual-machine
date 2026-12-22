@@ -128,42 +128,38 @@ namespace givm::detail
         return context.enter_next();
     }
 
-    template<bool Observed>
-    inline execution_state broadcast_action_phase(
-        const definition_library& library, unrestricted_table& table,
-        execution_context& context, random_fn& random
-    )
-    {
-        end_response<true>(context);
-        context.enter_next();
-        if constexpr(Observed)
-        {
-            return context.yield(execution_state::action_started);
-        }
-        return continue_execution;
-    }
-
-    template<bool Switch, bool Observed>
+    template<std::size_t From, bool Observed>
     inline execution_state prepare_before_action(
-        const definition_library& library, unrestricted_table& table,
+        const definition_library&, unrestricted_table& table,
         execution_context& context, random_fn&
     )
     {
-        if constexpr(Switch)
+        auto& state = table.state();
+        if constexpr(From == action_phase_finish_offset || From == first_round_end_finish_offset<Observed>)
+            end_response<true>(context);
+        if constexpr(From == first_round_end_finish_offset<Observed>)
+            state.active_player = other_player(state.active_player);
+        if constexpr(From == before_action_with_switch_offset)
         {
-            auto& state = table.state();
             if(not state.first_ended)
-            {
                 state.active_player = other_player(state.active_player);
-            }
         }
-        constexpr auto from = Switch ? before_action_with_switch_offset : before_action_offset;
-        jump_to_action_instruction<from, before_action_settlement_offset>(context);
+
+        // A player who has already ended cannot spend a pending skip this round.
+        bool new_action = From != before_action_offset;
+        while(table[state.active_player].state().skip_action)
+        {
+            table[state.active_player].state().skip_action = false;
+            new_action = true;
+            if(state.first_ended) break;
+            state.active_player = other_player(state.active_player);
+        }
+        jump_to_action_instruction<From, before_action_settlement_offset>(context);
         begin_response<true>(context);
         append_event_record(context, before_action{});
-        if constexpr(Switch && Observed)
+        if constexpr(Observed)
         {
-            return context.yield(execution_state::action_started);
+            if(new_action) return context.yield(execution_state::action_started);
         }
         return continue_execution;
     }
@@ -641,22 +637,6 @@ namespace givm::detail
         return jump_to_action_instruction<elemental_tuning_completed_finish_offset<Observed>, before_action_offset>(context);
     }
 
-    template<bool Observed>
-    inline execution_state broadcast_first_round_end(
-        const definition_library& library, unrestricted_table& table,
-        execution_context& context, random_fn& random
-    )
-    {
-        end_response<true>(context);
-        table.state().active_player = other_player(table.state().active_player);
-        jump_to_action_instruction<first_round_end_finish_offset<Observed>, before_action_offset>(context);
-        if constexpr(Observed)
-        {
-            return context.yield(execution_state::action_started);
-        }
-        return continue_execution;
-    }
-
     inline execution_state broadcast_second_round_end(
         const definition_library& library, unrestricted_table& table,
         execution_context& context, random_fn& random
@@ -671,9 +651,9 @@ namespace givm::detail
     {
         writer.write<execute_fn>(&prepare_action_phase);
         compile_settlement(writer, begin_settlement);
-        writer.write(execute_fn{ broadcast_action_phase<Observed> });
-        writer.write<execute_fn>(&prepare_before_action<false, Observed>);
-        writer.write<execute_fn>(&prepare_before_action<true, Observed>);
+        writer.write<execute_fn>(&prepare_before_action<action_phase_finish_offset, Observed>);
+        writer.write<execute_fn>(&prepare_before_action<before_action_offset, Observed>);
+        writer.write<execute_fn>(&prepare_before_action<before_action_with_switch_offset, Observed>);
         compile_settlement(writer, begin_settlement);
         writer.write(execute_fn{ broadcast_before_action<Observed> });
         writer.write<execute_fn>(&execute_action_selection<Observed>);
@@ -707,7 +687,7 @@ namespace givm::detail
         compile_settlement(writer, begin_settlement);
         writer.write(execute_fn{ broadcast_elemental_tuning_completed<Observed> });
         compile_settlement(writer, begin_settlement);
-        writer.write(execute_fn{ broadcast_first_round_end<Observed> });
+        writer.write<execute_fn>(&prepare_before_action<first_round_end_finish_offset<Observed>, Observed>);
         compile_single_response<this_action_replacement, attachment_id>(writer, finish_action_replacement<Observed>);
         compile_settlement(writer, begin_settlement);
         writer.write(execute_fn{ broadcast_second_round_end });

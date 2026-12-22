@@ -12,6 +12,8 @@ struct active_character_changed;
 
 重复设置当前出战角色不产生本通知；首次设置出战角色仍会产生通知。
 
+响应可通过 [`table_state::resolving_defeat_switch`](../../table/table_state.md#击倒后的选人) 判断当前是否仍在处理击倒选人及其引发的效果。
+
 ## 成员对象
 
 | 名称 | 类型 | 说明 |

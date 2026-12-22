@@ -76,7 +76,7 @@ enum class execution_state : std::uint8_t
 
 `round_started` 时，`round_number` 已增加；若超过上限，下一次推进才返回 `finished`。未超限时，后续推进先清空双方骰子；随后执行回合程序。该程序应先安排 `start_dice_roll_phase` 完成投骰与全部重投，再用 `start_round` 显式广播同名的 [`round_started`](../definition/events/round_started.md) 规则事件。冻结在该规则事件中解除，观察现场及投骰阶段尚未解除。
 
-`action_started` 时，`active_player` 是当前获得行动机会的玩家：首次行动在行动阶段开始的响应结束后报告；战斗行动结束后再次报告，即使另一方已经宣布结束、仍由同一玩家行动；快速行动后不重复报告。以上行动通知均早于该次 [`before_action`](../definition/events/before_action.md) 响应。
+`action_started` 时，`active_player` 是当前获得行动机会的玩家：首次行动在行动阶段开始的响应结束后报告；战斗行动结束后再次报告，即使另一方已经宣布结束、仍由同一玩家行动；快速行动后继续同一次机会时不重复报告。若有 [`skip_action`](../definition/commands/skip_action.md) 标记，跳过对应玩家后只报告实际获得的新行动机会。以上行动通知均早于该次 [`before_action`](../definition/events/before_action.md) 响应。
 
 `round_end_declared` 时，`active_player` 仍是宣布结束的一方，结束声明标记已经写入，随后推进才处理 [`round_end_declared`](../definition/events/round_end_declared.md) 响应。第一方的结束响应完成、行动机会交给另一方后，再报告 `action_started`。`round_ending` 时，`active_player` 仍是最后宣布结束的一方，结束声明标记尚未清除；随后推进才准备下一回合的先手并处理 [`round_ended`](../definition/events/round_ended.md) 响应。
 

@@ -16,7 +16,7 @@
 
 命令是否消费响应输入，由编译时给出的具体命令值决定。每个动态命令要求响应通过 `invoke` 提交一个由其成员类型 `input_type` 指定的 [命令输入](command_inputs.md) 对象；使用固定参数的命令不占输入位置。每个已编译入口所需输入对象的数量、类型和顺序固定，对象中的数组长度可以在响应时决定。仅支持固定模式的命令没有 `input_type`。输入类型可以显式复用事件类型，但命令不借用外层响应事件。相对玩家参数以当前效果的本方为基准。命令的内部执行函数不属于公开接口；对局通过 [执行器](../executor/executor.md) 推进，并通过执行现场观察结果和提交行动输入。
 
-`set_active_character{}`、`use_skill{}`、`play_card{}`、`trigger_end_phase{}`、`return_hand_card{}`、`transfer_hand_card{}`、`remove_hand_card{}`、`set_skill_state{}`、`set_energy{}`、`modify_energy{}`、`deal_damage{}`、`apply_element{}`、`heal{}`、`increase_max_health{}`、`create_hand_card{}`、`add_dice{}`、`remove_dice{}`、`reroll_dice{}`，以及实体生成、添加、转移、状态设置、按增量修改和移除命令默认构造时采用动态输入；也可以显式指定固定参数，具体用法见各自页面。角色附属实体的状态修改、移除和转移命令使用 [relative_attachment_target](commands/attachment_target.md) 按定义或装备类别定位；其他按定义定位的命令显式指定 `definition`。
+`insert_deck_card{}`、`set_active_character{}`、`use_skill{}`、`play_card{}`、`trigger_end_phase{}`、`return_hand_card{}`、`transfer_hand_card{}`、`remove_hand_card{}`、`set_skill_state{}`、`set_energy{}`、`modify_energy{}`、`deal_damage{}`、`apply_element{}`、`heal{}`、`set_health{}`、`increase_max_health{}`、`create_hand_card{}`、`add_dice{}`、`remove_dice{}`、`convert_dice{}`、`reroll_dice{}`，以及实体生成、添加、转移、状态设置、按增量修改和移除命令默认构造时采用动态输入；也可以显式指定固定参数，具体用法见各自页面。角色附属实体的状态修改、移除和转移命令使用 [relative_attachment_target](commands/attachment_target.md) 按定义或装备类别定位；其他按定义定位的命令显式指定 `definition`。
 
 固定效果命令使用角色位置、本方或对方身份、定义 ID，不保存对局中才分配的实体 ID。具体实体 ID 由响应在运行时通过动态输入提交。角色位置在命令执行时解析，仅使用相对于所选一方当前出战角色的有符号偏移。
 
@@ -55,6 +55,7 @@
 | [`start_dice_roll_phase`](commands/start_dice_roll_phase.md) | 双方投骰阶段的处理命令 |
 | [`start_battle`](commands/start_battle.md) | 首回合战斗开始的通知命令 |
 | [`begin_action`](commands/begin_action.md) | 行动阶段的处理命令 |
+| [`skip_action`](commands/skip_action.md) | 跳过一方的下一次行动机会 |
 | [`end_round`](commands/end_round.md) | 回合结束命令 |
 | [`end_game`](commands/end_game.md) | 按指定胜负结果结束对局的命令 |
 
@@ -64,6 +65,7 @@
 | --- | --- |
 | [`add_dice`](commands/add_dice.md) | 增加指定种类和数量的元素骰并通知的命令 |
 | [`remove_dice`](commands/remove_dice.md) | 扣除指定种类和数量的元素骰并通知的命令 |
+| [`convert_dice`](commands/convert_dice.md) | 将指定元素骰转换为等量的目标元素骰 |
 | [`reroll_dice`](commands/reroll_dice.md) | 指定玩家逐次选择骰子进行重投的命令 |
 | [`use_skill`](commands/use_skill.md) | 直接使用技能并通知，不支付技能费用 |
 | [`play_card`](commands/play_card.md) | 从手牌自动打出一张牌，跳过费用和玩家选择 |
@@ -72,6 +74,7 @@
 | [`modify_energy`](commands/modify_energy.md) | 按有符号增量修改单角色或多个角色充能的命令 |
 | [`deal_damage`](commands/deal_damage.md) | 造成单体或范围伤害，按目标汇总并逐段通知 |
 | [`heal`](commands/heal.md) | 逐目标处理治疗，通知预期和实际恢复量 |
+| [`set_health`](commands/set_health.md) | 直接设定生命值，不触发伤害和治疗事件 |
 | [`increase_max_health`](commands/increase_max_health.md) | 增加生命上限，可附带一次治疗 |
 | [`apply_element`](commands/apply_element.md) | 元素附着命令 |
 
@@ -83,6 +86,7 @@
 | [`set_support_state`](commands/set_support_state.md) | 设置支援的完整状态 |
 | [`modify_support_state`](commands/modify_support_state.md) | 按增量修改支援的层数和次数 |
 | [`remove_support`](commands/remove_support.md) | 移除支援并通知离场 |
+| [`transfer_support`](commands/transfer_support.md) | 将支援连同当前状态移交给另一方 |
 | [`summon`](commands/summon.md) | 召唤指定实体，由已有同类实体处理重复请求 |
 | [`add_summon`](commands/add_summon.md) | 直接添加独立召唤物 |
 | [`set_summon_state`](commands/set_summon_state.md) | 设置召唤物的完整状态 |

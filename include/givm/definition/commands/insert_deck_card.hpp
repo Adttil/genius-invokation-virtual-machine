@@ -3,9 +3,12 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
+#include <tuple>
 
 #include "../../table.hpp"
+#include "../../utils/stack.hpp"
 
 namespace givm
 {
@@ -13,6 +16,7 @@ namespace givm
     {
         enum class reason
         {
+            dynamic_input_in_root,
             invalid_player,
             invalid_definition
         };
@@ -27,6 +31,8 @@ namespace givm
         using reason = insert_deck_card_error::reason;
         switch(error.cause)
         {
+        case reason::dynamic_input_in_root:
+            return "insert_deck_card: cannot consume dynamic input in a root program";
         case reason::invalid_player:
             return "insert_deck_card: player must be player 0 or 1; got " + std::to_string(error.value);
         case reason::invalid_definition:
@@ -35,14 +41,35 @@ namespace givm
         return {};
     }
 
+    struct deck_card_insertion
+    {
+        card_definition_id definition;
+        std::int32_t position = -1;
+    };
+
+    struct insert_deck_card_input
+    {
+        player_id player;
+        std::span<const deck_card_insertion> cards;
+    };
+
     struct insert_deck_card
     {
         using error_type = insert_deck_card_error;
+        using input_type = insert_deck_card_input;
 
-        player_id player;
-        optional_definition_id<definition_category::card> definition{};
+        player_id player{};
+        optional_card_definition_id definition{};
         std::int32_t position = -1;
     };
+}
+
+namespace givm::detail
+{
+    inline auto command_input_members(const insert_deck_card_input& input) noexcept
+    {
+        return std::tuple{ dynamic_array<deck_card_insertion>(input.cards), input.player };
+    }
 }
 
 #endif

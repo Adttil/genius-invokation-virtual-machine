@@ -27,6 +27,7 @@ namespace givm::detail
     template<> inline constexpr std::string_view debug_command_name<set_support_state> = "set_support_state";
     template<> inline constexpr std::string_view debug_command_name<modify_support_state> = "modify_support_state";
     template<> inline constexpr std::string_view debug_command_name<remove_support> = "remove_support";
+    template<> inline constexpr std::string_view debug_command_name<transfer_support> = "transfer_support";
     template<> inline constexpr std::string_view debug_command_name<summon> = "summon";
     template<> inline constexpr std::string_view debug_command_name<add_summon> = "add_summon";
     template<> inline constexpr std::string_view debug_command_name<set_summon_state> = "set_summon_state";
@@ -48,6 +49,7 @@ namespace givm::detail
     template<> inline constexpr std::string_view debug_command_name<replace_cards_both> = "replace_cards_both";
     template<> inline constexpr std::string_view debug_command_name<start_round> = "start_round";
     template<> inline constexpr std::string_view debug_command_name<begin_action> = "begin_action";
+    template<> inline constexpr std::string_view debug_command_name<skip_action> = "skip_action";
     template<> inline constexpr std::string_view debug_command_name<use_skill> = "use_skill";
     template<> inline constexpr std::string_view debug_command_name<play_card> = "play_card";
     template<> inline constexpr std::string_view debug_command_name<set_skill_state> = "set_skill_state";
@@ -59,10 +61,12 @@ namespace givm::detail
     template<> inline constexpr std::string_view debug_command_name<reroll_dice> = "reroll_dice";
     template<> inline constexpr std::string_view debug_command_name<add_dice> = "add_dice";
     template<> inline constexpr std::string_view debug_command_name<remove_dice> = "remove_dice";
+    template<> inline constexpr std::string_view debug_command_name<convert_dice> = "convert_dice";
     template<> inline constexpr std::string_view debug_command_name<start_battle> = "start_battle";
     template<> inline constexpr std::string_view debug_command_name<deal_damage> = "deal_damage";
     template<> inline constexpr std::string_view debug_command_name<apply_element> = "apply_element";
     template<> inline constexpr std::string_view debug_command_name<heal> = "heal";
+    template<> inline constexpr std::string_view debug_command_name<set_health> = "set_health";
     template<> inline constexpr std::string_view debug_command_name<increase_max_health> = "increase_max_health";
     template<> inline constexpr std::string_view debug_command_name<return_response> = "return_response";
     template<> inline constexpr std::string_view debug_command_name<defer_program> = "defer_program";

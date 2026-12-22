@@ -21,6 +21,7 @@ struct player_state;
 | `summon_limit` | `std::uint32_t` | 该玩家当前可容纳的召唤物数量上限，默认 4 |
 | `can_charge` | `bool` | 本次行动的普通攻击可否按骰数视为重击，默认 false |
 | `plunging` | [`plunging_status`](../enums/plunging_status.md) | 下落攻击资格，默认 `none` |
+| `skip_action` | `bool` | 下次轮到该玩家时是否[跳过行动](../definition/commands/skip_action.md)，默认 false |
 
 两位玩家分别拥有自己的 `summon_limit`。上限只限制新召唤物的创建；若当前上限低于已有召唤物数量，已有召唤物仍然保留。同定义召唤物仍会收到重复召唤请求，详见 [summon](../definition/commands/summon.md)。
 

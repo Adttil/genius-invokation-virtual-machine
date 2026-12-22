@@ -11,11 +11,11 @@
 namespace givm::detail
 {
     inline execution_state end_game_execute(
-        const definition_library& library, unrestricted_table&,
+        const definition_library& library, unrestricted_table& table,
         execution_context& context, random_fn&
     )
     {
-        return context.end_game(context.instruction_data<1, end_game>(library).result);
+        return context.end_game(table, context.instruction_data<1, end_game>(library).result);
     }
 
     inline void compile(program_writer& writer, const end_game& command, compile_mode)
