@@ -8,7 +8,7 @@
 struct character_state;
 ```
 
-角色在对局中的生命值、充能、自身元素、元素附着和可装备的武器类别。
+角色在队伍中的位置，以及对局中的生命值、充能、自身元素、元素附着和可装备的武器类别。
 
 ## 成员对象
 
@@ -23,6 +23,7 @@ struct character_state;
 | `allowed_weapon_types` | [`weapon_type_mask`](../enums/weapon_type_mask.md) | 允许装备的武器类别，默认全部为 false，表示不能装备武器 |
 | `alive` | `bool` | 默认 true；仍存活或濒死，确认击倒后为 false |
 | `energy_tag` | [`optional_tag_id`](optional_tag_id.md) | 充能类型；默认空值表示普通充能，非空值表示对应标签的替代充能 |
+| `position` | `std::uint32_t` | 角色在所属玩家队伍中的当前位置，从零开始，随换位或插队更新 |
 
 ## 注意
 

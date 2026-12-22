@@ -52,9 +52,9 @@ namespace givm
             if(character.player_id().index() >= 2) return active_character_selection_validation::invalid_player;
             if(character.player_id() != player()) return active_character_selection_validation::wrong_player;
             const auto characters = card_table[player()].characters<false>();
-            if(character.index() >= characters.size() || not characters[character.index()])
+            if(character.index() >= characters.size() || not card_table[character])
                 return active_character_selection_validation::invalid_character;
-            const auto& state = characters[character.index()].state();
+            const auto& state = card_table[character].state();
             if(not state.alive || state.health == 0) return active_character_selection_validation::defeated_character;
             return active_character_selection_validation::valid;
         }

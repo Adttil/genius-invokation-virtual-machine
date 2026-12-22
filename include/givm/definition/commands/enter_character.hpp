@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string>
 
 #include "../../table.hpp"
@@ -40,7 +41,8 @@ namespace givm
         using error_type = enter_character_error;
 
         player_id player;
-        optional_definition_id<definition_category::character> definition{};
+        optional_character_definition_id definition{};
+        std::uint32_t position = std::numeric_limits<std::uint32_t>::max();
     };
 }
 

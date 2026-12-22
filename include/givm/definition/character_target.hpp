@@ -36,11 +36,15 @@ namespace givm
             const auto count = characters.size();
             if(count == 0) return nullptr;
 
-            if(not player.state().active_character) return nullptr;
+            const auto active_id = player.state().active_character;
+            if(not active_id) return nullptr;
+            const auto active = table[*active_id];
+            if(target.offset == 0 && active && (not SkipDefeated || (active.state().alive && active.state().health != 0)))
+                return active_id;
             const auto shift = static_cast<std::int64_t>(target.offset) % static_cast<std::int64_t>(count);
             const auto normalized = shift < 0 ? count - static_cast<std::size_t>(-shift)
                                              : static_cast<std::size_t>(shift);
-            auto index = player.state().active_character.get().index() + normalized;
+            auto index = active.state().position + normalized;
             if(index >= count) index -= count;
             for(std::size_t visited = 0; visited != count; ++visited)
             {
@@ -97,7 +101,7 @@ namespace givm
             {
                 if(selection() != character_selection::prioritized) return *id;
                 const auto characters = table[id->player_id()].characters<false>();
-                auto index = id->index();
+                auto index = table[*id].state().position;
                 for(std::size_t i = 0; i != characters.size(); ++i)
                 {
                     const auto character = characters[index];

@@ -31,7 +31,7 @@ friend constexpr bool operator==(character_id, character_id) = default;
 
 ## 注意
 
-通过 [`load_deck`](../executor/load_deck.md) 初次装载角色时，角色位置与 `linked_deck::characters` 中的下标对应。规则中新入场的角色应通过牌桌的角色视图取得 ID。
+通过 [`load_deck`](../executor/load_deck.md) 初次装载角色时，角色 ID 的 `index()` 与初始位置都等于 `linked_deck::characters` 中的下标。[换位](../definition/commands/swap_character_positions.md)和[插队](../definition/commands/enter_character.md)会改变位置，已有角色的 ID 保持不变。按当前位置查找角色可用 [`player_view::characters<false>()`](player_view/characters.md)。
 
 ID 本身不包含牌桌身份。清理实体后，原有 ID 可能失效；详见[实体的身份与访问](entity_access.md)。
 

@@ -125,6 +125,7 @@ namespace givm::detail
             GIVM_ASSERT(data.deck_card_datas.empty());
             GIVM_ASSERT(data.deck_card_order.empty());
             GIVM_ASSERT(data.character_datas.empty());
+            GIVM_ASSERT(data.character_order.empty());
             std::ranges::copy(reactions, data.reactions.begin());
 
             data.deck_card_datas.reserve(deck.cards.size());
@@ -136,9 +137,12 @@ namespace givm::detail
             }
 
             data.character_datas.reserve(deck.characters.size());
+            data.character_order.reserve(deck.characters.size());
             for(definition_id<definition_category::character> definition : deck.characters)
             {
-                data.character_datas.emplace_back(definition.value(), character_state{});
+                const auto index = static_cast<std::uint32_t>(data.character_datas.size());
+                data.character_datas.emplace_back(definition.value(), character_state{ .position = index });
+                data.character_order.push_back(index);
             }
         }
 
@@ -238,8 +242,16 @@ namespace givm::detail
         template<class Self>
         constexpr auto operator[](this Self& self, character_id character_id)
         {
-            const auto player = self[character_id.player_id()];
-            return player.template characters<false>()[character_id.index()];
+            auto& storage = detail::table_accessor::storage_of(self);
+            auto& player = storage.player_datas[character_id.player_id().index()];
+            using table_type = std::remove_reference_t<decltype(self)>;
+            auto result = detail::table_accessor::make_uninitialized<character_handle<table_type>>();
+            detail::table_accessor::storage_of(result) = {
+                .table = &self,
+                .player = &player,
+                .data = &player.character_datas[character_id.index()]
+            };
+            return result;
         }
 
         template<class Self>

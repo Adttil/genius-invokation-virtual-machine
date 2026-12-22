@@ -54,6 +54,7 @@ namespace givm::detail
         std::vector<support_data> support_datas;
         std::vector<combat_status_data> combat_status_datas;
         std::vector<character_data> character_datas;
+        std::vector<std::uint32_t> character_order;
 
         void clean_up() noexcept
         {
@@ -107,7 +108,28 @@ namespace givm::detail
             clean_up_datas(summon_datas);
             clean_up_datas(support_datas);
             clean_up_datas(combat_status_datas);
+
+            // Keep the old positions until all surviving characters have their new IDs.
+            constexpr auto removed = std::numeric_limits<std::uint32_t>::max();
+            const auto active = state.active_character;
+            const auto active_position = active && (*active).index() < character_datas.size()
+                ? character_datas[(*active).index()].state.position : removed;
             clean_up_datas(character_datas);
+            if(character_datas.size() != character_order.size())
+            {
+                std::ranges::fill(character_order, removed);
+                for(std::uint32_t index = 0; index != character_datas.size(); ++index)
+                    character_order[character_datas[index].state.position] = index;
+                if(active_position != removed)
+                {
+                    const auto index = character_order[active_position];
+                    if(index == removed) state.active_character = nullptr;
+                    else state.active_character = character_id{ (*active).player_id(), index };
+                }
+                std::erase(character_order, removed);
+                for(std::uint32_t position = 0; position != character_order.size(); ++position)
+                    character_datas[character_order[position]].state.position = position;
+            }
         }
     };
 }

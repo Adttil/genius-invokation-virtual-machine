@@ -3,6 +3,7 @@
 
 #include "../program_writer.hpp"
 
+#include <limits>
 #include <vector>
 
 #include <givm/executor/executor.hpp>
@@ -24,9 +25,18 @@ namespace givm::detail
         debug_validate_entity(table, instruction.player, "enter_character", "player");
         debug_validate_definition(library, instruction.definition.get<definition_category::character>(), "enter_character", "definition");
 #endif
-        const auto definition = library[instruction.definition.get<definition_category::character>()];
-        const auto state = definition.query(character_initial_state{});
-        const auto character = table[instruction.player].add(instruction.definition.get<definition_category::character>(), state);
+        const auto player = table[instruction.player];
+        const auto count = static_cast<std::uint32_t>(player.characters<false>().size());
+        const auto position = instruction.position == std::numeric_limits<std::uint32_t>::max()
+            ? count : instruction.position;
+#ifndef NDEBUG
+        if(position > count)
+            throw command_input_error{ "enter_character", invalid_numeric_argument{ "position", position, count } };
+#endif
+        const auto definition = library[*instruction.definition];
+        auto state = definition.query(character_initial_state{});
+        state.position = position;
+        const auto character = player.add(*instruction.definition, state);
         for(std::size_t skill_index = 0; ; ++skill_index)
         {
             const auto skill = definition.query(character_initial_skill{ skill_index });

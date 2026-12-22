@@ -59,7 +59,9 @@ struct modify_energy_error;
 - `others`：修改该玩家中定位角色以外的全部有效存活角色。
 - `all`：修改该玩家的全部有效存活角色。
 
-范围模式以循环偏移后的原位置为锚点，不因锚点角色战败而改变位置。没有角色或没有出战角色时跳过命令。
+没有角色或没有出战角色时跳过命令。范围模式以循环偏移后定位的角色为锚点，即使该角色已战败也不顺延。
+
+`others` 和 `all` 按命令开始时的队伍顺序，从锚点起循环处理角色。`others` 排除的是锚点角色本人。响应 [`changing_energy`](../events/changing_energy.md) 时发生的换位不会改变本次处理的顺序，中途加入的角色也不会获得本次充能。轮到每个角色时，若角色已离场、已战败或生命值为零，则跳过该角色。
 
 例如 `givm::modify_energy{ .target = { givm::relative_player::self, 0, givm::character_selection::others }, .delta = 1 }` 给命令执行时的全部本方存活后台角色各增加一点充能。
 

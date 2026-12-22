@@ -65,23 +65,35 @@ namespace givm::detail
         return resolve_character_target<false>(table, target);
     }
 
+    inline void for_each_group_target(const auto& anchor, character_selection selection, auto&& visit)
+    {
+        const auto characters = anchor.player().template characters<false>();
+        const auto count = characters.size();
+        auto position = anchor.state().position;
+        const auto skip_anchor = selection == character_selection::others;
+        if(skip_anchor && ++position == count) position = 0;
+        for(std::size_t remaining = count - skip_anchor; remaining != 0; --remaining)
+        {
+            visit(characters[position]);
+            if(++position == count) position = 0;
+        }
+    }
+
     inline std::vector<character_id> collect_character_targets(const unrestricted_table& table,
         character_id anchor, character_selection selection, bool include_defeated = false)
     {
-        const auto characters = table[anchor.player_id()].template characters<false>();
         std::vector<character_id> targets;
-        auto index = anchor.index();
-        const auto count = characters.size();
-        const auto remaining = selection == character_selection::character || selection == character_selection::prioritized ? 1
-            : count - (selection == character_selection::others);
-        if(selection == character_selection::others && ++index == count) index = 0;
-        for(std::size_t visited = 0; visited != remaining; ++visited)
+        const auto first = table[anchor];
+        if(selection == character_selection::character || selection == character_selection::prioritized)
         {
-            const auto character = characters[index];
+            if(first && (include_defeated || first.state().alive)) targets.push_back(anchor);
+            return targets;
+        }
+        for_each_group_target(first, selection, [&](const auto character)
+        {
             if(character && (include_defeated || character.state().alive))
                 targets.push_back(character.id());
-            if(++index == count) index = 0;
-        }
+        });
         return targets;
     }
 }

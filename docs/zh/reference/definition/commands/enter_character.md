@@ -21,7 +21,8 @@ struct enter_character;
 | 名称 | 类型 | 说明 |
 | --- | --- | --- |
 | `player` | [`player_id`](../../table/player_id.md) | 角色所属的玩家 |
-| `definition` | `optional_definition_id<givm::definition_category::character>` | 要入场的角色定义 |
+| `definition` | `optional_character_definition_id` | 要入场的角色定义 |
+| `position` | `std::uint32_t` | 从零开始的插入位置，默认值 `std::numeric_limits<std::uint32_t>::max()` 表示追加到末尾 |
 
 ## 编译检查
 
@@ -49,6 +50,8 @@ struct enter_character_error;
 仅与当前 `cause` 对应的附加成员具有诊断含义。
 
 ## 注意
+
+执行命令时队伍有 `n` 名角色，显式插入位置取 `[0, n]`。插入后，该位置及其后的角色依次后移一位。指定 `n` 与省略位置的效果相同。已有角色及其技能和附属实体的 ID 保持不变。越界位置在 Debug 下抛出 [`command_input_error`](../../executor/command_input_error.md)。
 
 新角色使用定义库已保存的 [`character_initial_state`](../queries/character_initial_state.md) 结果作为初始状态，再从零开始逐项查询 [`character_initial_skill`](../queries/character_initial_skill.md)，直到首次得到无效 ID，并以默认技能状态加入角色。入场不自动将其设为出战角色。
 

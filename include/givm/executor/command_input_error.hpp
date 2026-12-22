@@ -68,7 +68,7 @@ namespace givm
 
     struct invalid_entity_relation
     {
-        enum class reason { inactive_character, defeated_character, same_character, invalid_skill_damage_source };
+        enum class reason { inactive_character, defeated_character, same_character, different_players, invalid_skill_damage_source };
         std::string field;
         reason cause;
     };
@@ -158,6 +158,7 @@ namespace givm
                 case reason_type::reason::inactive_character: return reason.field + ": character is not active";
                 case reason_type::reason::defeated_character: return reason.field + ": character is defeated";
                 case reason_type::reason::same_character: return reason.field + ": source and target character are the same";
+                case reason_type::reason::different_players: return reason.field + ": characters belong to different players";
                 case reason_type::reason::invalid_skill_damage_source:
                     return reason.field + ": skill damage requires a character, skill or attachment source";
                 }

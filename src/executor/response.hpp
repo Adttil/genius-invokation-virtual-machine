@@ -60,14 +60,14 @@ namespace givm::detail
             const auto player = table[player_id];
             const auto characters = player.template characters<false>();
             const auto active_character = player.state().active_character;
-            if(active_character) append_character(characters[active_character.get().index()]);
+            if(active_character) append_character(table[*active_character]);
             for(auto combat_status : player.combat_statuses())
             {
                 append_broadcast_target<TEvent>(library, combat_status, targets);
             }
             if(active_character)
             {
-                auto index = active_character.get().index();
+                auto index = table[*active_character].state().position;
                 for(std::size_t offset = 1; offset < characters.size(); ++offset)
                 {
                     if(++index == characters.size()) index = 0;

@@ -16,7 +16,7 @@
 
 命令是否消费响应输入，由编译时给出的具体命令值决定。每个动态命令要求响应通过 `invoke` 提交一个由其成员类型 `input_type` 指定的 [命令输入](command_inputs.md) 对象；使用固定参数的命令不占输入位置。每个已编译入口所需输入对象的数量、类型和顺序固定，对象中的数组长度可以在响应时决定。仅支持固定模式的命令没有 `input_type`。输入类型可以显式复用事件类型，但命令不借用外层响应事件。相对玩家参数以当前效果的本方为基准。命令的内部执行函数不属于公开接口；对局通过 [执行器](../executor/executor.md) 推进，并通过执行现场观察结果和提交行动输入。
 
-`insert_deck_card{}`、`set_active_character{}`、`use_skill{}`、`play_card{}`、`trigger_end_phase{}`、`return_hand_card{}`、`transfer_hand_card{}`、`remove_hand_card{}`、`set_skill_state{}`、`set_energy{}`、`modify_energy{}`、`deal_damage{}`、`apply_element{}`、`heal{}`、`set_health{}`、`increase_max_health{}`、`create_hand_card{}`、`add_dice{}`、`remove_dice{}`、`convert_dice{}`、`reroll_dice{}`，以及实体生成、添加、转移、状态设置、按增量修改和移除命令默认构造时采用动态输入；也可以显式指定固定参数，具体用法见各自页面。角色附属实体的状态修改、移除和转移命令使用 [relative_attachment_target](commands/attachment_target.md) 按定义或装备类别定位；其他按定义定位的命令显式指定 `definition`。
+`insert_deck_card{}`、`set_active_character{}`、`swap_character_positions{}`、`use_skill{}`、`play_card{}`、`trigger_end_phase{}`、`return_hand_card{}`、`transfer_hand_card{}`、`remove_hand_card{}`、`set_skill_state{}`、`set_energy{}`、`modify_energy{}`、`deal_damage{}`、`apply_element{}`、`heal{}`、`set_health{}`、`increase_max_health{}`、`create_hand_card{}`、`add_dice{}`、`remove_dice{}`、`convert_dice{}`、`reroll_dice{}`，以及实体生成、添加、转移、状态设置、按增量修改和移除命令默认构造时采用动态输入；也可以显式指定固定参数，具体用法见各自页面。角色附属实体的状态修改、移除和转移命令使用 [relative_attachment_target](commands/attachment_target.md) 按定义或装备类别定位；其他按定义定位的命令显式指定 `definition`。
 
 固定效果命令使用角色位置、本方或对方身份、定义 ID，不保存对局中才分配的实体 ID。具体实体 ID 由响应在运行时通过动态输入提交。角色位置在命令执行时解析，仅使用相对于所选一方当前出战角色的有符号偏移。
 
@@ -30,6 +30,7 @@
 | [`enter_character`](commands/enter_character.md) | 角色入场命令 |
 | [`shuffle_deck`](commands/shuffle_deck.md) | 洗牌命令 |
 | [`set_active_character`](commands/set_active_character.md) | 按固定目标或响应输入设置出战角色 |
+| [`swap_character_positions`](commands/swap_character_positions.md) | 交换同一方两名角色的位置，保留原出战角色 |
 | [`select_active_character_both`](commands/select_active_character_both.md) | 双方开局出战角色的选择命令 |
 | [`draw_cards`](commands/draw_cards.md) | 抽牌命令 |
 | [`create_hand_card`](commands/create_hand_card.md) | 向手牌中生成一张指定牌的命令 |

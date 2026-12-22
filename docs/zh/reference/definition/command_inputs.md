@@ -74,6 +74,7 @@
 | [`convert_dice_input`](command_inputs/convert_dice_input.md) | [`convert_dice`](commands/convert_dice.md) 的动态输入 |
 | [`increase_max_health_input`](command_inputs/increase_max_health_input.md) | [`increase_max_health`](commands/increase_max_health.md) 的动态输入 |
 | [`set_active_character_input`](command_inputs/set_active_character_input.md) | [`set_active_character`](commands/set_active_character.md) 的动态输入 |
+| [`swap_character_positions_input`](command_inputs/swap_character_positions_input.md) | [`swap_character_positions`](commands/swap_character_positions.md) 的动态输入 |
 | [`use_skill_input`](command_inputs/use_skill_input.md) | [`use_skill`](commands/use_skill.md) 的动态输入 |
 | [`play_card_input`](command_inputs/play_card_input.md) | [`play_card`](commands/play_card.md) 的动态输入 |
 | [`attachment_target`](commands/attachment_target.md) | 附属实体输入中的具体 ID 或装备定位 |

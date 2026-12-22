@@ -16,6 +16,7 @@ namespace givm::detail
         enter_character,
         shuffle_deck,
         set_active_character,
+        swap_character_positions,
         select_active_character_both,
         draw_cards,
         return_hand_card,

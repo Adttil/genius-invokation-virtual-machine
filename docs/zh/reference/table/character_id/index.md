@@ -6,4 +6,4 @@
 constexpr std::uint32_t index() const noexcept;
 ```
 
-取得最后一级的索引，与组合构造传入的 index 一致。卡牌状态使用全桌状态槽位索引；反应 ID 返回反应槽位的整数编码。
+取得构造角色 ID 时使用的索引。换位和插队不会改变此索引。角色在队伍中的当前位置由 [`character_state::position`](../character_state.md) 给出。

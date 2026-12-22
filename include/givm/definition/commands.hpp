@@ -5,6 +5,7 @@
 #include "commands/enter_character.hpp"
 #include "commands/shuffle_deck.hpp"
 #include "commands/set_active_character.hpp"
+#include "commands/swap_character_positions.hpp"
 #include "commands/select_active_character_both.hpp"
 #include "commands/draw_cards.hpp"
 #include "commands/return_hand_card.hpp"

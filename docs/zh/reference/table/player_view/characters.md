@@ -9,7 +9,7 @@ template<bool SkipErased = true>
 constexpr auto characters() const;
 ```
 
-遍历该玩家的角色。
+从队首开始，按当前位置遍历该玩家的角色。换位或插队后，遍历顺序随之改变。
 
 ## 模板参数
 
@@ -22,6 +22,8 @@ constexpr auto characters() const;
 产生 [`character_view`](../character_view.md) 的范围。
 
 ## 注意
+
+`characters<false>()[position]` 直接取得该位置的角色。已知角色 ID 时，使用 `table[id]` 取得角色，通过 `table[id].state().position` 读取其当前位置。已击倒但仍在场的角色仍占据位置。
 
 遍历所得访问对象的存活约定见[实体的身份与访问](../entity_access.md)。
 

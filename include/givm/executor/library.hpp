@@ -364,7 +364,9 @@ namespace givm
             for(const auto character : writable_table[player].characters())
             {
                 const auto definition = (*this)[character.definition_id()];
-                character.state() = definition.query(character_initial_state{});
+                auto state = definition.query(character_initial_state{});
+                state.position = character.state().position;
+                character.state() = state;
                 for(std::size_t skill_index = 0; ; ++skill_index)
                 {
                     const auto skill = definition.query(character_initial_skill{ skill_index });

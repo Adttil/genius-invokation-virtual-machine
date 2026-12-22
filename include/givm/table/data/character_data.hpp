@@ -32,6 +32,7 @@ namespace givm
         optional_tag_id energy_tag{};
         givm::element element = givm::element::none;
         bool alive = true;
+        std::uint32_t position = 0;
     };
 }
 

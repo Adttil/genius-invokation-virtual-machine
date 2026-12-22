@@ -25,6 +25,8 @@ struct relative_character_target
 
 玩家先按 [`table_state::self_player`](../../table/table_state.md) 确定，必须存在有效本方；动态伤害和治疗需要不依赖本方时，可以直接提供具体 `character_id`。随后以所选一方的当前出战角色为基准进行循环偏移：`0` 表示出战位置，`1` 表示下一个，`-1` 表示上一个。偏移按位置计算，不表示跳过若干名存活角色；目标方没有出战角色时无法定位。
 
+[换位](../commands/swap_character_positions.md)和[插入角色](../commands/enter_character.md)后，后续偏移立即按新的队伍顺序计算。`character_id::index()` 保持不变。
+
 普通伤害不跳过指定位置改选其他角色。只有伤害的 `prioritized` 从偏移后的位置继续向后循环寻找第一名 `alive && health > 0` 的角色；没有候选时无操作。切换出战角色继续使用其寻找存活角色的规则。作为基准的出战角色生命已经为 `0` 不妨碍定位其他位置。
 
 [`transfer_attachment`](../commands/transfer_attachment.md) 的固定模式也从原角色和目标角色各自的偏移位置向后循环寻找存活角色，只接受 `character` 范围；调用方必须保证能定位到不同的角色，且原角色上存在相应附属实体。

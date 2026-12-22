@@ -9,6 +9,7 @@ namespace givm::detail
     template<> inline constexpr std::string_view debug_command_name<enter_character> = "enter_character";
     template<> inline constexpr std::string_view debug_command_name<shuffle_deck> = "shuffle_deck";
     template<> inline constexpr std::string_view debug_command_name<set_active_character> = "set_active_character";
+    template<> inline constexpr std::string_view debug_command_name<swap_character_positions> = "swap_character_positions";
     template<> inline constexpr std::string_view debug_command_name<select_active_character_both> = "select_active_character_both";
     template<> inline constexpr std::string_view debug_command_name<draw_cards> = "draw_cards";
     template<> inline constexpr std::string_view debug_command_name<return_hand_card> = "return_hand_card";

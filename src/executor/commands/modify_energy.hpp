@@ -4,6 +4,7 @@
 #include "../program_writer.hpp"
 
 #include <algorithm>
+#include <memory>
 #include <vector>
 
 #ifndef NDEBUG
@@ -39,15 +40,6 @@ namespace givm::detail
     template<bool Adjust, bool Notify>
     struct energy_modification_driver
     {
-        struct range_progress
-        {
-            player_id player;
-            std::size_t count;
-            std::size_t anchor;
-            std::int64_t delta;
-            std::size_t cursor = 0;
-        };
-
         static void commit(unrestricted_table& table, execution_context& context, changing_energy event)
         {
             auto& state = table[event.target].state();
@@ -71,23 +63,22 @@ namespace givm::detail
             else commit(table, context, event);
         }
 
-        template<character_selection Selection>
         static execution_state next_range(const definition_library& library, unrestricted_table& table,
-            execution_context& context, range_progress& range)
+            execution_context& context)
         {
-            const auto characters = table[range.player].template characters<false>();
-            while(range.cursor != range.count)
+            const auto range = context.stack().top<character_id[], std::int64_t, std::size_t>();
+            const auto targets = get<0>(range);
+            auto& cursor = get<2>(range);
+            while(cursor != targets.size())
             {
-                const auto index = range.cursor++;
-                if constexpr(Selection == character_selection::others)
-                    if(index == range.anchor) continue;
-                const auto character = characters[index];
+                const auto target = targets[cursor++];
+                const auto character = table[target];
                 if(not character || not character.state().alive || character.state().health == 0) continue;
-                change(library, table, context, { character.id(), range.delta });
-                if constexpr(Adjust) return continue_execution;
+                change(library, table, context, { target, get<1>(range) });
+                return continue_execution;
             }
-            if constexpr(Adjust) context.stack().pop<range_progress>();
-            return context.advance(Adjust * response_extent<changing_energy>);
+            context.stack().pop<character_id[], std::int64_t, std::size_t>();
+            return context.advance(response_extent<changing_energy>);
         }
 
         static execution_state next_input(const definition_library& library, unrestricted_table& table,
@@ -130,15 +121,29 @@ namespace givm::detail
                 }
                 else
                 {
-                    const auto player = anchor.get().player_id();
-                    const auto count = table[player].template characters<false>().size();
-                    range_progress range{ player, count, anchor.get().index(), command.delta };
+                    const auto first = table[*anchor];
                     if constexpr(Adjust)
                     {
-                        context.stack().push(range);
-                        return next_range<Selection>(library, table, context, get<0>(context.stack().top<range_progress>()));
+                        // An immediate response can reorder the lineup or insert another character.
+                        const auto count = first.player().characters<false>().size() - (Selection == character_selection::others);
+                        const auto targets = get<0>(context.stack().push(
+                            dynamic_array<character_id>(count), command.delta, std::size_t{}));
+                        std::size_t index = 0;
+                        for_each_group_target(first, Selection, [&](const auto character)
+                        {
+                            std::construct_at(&targets[index++], character.id());
+                        });
+                        return next_range(library, table, context);
                     }
-                    else return next_range<Selection>(library, table, context, range);
+                    else
+                    {
+                        for_each_group_target(first, Selection, [&](const auto character)
+                        {
+                            if(character && character.state().alive && character.state().health != 0)
+                                commit(table, context, { character.id(), command.delta });
+                        });
+                        return continue_execution;
+                    }
                 }
             }
             else
@@ -171,7 +176,7 @@ namespace givm::detail
                 return next_input(library, table, context, get<0>(context.stack().top<std::size_t>()));
             else if constexpr(Selection == character_selection::character)
                 return context.advance(response_extent<changing_energy>);
-            else return next_range<Selection>(library, table, context, get<0>(context.stack().top<range_progress>()));
+            else return next_range(library, table, context);
         }
 
         template<bool Fixed, character_selection Selection = character_selection::character>

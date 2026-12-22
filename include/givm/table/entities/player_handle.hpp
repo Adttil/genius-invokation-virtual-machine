@@ -8,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "../../utils/debug.hpp"
@@ -192,20 +193,14 @@ namespace givm::detail
         {
             if constexpr(SkipErased)
             {
-                return characters<false>() | std::views::filter([](auto&& support){ return support.is_valid(); });
+                return characters<false>() | std::views::filter([](auto&& character){ return character.is_valid(); });
             }
             else
             {
-                return storage_.data->character_datas
-                    | std::views::transform([player = *this](auto& data)
+                return storage_.data->character_order
+                    | std::views::transform([player = *this](std::uint32_t index)
                     {
-                        auto result = detail::table_accessor::make_uninitialized<character_handle<TStorage>>();
-                        detail::table_accessor::storage_of(result) = {
-                            .table = player.storage_.table,
-                            .player = player.storage_.data,
-                            .data = &data
-                        };
-                        return result;
+                        return player.character(index);
                     });
             }
         }
@@ -447,14 +442,29 @@ namespace givm::detail
 
         constexpr character_handle<TStorage> add(definition_id<definition_category::character> definition_id, const character_state& state) const requires is_mutable
         {
-            storage_.data->character_datas.emplace_back(definition_id.value(), state);
-            auto result = detail::table_accessor::make_uninitialized<character_handle<TStorage>>();
-            detail::table_accessor::storage_of(result) = {
-                .table = storage_.table,
-                .player = storage_.data,
-                .data = &storage_.data->character_datas.back()
-            };
-            return result;
+            auto& characters = storage_.data->character_datas;
+            auto& order = storage_.data->character_order;
+            const auto index = static_cast<std::uint32_t>(characters.size());
+            const auto position = state.position;
+            characters.emplace_back(definition_id.value(), state);
+            order.push_back(index);
+            for(auto i = index; i != position; --i)
+            {
+                order[i] = order[i - 1];
+                characters[order[i]].state.position = i;
+            }
+            order[position] = index;
+            return character(index);
+        }
+
+        constexpr void swap_character_positions(character_id first, character_id second) const requires is_mutable
+        {
+            auto& characters = storage_.data->character_datas;
+            auto& order = storage_.data->character_order;
+            auto& a = characters[first.index()].state.position;
+            auto& b = characters[second.index()].state.position;
+            std::swap(order[a], order[b]);
+            std::swap(a, b);
         }
 
         constexpr void clean_up() const requires is_mutable
@@ -469,6 +479,17 @@ namespace givm::detail
         constexpr basic_player_handle(detail::uninitialized_entity_t) noexcept {}
 
         storage_type storage_;
+
+        constexpr character_handle<TStorage> character(std::uint32_t index) const
+        {
+            auto result = detail::table_accessor::make_uninitialized<character_handle<TStorage>>();
+            detail::table_accessor::storage_of(result) = {
+                .table = storage_.table,
+                .player = storage_.data,
+                .data = &storage_.data->character_datas[index]
+            };
+            return result;
+        }
 
         constexpr size_t hand_card_slot_index(const card_data& data) const noexcept
         {

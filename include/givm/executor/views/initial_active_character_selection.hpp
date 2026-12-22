@@ -47,7 +47,7 @@ namespace givm
                 return initial_active_character_selection_validation::invalid_player;
             }
             const auto characters = card_table[character.player_id()].characters<false>();
-            if(character.index() >= characters.size() || not characters[character.index()].is_valid())
+            if(character.index() >= characters.size() || not card_table[character].is_valid())
             {
                 return initial_active_character_selection_validation::invalid_character;
             }

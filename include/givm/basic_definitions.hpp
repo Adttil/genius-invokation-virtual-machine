@@ -520,9 +520,11 @@ namespace givm::genshin_impact
                 const auto player = context.table()[event.target.player_id()];
                 if(player.state().active_character != event.target) return {};
                 const auto all = player.characters<false>();
+                auto index = context.table()[event.target].state().position;
                 for(std::size_t offset = 1; offset < all.size(); ++offset)
                 {
-                    const auto target = all[(event.target.index() + offset) % all.size()];
+                    if(++index == all.size()) index = 0;
+                    const auto target = all[index];
                     if(target && target.state().alive && target.state().health != 0)
                         return context.invoke(definition.effect, set_active_character_input{ target.id() });
                 }
