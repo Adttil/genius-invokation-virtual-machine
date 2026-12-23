@@ -45,13 +45,12 @@ struct summon
 
 省略整个 `state` 时，两个字段均请求 `UINT32_MAX`。默认裁剪后得到定义上限。若启用 `ignore_limit`，两个字段都会保留 `UINT32_MAX`，请按需显式指定初值。
 
-在目标范围查找首个有效、定义 ID 相同的实体：
+命令先查找目标玩家首个有效且定义 ID 相同的召唤物。
 
-- 没有匹配实体时，目标玩家的有效召唤物数量小于其当前 [`player_state::summon_limit`](../../table/player_state.md) 才使用上述状态创建实体。达到或超过上限时，本次请求不创建实体，也不移除已有召唤物或广播 [summon_removed](../events/summon_removed.md)。
-- 已有匹配实体时，仅向该实体发送 [this_summon_resummon](../events/this_summon_resummon.md)，携带按本命令选项处理的请求状态。响应可从自身读取原有状态。即使召唤区已满或上限为零，仍会发送该事件。
-- 返回的响应程序完整结算后，本命令结束。未提供响应或返回空入口时，不再追加实体。多个同定义实体也只通知首个。
+- 没有匹配实体时，若召唤区尚有空位，就创建新实体，依次登记 [`this_summon_enter`](../events/this_summon_enter.md) 和 [`summoned`](../events/summoned.md)。此时 `refreshed` 为 `false`。新实体的 `usages` 可以为零，创建时不执行耗尽离场。达到或超过 [`player_state::summon_limit`](../../table/player_state.md) 时，命令不创建实体，也不登记通知。
+- 已有匹配实体时，立即向它发送 [`this_summon_resummon`](../events/this_summon_resummon.md)，即使召唤区已满也照常处理。命令等待该实体的响应及其独立结算结束。若响应者将 `refreshed` 设为 `true` 且它仍在场，就登记 `summoned` 刷新通知。刷新不触发自身入场效果。
 
-创建新实体时，`usages` 可以为零，创建时不执行耗尽离场。
+同定义实体存在时，命令不会自动追加实体。若要另建召唤物，可在响应中使用 [`add_summon`](add_summon.md)。
 
 容量按命令实际执行时目标玩家的有效召唤物计数；已移除的实体和另一位玩家的召唤物不占用该玩家的容量。每位玩家的上限默认为 4。
 
@@ -71,7 +70,7 @@ struct summon_error;
 
 | | |
 | --- | --- |
-| `dynamic_input_in_root` | 初始化或回合根流程使用了动态输入模式；该模式只允许出现在响应程序中 |
+| `dynamic_input_in_root` | 初始化或回合根流程使用了动态输入模式；该模式只允许用于定义源登记的效果 |
 | `invalid_player` | `player` 不是 `relative_player::self` 或 `relative_player::opponent` |
 | `invalid_definition` | `definition` 的定义 ID 数值超出本次编译集合的 `summon_view` 定义数量 |
 

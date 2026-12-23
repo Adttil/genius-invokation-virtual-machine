@@ -56,4 +56,5 @@ namespace givm
     template std::vector<definition_id<definition_category::attachment>> issued_id_map::query_by_tag<definition_category::attachment>(std::string_view) const;
     template std::vector<definition_id<definition_category::history_summary>> issued_id_map::query_by_tag<definition_category::history_summary>(std::string_view) const;
     template std::vector<definition_id<definition_category::reaction>> issued_id_map::query_by_tag<definition_category::reaction>(std::string_view) const;
+    template std::vector<routine_definition_id> issued_id_map::query_by_tag<definition_category::routine>(std::string_view) const;
 }

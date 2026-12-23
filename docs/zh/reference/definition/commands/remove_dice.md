@@ -46,7 +46,7 @@ struct remove_dice_error;
 
 | | |
 | --- | --- |
-| `dynamic_input_in_root` | 初始化或回合根流程使用了动态输入模式；该模式只允许出现在响应程序中 |
+| `dynamic_input_in_root` | 初始化或回合根流程使用了动态输入模式；该模式只允许用于定义源登记的效果 |
 | `invalid_player` | `player` 不是 `relative_player::self` 或 `relative_player::opponent` |
 
 ### `remove_dice_error` 的成员对象

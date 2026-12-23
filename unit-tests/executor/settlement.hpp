@@ -49,7 +49,7 @@ namespace
                 ? context.add_normal_effect(replace_cards{ .player = player_id{ 0 } }, modify_energy{},
                     return_response{ .index = 5 })
                 : context.add_normal_effect(modify_energy{}, return_response{ .index = 5 });
-            const auto relay = context.add_normal_effect(defer_program{}, return_response{ .index = 27 });
+            const auto relay = context.add_normal_effect(defer_effect{}, return_response{ .index = 27 });
             dice_counts dice;
             dice[elemental_dice::omni] = 1;
             const add_dice observe{ .player = relative_player::self, .dice = dice };
@@ -58,8 +58,8 @@ namespace
             switch(kind)
             {
             case scenario::checkpoints:
-                main = context.add_normal_effect(modify_energy{}, defer_program{}, end_segment{}, modify_energy{},
-                    settle{}, observe, modify_energy{}, defer_program{ fixed_defer_invoke(leaf, modify_energy_input{ own_targets, 16 }) },
+                main = context.add_normal_effect(modify_energy{}, defer_effect{}, end_segment{}, modify_energy{},
+                    settle{}, observe, modify_energy{}, defer_effect{ fixed_defer_invoke(leaf, modify_energy_input{ own_targets, 16 }) },
                     settle{}, observe, return_response{});
                 break;
             case scenario::nested_pause:
@@ -67,10 +67,10 @@ namespace
                 const auto tail = context.add_normal_effect(
                     modify_energy{ .target = { relative_player::self, 0 }, .delta = -4 });
                 main = context.add_normal_effect(end_segment{}, settle{}, settle{},
-                    defer_program{}, end_segment{}, end_segment{},
-                    defer_program{ fixed_defer_invoke(tail) }, end_segment{}, settle{},
+                    defer_effect{}, end_segment{}, end_segment{},
+                    defer_effect{ fixed_defer_invoke(tail) }, end_segment{}, settle{},
                     modify_energy{ .target = { relative_player::self, 0 }, .delta = 16 },
-                    defer_program{ fixed_defer_invoke(tail) }, settle{}, end_segment{}, settle{}, return_response{});
+                    defer_effect{ fixed_defer_invoke(tail) }, settle{}, end_segment{}, settle{}, return_response{});
                 break;
             }
             case scenario::forbid_segment:
@@ -81,13 +81,13 @@ namespace
                 break;
             case scenario::truncate:
                 main = context.add_normal_effect(return_response{ .index = 9 },
-                    set_energy{ .target = { static_cast<relative_player>(99), 0 } }, defer_program{});
+                    set_energy{ .target = { static_cast<relative_player>(99), 0 } }, defer_effect{});
                 break;
             default:
-                main = context.add_normal_effect(defer_program{}, return_response{});
+                main = context.add_normal_effect(defer_effect{}, return_response{});
                 break;
             }
-            if(kind == scenario::root_inline) immediate = context.add_immediate_effect(defer_program{}, return_response{});
+            if(kind == scenario::root_inline) immediate = context.add_immediate_effect(defer_effect{}, return_response{});
             return { kind, log, main, immediate, leaf, relay };
         }
 
@@ -182,7 +182,7 @@ namespace
     }
 }
 
-TEST_CASE("response continuation waits for deferred programs and ignores their return values", "[settlement]")
+TEST_CASE("response continuation waits for deferred effects and ignores their return values", "[settlement]")
 {
     log_state log;
     skill_source skill{ scenario::multiple, &log };

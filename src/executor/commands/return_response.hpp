@@ -74,7 +74,7 @@ namespace givm::detail
     inline std::vector<return_response_error> check(
         const return_response&, const definition_compile_context&, program_kind kind)
     {
-        if(kind != program_kind::response)
+        if(kind != program_kind::effect)
             return { { return_response_error::reason::return_in_root } };
         return {};
     }

@@ -82,7 +82,9 @@ namespace givm::detail
         set_health,
         increase_max_health,
         return_response,
-        defer_program,
+        defer_effect,
+        defer_routine,
+        select,
         end_segment,
         settle>;
 

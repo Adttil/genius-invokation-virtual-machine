@@ -4,7 +4,7 @@
 
 命令输入描述一次响应产生的具体效果参数。支持动态输入的命令通过成员类型 `input_type` 指定对应的 `xxx_input`；每条动态命令消费一个此类型的对象，固定模式不占输入位置。仅支持固定模式的命令没有 `input_type`。响应按命令执行顺序通过 [`handle_context::invoke`](../executor/handle_context/invoke.md) 提交。
 
-输入对象的数量、类型和顺序由已登记的程序决定；对象中的数组长度可以运行时确定。数组内容在 `invoke` 时复制，提交后不再借用原数组。未定义 `NDEBUG` 时，提交前检查入口与输入协议，响应返回时再检查返回入口，错误以 [`program_input_error`](../executor/program_input_error.md) 报告。命令执行时根据当时的牌桌检查输入值与执行前提，错误以 [`command_input_error`](../executor/command_input_error.md) 报告；此前命令对资源或实体的修改会参与判断。发布构建不保留这些检查及诊断元数据，错误输入属于未定义行为。
+输入对象的数量、类型和顺序由已登记的效果决定；对象中的数组长度可以运行时确定。数组内容在 `invoke` 时复制，提交后不再借用原数组。未定义 `NDEBUG` 时，提交前检查入口与输入协议，响应返回时再检查返回入口，错误以 [`effect_input_error`](../executor/effect_input_error.md) 报告。命令执行时根据当时的牌桌检查输入值与执行前提，错误以 [`command_input_error`](../executor/command_input_error.md) 报告；此前命令对资源或实体的修改会参与判断。发布构建不保留这些检查及诊断元数据，错误输入属于未定义行为。
 
 延迟参数通过 [`defer_invoke`](defer_invoke.md) 准备，它拥有参数和数组内容。需要事先保存或运行时组合输入时，可以使用 [`pack_inputs`](pack_inputs.md)、[`concat_inputs`](concat_inputs.md)；普通 C++ 响应仍按原方式逐项提交。
 
@@ -17,8 +17,11 @@
 | | |
 | --- | --- |
 | [`return_response_input`](command_inputs/return_response_input.md) | [`return_response`](commands/return_response.md) 的动态响应编号 |
-| [`defer_program_input`](command_inputs/defer_program_input.md) | [`defer_program`](commands/defer_program.md) 的目标入口及参数 |
-| [`program_inputs`](program_inputs.md) | 已准备并拥有的程序输入 |
+| [`defer_effect_input`](command_inputs/defer_effect_input.md) | [`defer_effect`](commands/defer_effect.md) 的目标入口及参数 |
+| [`select_input`](command_inputs/select_input.md) | [`select`](commands/select.md) 的玩家、来源、候选列表和共用目标 |
+| [`defer_routine_input`](command_inputs/defer_routine_input.md) | [`defer_routine`](commands/defer_routine.md) 的玩家、来源、例程调用和目标 |
+| [`routine_call`](routine_call.md) | 一次例程调用的定义与参数 |
+| [`effect_inputs`](effect_inputs.md) | 已准备并拥有的效果输入 |
 | [`draw_cards_input`](command_inputs/draw_cards_input.md) | [`draw_cards`](commands/draw_cards.md) 的动态输入 |
 | [`insert_deck_card_input`](command_inputs/insert_deck_card_input.md) | [`insert_deck_card`](commands/insert_deck_card.md) 的动态输入 |
 | [`deck_card_insertion`](command_inputs/insert_deck_card_input.md) | 一张待插入的牌及其插入位置 |
@@ -88,7 +91,7 @@
 
 | | |
 | --- | --- |
-| [`defer_invoke`](defer_invoke.md) | 准备延迟程序的入口及参数 |
+| [`defer_invoke`](defer_invoke.md) | 准备延迟效果的入口及参数 |
 | [`pack_inputs`](pack_inputs.md) | 将专用输入对象打包为拥有型输入 |
 | [`concat_inputs`](concat_inputs.md) | 按顺序合并已准备的输入片段 |
 | [`equipment_target`](commands/attachment_target.md) | 按角色 ID 与装备类别定位的当前装备 |

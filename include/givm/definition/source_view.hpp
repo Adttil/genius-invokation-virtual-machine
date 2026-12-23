@@ -143,6 +143,11 @@ namespace givm::detail
             if constexpr(requires { source.reaction_dependencies(); }) return source.reaction_dependencies();
             else return std::array<std::string_view, 0>{};
         }
+        else if constexpr(TCategory == definition_category::routine)
+        {
+            if constexpr(requires { source.routine_dependencies(); }) return source.routine_dependencies();
+            else return std::array<std::string_view, 0>{};
+        }
         else
         {
             static_assert((TCategory == definition_category::attachment));

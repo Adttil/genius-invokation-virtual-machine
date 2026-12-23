@@ -17,7 +17,7 @@ struct return_response
 };
 ```
 
-结束当前响应程序，并指定同一实体是否继续响应原事件。
+结束当前响应效果，并指定同一实体是否继续响应原事件。
 
 ## 成员类型
 
@@ -41,13 +41,15 @@ struct return_response
 
 ## 注意
 
-普通编号的范围为 0 至 `dynamic - 1`，不要求逐次递增。普通响应的程序及其后续结算全部完成后，再以该编号调用同一实体对原事件的 `handle`。返回 `null` 时继续其他响应者。即时响应只结束本次程序，不封闭外层当前段。
+普通编号的范围为 0 至 `dynamic - 1`，不要求逐次递增。普通效果及其后续结算全部完成后，再以该编号调用同一实体对原事件的 `handle`。返回 `null` 时继续其他响应者。
 
-[`add_normal_effect`](../../executor/definition_compile_context/add_effect.md) 只处理到第一条本命令，其后命令不再检查、编译或要求输入。有效序列未显式返回时，自动补上 `return_response{ .index = return_response::null }`。
+[`add_effect`](../../executor/definition_compile_context/add_effect.md) 及具名接口只处理到第一条本命令，其后命令不再检查、编译或要求输入。有效序列未显式返回时，自动补上 `return_response{ .index = return_response::null }`。
 
-本命令不自动执行 [`end_segment`](end_segment.md)；普通响应和延迟程序的调用者负责末段收尾及后续工作。费用响应只调用一次，实际执行其缓存程序时忽略返回编号。[延迟程序](defer_program.md) 同样忽略返回编号，不延长登记它的父响应链。
+普通效果和实际执行的预览效果在返回前自动完成末段收尾及后续结算。立即效果返回时保留外层当前段。费用响应只调用一次，执行缓存的预览效果时忽略返回编号。[延迟效果](defer_effect.md) 的返回编号也会被忽略，不延长登记它的父响应链。
 
-动态输入可以返回普通编号或 `null`，不得返回 `dynamic`。未定义 `NDEBUG` 时，错误通过 [`program_input_error`](../../executor/program_input_error.md) 的 `invalid_response_index` 原因报告。
+[`defer_routine`](defer_routine.md) 和 [`select`](select.md) 发起的[例程调用](../events/this_routine_call.md)拥有自己的响应链。普通编号会继续调用该例程，全部响应结束后才恢复外层结算。
+
+动态输入可以返回普通编号或 `null`，不得返回 `dynamic`。未定义 `NDEBUG` 时，错误通过 [`effect_input_error`](../../executor/effect_input_error.md) 的 `invalid_response_index` 原因报告。
 
 ## 编译检查
 
@@ -58,4 +60,4 @@ struct return_response
 | | |
 | --- | --- |
 | [定义源协议](../source_protocol.md) | 响应实体、事件与编号的调用约定 |
-| [`defer_program`](defer_program.md) | 在后续结算中执行程序 |
+| [`defer_effect`](defer_effect.md) | 在后续结算中执行效果 |

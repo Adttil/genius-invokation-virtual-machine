@@ -364,7 +364,7 @@ TEST_CASE("support state limits preserve excess and can be bypassed per command"
         { std::numeric_limits<std::uint32_t>::max(), 0 } });
 }
 
-TEST_CASE("support cards select a replacement only when full and wait for its removal programs", "[support][play_card]")
+TEST_CASE("support cards select a replacement only when full and wait for its removal effects", "[support][play_card]")
 {
     const bool full = GENERATE(false, true);
     const bool refill = GENERATE(false, true);

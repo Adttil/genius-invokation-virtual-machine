@@ -108,6 +108,12 @@ namespace givm::detail
         std::size_t segment_target_count = 0;
     };
 
+    struct notification_continuation
+    {
+        execute_fn next;
+        execution_position resume;
+    };
+
     class execution_context
     {
     public:
@@ -180,9 +186,9 @@ namespace givm::detail
         constexpr execution_state yield(execution_state state) const noexcept { return state; }
 
         template<event_category Category = event_category::normal>
-        program_invoker<Category> make_program_invoker()
+        effect_invoker<Category> make_effect_invoker()
         {
-            return program_invoker<Category>{ stack_
+            return effect_invoker<Category>{ stack_
 #ifndef NDEBUG
                 , debug_
 #endif
@@ -193,24 +199,24 @@ namespace givm::detail
         requires (Category != event_category::preview)
         handle_context<TEntity, Category> make_handle_context(const definition_library& library, TEntity entity, random_fn& random)
         {
-            return handle_context<TEntity, Category>{ library, entity, &random, make_program_invoker<Category>() };
+            return handle_context<TEntity, Category>{ library, entity, &random, make_effect_invoker<Category>() };
         }
 
         template<class TEntity>
         static preview_handle_context<TEntity> make_preview_context(
             frame_stack& stack, const definition_library& library, TEntity entity)
         {
-            return preview_handle_context<TEntity>{ library, entity, {}, program_invoker<event_category::preview>{ stack
+            return preview_handle_context<TEntity>{ library, entity, {}, effect_invoker<event_category::preview>{ stack
 #ifndef NDEBUG
-                , detail::program_debug_view{ library.debug_library_identity_, library.debug_programs_, library.input_markers_ }
+                , detail::effect_debug_view{ library.debug_library_identity_, library.debug_effects_, library.input_markers_ }
 #endif
             } };
         }
 
         template<event_category Category>
-        effect<Category> copy_program_inputs(effect<Category> entry, std::span<const unsigned char> inputs)
+        effect<Category> copy_effect_inputs(effect<Category> entry, std::span<const unsigned char> inputs)
         {
-            return make_program_invoker().copy_inputs(entry, inputs);
+            return make_effect_invoker().copy_inputs(entry, inputs);
         }
 
         template<event_category Category>
@@ -238,7 +244,7 @@ namespace givm::detail
         frame_stack hand_entry_events_;
         frame_stack mixed_events_;
 #ifndef NDEBUG
-        program_debug_view debug_;
+        effect_debug_view debug_;
 #endif
     };
 }
@@ -350,7 +356,7 @@ namespace givm
             detail::unrestricted_table& runtime_table = table;
             random_fn random{ random_source };
 #ifndef NDEBUG
-            context_.debug_ = { library.debug_library_identity_, library.debug_programs_, library.input_markers_ };
+            context_.debug_ = { library.debug_library_identity_, library.debug_effects_, library.input_markers_ };
 #endif
             while(true)
             {

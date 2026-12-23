@@ -169,7 +169,7 @@ namespace
             const auto use = context.add_normal_effect(use_skill{ .normal_attack = true });
             return { context.add_normal_effect(
                 add_attachment{ .definition = context.resolve_id<definition_category::attachment>("Plunge") },
-                defer_program{ fixed_defer_invoke(use) },
+                defer_effect{ fixed_defer_invoke(use) },
                 add_attachment{ .definition = context.resolve_id<definition_category::attachment>("Listener") }) };
         }
         static givm::character_state query(const definition_type&, const givm::character_initial_state&)

@@ -171,7 +171,7 @@ namespace
                     givm::modify_energy_input{ log.second_targets, 2 } };
                 if(log.runtime_inputs)
                 {
-                    std::vector<givm::program_inputs> sequence;
+                    std::vector<givm::effect_inputs> sequence;
                     for(const auto& input : inputs) sequence.push_back(givm::pack_inputs(input));
                     return context.invoke(data.effect, givm::concat_inputs(sequence));
                 }

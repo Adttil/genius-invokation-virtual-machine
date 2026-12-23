@@ -7,7 +7,7 @@
 ```cpp
 inline std::string error_string(const compile_error& error);
 inline std::string error_string(const std::vector<compile_error>& errors);
-inline std::string error_string(const program_input_error& error);
+inline std::string error_string(const effect_input_error& error);
 inline std::string error_string(const command_input_error& error);
 inline std::string error_string(const command_input_error_reason& error);
 inline std::string error_string(const history_access_error& error);
@@ -23,7 +23,7 @@ inline std::string error_string(const view_input_error<Reason>& error);
 | | |
 | --- | --- |
 | `error`、`errors` | [`compile`](compile.md) 返回的一项诊断或诊断列表 |
-| `error` | [`program_input_error`](program_input_error.md)、[`command_input_error`](command_input_error.md)、[`history_access_error`](history_access_error.md) 异常对象，或命令输入错误的具体原因 |
+| `error` | [`effect_input_error`](effect_input_error.md)、[`command_input_error`](command_input_error.md)、[`history_access_error`](history_access_error.md) 异常对象，或命令输入错误的具体原因 |
 
 [`execution_view_error`](execution_view_error.md)、[`view_input_error`](view_input_error.md) 及其具体原因同样可以格式化。
 
@@ -33,7 +33,7 @@ inline std::string error_string(const view_input_error<Reason>& error);
 
 单项重载返回该诊断的文本，不追加换行。从 `compile_error::reason` 中取得的具体命令错误也可使用定义模块的 [`error_string`](../definition/error_string.md)；它只格式化原因，不包含编译诊断的程序位置信息。
 
-异常重载返回与 `what()` 相同的文本。程序输入错误的各个具体原因也有独立重载，不包含异常对象附带的定义及程序位置。
+异常重载返回与 `what()` 相同的文本。效果输入错误的各个具体原因也有独立重载，不包含异常对象附带的定义及程序位置。
 
 ## 注意
 

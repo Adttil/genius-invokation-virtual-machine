@@ -75,7 +75,9 @@ namespace givm::detail
     template<> inline constexpr std::string_view debug_command_name<set_health> = "set_health";
     template<> inline constexpr std::string_view debug_command_name<increase_max_health> = "increase_max_health";
     template<> inline constexpr std::string_view debug_command_name<return_response> = "return_response";
-    template<> inline constexpr std::string_view debug_command_name<defer_program> = "defer_program";
+    template<> inline constexpr std::string_view debug_command_name<defer_effect> = "defer_effect";
+    template<> inline constexpr std::string_view debug_command_name<defer_routine> = "defer_routine";
+    template<> inline constexpr std::string_view debug_command_name<select> = "select";
     template<> inline constexpr std::string_view debug_command_name<end_segment> = "end_segment";
     template<> inline constexpr std::string_view debug_command_name<settle> = "settle";
 
@@ -102,7 +104,7 @@ namespace givm::detail
 {
     std::size_t append_commands(program_writer& writer, std::span<const any_command> commands, compile_mode mode,
         const definition_compile_context& context, program_kind kind, std::vector<compile_error>& errors, compile_location location,
-        program_input_records& input_records, event_category category = event_category::normal
+        effect_input_records& input_records, event_category category = event_category::normal
     )
     {
         std::size_t inputs_count = 0;
@@ -126,14 +128,14 @@ namespace givm::detail
                 for(auto& error : command_errors) errors.push_back({ location, std::move(error) });
                 if(not command_errors.empty()) return;
             }
-            if constexpr(std::same_as<std::remove_cvref_t<decltype(command)>, defer_program>)
+            if constexpr(std::same_as<std::remove_cvref_t<decltype(command)>, defer_effect>)
             {
                 if(command.input.entry())
                 {
-                    const program_input_validator validator{ input_records.view() };
+                    const effect_input_validator validator{ input_records.view() };
                     if(auto error = validator.check_value(command.input))
                     {
-                        errors.push_back({ location, fixed_program_input_error{ std::move(error->reason) } });
+                        errors.push_back({ location, fixed_effect_input_error{ std::move(error->reason) } });
                         return;
                     }
                 }
@@ -142,7 +144,7 @@ namespace givm::detail
             if(marker != size_t(-1))
             {
                 ++inputs_count;
-                if(kind == program_kind::response)
+                if(kind == program_kind::effect)
                     input_records.inputs.push_back({ marker, *location.command_index,
                         debug_command_name<std::remove_cvref_t<decltype(command)>> });
             }
@@ -196,7 +198,7 @@ namespace givm
         const detail::compile_definitions& definitions,
         compile_mode mode,
         std::vector<compile_error>& errors,
-        detail::program_input_records& input_records
+        detail::effect_input_records& input_records
     )
     {
         auto& bucket = bucket_for<TDefinitionType>();
@@ -228,7 +230,7 @@ namespace givm
     }
 
     void definition_library::prepare_history_layouts(const detail::compile_definitions& definitions, const issued_id_map& ids, compile_mode mode,
-        std::vector<compile_error>& errors, detail::program_input_records& input_records)
+        std::vector<compile_error>& errors, detail::effect_input_records& input_records)
     {
         history_layouts_.resize(ids.definition_count<definition_category::history_summary>());
         const auto& summaries = std::get<static_cast<std::size_t>(definition_category::history_summary)>(definitions);
@@ -429,18 +431,18 @@ namespace givm
     {
         normal_effect result{ program_.size() };
         detail::program_writer writer{ program_ };
-        const auto index = input_records_.programs.size();
+        const auto index = input_records_.effects.size();
 #ifndef NDEBUG
         result.library_identity_ = input_records_.library_identity;
         result.debug_index_ = index;
 #endif
-        input_records_.programs.push_back({ source_, program_count_, program_.size(), input_records_.inputs.size(), 0 });
+        input_records_.effects.push_back({ source_, effect_count_, program_.size(), input_records_.inputs.size(), 0 });
         if(category != event_category::immediate) writer.write(detail::execute_fn{ detail::begin_effect });
         const auto inputs_count =
-            detail::append_commands(writer, commands, mode_, *this, program_kind::response, errors_,
-                { compile_stage::program, source_, program_kind::response, program_count_++, {} }, input_records_, category
+            detail::append_commands(writer, commands, mode_, *this, program_kind::effect, errors_,
+                { compile_stage::program, source_, program_kind::effect, effect_count_++, {} }, input_records_, category
             );
-        input_records_.programs[index].inputs_count = inputs_count;
+        input_records_.effects[index].inputs_count = inputs_count;
         if(std::ranges::none_of(commands, [](const any_command& command)
             { return command.holds<return_response>(); }))
             detail::compile_effect_return(writer, return_response{ return_response::null }, category);
@@ -482,7 +484,7 @@ namespace givm
             std::visit([&](auto&& reason) { errors.push_back({ { compile_stage::source_selection, {}, {}, {}, {} }, std::move(reason) }); }, error);
         if(not errors.empty()) return result_type{ std::unexpected{ std::move(errors) } };
         definition_library library{ id_map, basics };
-        detail::program_input_records input_records;
+        detail::effect_input_records input_records;
 #ifndef NDEBUG
         input_records.library_identity = library.debug_library_identity_;
 #endif
@@ -514,7 +516,7 @@ namespace givm
         if(not errors.empty()) return result_type{ std::unexpected{ std::move(errors) } };
 #ifndef NDEBUG
         library.input_markers_ = std::move(input_records.inputs);
-        library.debug_programs_ = std::move(input_records.programs);
+        library.debug_effects_ = std::move(input_records.effects);
 #endif
         library.complete_dynamic_queries();
         detail::finalize_program(library.program_);

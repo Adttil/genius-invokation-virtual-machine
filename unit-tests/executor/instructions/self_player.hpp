@@ -191,7 +191,7 @@ namespace
     };
 }
 
-TEST_CASE("response programs resolve relative players and restore their caller across nested and copied execution", "[self-player][resume]")
+TEST_CASE("effects resolve relative players and restore their caller across nested and copied execution", "[self-player][resume]")
 {
     const bool observed = GENERATE(false, true);
     self_log log;

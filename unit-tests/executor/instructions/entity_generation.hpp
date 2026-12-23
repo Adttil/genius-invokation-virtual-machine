@@ -676,7 +676,7 @@ TEMPLATE_TEST_CASE("assignment and modification notify only the selected entity 
 }
 
 TEMPLATE_TEST_CASE("multiple delta commands in one response read state when each command executes",
-    "[entity-state][program-input]", summon_traits, combat_status_traits, attachment_traits)
+    "[entity-state][effect-input]", summon_traits, combat_status_traits, attachment_traits)
 {
     using T = TestType;
     lifecycle_log<T> log;

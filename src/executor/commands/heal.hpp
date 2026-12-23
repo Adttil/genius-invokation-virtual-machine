@@ -233,7 +233,7 @@ namespace givm::detail
         std::vector<heal::error_type> errors;
         if(command.target.offset == std::numeric_limits<std::int32_t>::max())
         {
-            if(kind != program_kind::response)
+            if(kind != program_kind::effect)
                 errors.push_back({ .cause = reason::dynamic_input_in_root });
             return errors;
         }

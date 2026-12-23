@@ -1,8 +1,10 @@
 #ifndef GIVM_DEFINITION_CHARACTER_TARGET_HPP
 #define GIVM_DEFINITION_CHARACTER_TARGET_HPP
 
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <type_traits>
 #include <variant>
 
 #include "../table.hpp"
@@ -118,7 +120,9 @@ namespace givm
 
         constexpr optional_character_id resolve(const auto& context) const
         {
-            return resolve(context.table(), context.entity().player().id());
+            if constexpr(std::same_as<std::remove_cvref_t<decltype(context.entity())>, player_view>)
+                return resolve(context.table(), context.entity().id());
+            else return resolve(context.table(), context.entity().player().id());
         }
 
     private:

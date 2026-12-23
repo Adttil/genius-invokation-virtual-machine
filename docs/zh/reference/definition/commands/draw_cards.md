@@ -48,7 +48,7 @@ struct draw_cards_error;
 
 | | |
 | --- | --- |
-| `dynamic_input_in_root` | 初始化或回合根流程使用了动态输入模式；该模式只允许出现在响应程序中 |
+| `dynamic_input_in_root` | 初始化或回合根流程使用了动态输入模式；该模式只允许用于定义源登记的效果 |
 | `invalid_player` | `player` 不是 `relative_player::self` 或 `relative_player::opponent` |
 
 ### `draw_cards_error` 的成员对象
@@ -66,11 +66,11 @@ struct draw_cards_error;
 
 默认构造 `draw_cards{}` 时，消费响应通过 [`invoke`](../../executor/handle_context/invoke.md) 提交的一个 [`draw_cards_input`](../command_inputs/draw_cards_input.md)。其中 `cards` 按抽取顺序指定有效的牌堆卡牌，允许为空，目标不得重复。每张牌进入其所属玩家的手牌，允许同一批指定双方的牌；动态模式不读取命令的 `player`。
 
-固定模式下，响应程序中的本方是响应实体所属玩家。根流程使用固定模式时，须显式设置 [`table_state::self_player`](../../table/table_state.md)；下例设为玩家 0。
+固定模式下，响应效果中的本方是响应实体所属玩家。根流程使用固定模式时，须显式设置 [`table_state::self_player`](../../table/table_state.md)；下例设为玩家 0。
 
 按指定顺序依次加入手牌，保留未抽取牌的相对顺序。超过所属玩家的手牌上限时，仍建立手牌 ID 后立即标记无效，并保存 overflow 入手事实。这不属于舍弃，不触发舍弃效果或舍弃通知。
 
-本命令完成所有抽牌并登记入手记录，不自动分段或结算。段收尾保留 overflow 或仍在接收方手中的记录；结算点按保留顺序逐张处理 [`card_drawn`](../events/card_drawn.md)。每张牌的通知及其响应程序全部结束后，才开始下一张。
+本命令完成所有抽牌并登记入手记录，不自动分段或结算。段收尾保留 overflow 或仍在接收方手中的记录；结算点按保留顺序逐张处理 [`card_drawn`](../events/card_drawn.md)。每张牌的通知及其响应效果全部结束后，才开始下一张。
 
 抽牌不额外广播 [`hand_card_added`](../events/hand_card_added.md)。响应任意方式加入手牌的定义，通过响应 `card_drawn` 参与同一次抽牌通知，与仅响应抽牌的定义按广播顺序共同结算。
 

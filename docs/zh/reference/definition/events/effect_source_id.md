@@ -8,7 +8,7 @@
 using effect_source_id = variant_entity_id<entity_category::hand_card, entity_category::deck_card, entity_category::hand_card_status, entity_category::deck_card_status, entity_category::support, entity_category::summon, entity_category::combat_status, entity_category::character, entity_category::skill, entity_category::attachment>;
 ```
 
-治疗等效果的来源标识。
+治疗、[挑选](../commands/select.md)和[延迟调用例程](../commands/defer_routine.md)等效果的来源标识。
 
 ## 示例
 

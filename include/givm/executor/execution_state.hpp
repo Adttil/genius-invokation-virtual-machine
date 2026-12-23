@@ -28,6 +28,8 @@ namespace givm
         action_selection1 = 0x55,
         initial_card_selection = 0x5a,
         initial_active_character_selection = 0x5e,
+        selection0 = 0x60,
+        selection1 = 0x61,
 
         // Observed states: bit 7 is set; bits 0-1 are 3 (no input player).
         health_reduced = 0x83,

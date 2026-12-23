@@ -391,6 +391,7 @@ namespace givm::genshin_impact
             this_summon_resummon& event, handle_context<summon_view>& context, std::uint32_t = 0)
         {
             const auto summon = context.entity();
+            event.refreshed = true;
             return context.invoke(definition.accumulate,
                 modify_summon_state_input{ .summons = std::array{ summon.id() }, .usages = event.state.usages });
         }

@@ -402,9 +402,38 @@ namespace givm
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(after_damage);
     };
 
-    // Healing events.
     using effect_source_id = variant_entity_id<entity_category::hand_card, entity_category::deck_card, entity_category::hand_card_status, entity_category::deck_card_status, entity_category::support, entity_category::summon, entity_category::combat_status, entity_category::character, entity_category::skill, entity_category::attachment>;
 
+    using routine_argument_id = variant_definition_id<definition_category::null, definition_category::card,
+        definition_category::card_status, definition_category::support, definition_category::summon,
+        definition_category::combat_status, definition_category::character, definition_category::skill,
+        definition_category::attachment, definition_category::history_summary, definition_category::reaction,
+        definition_category::routine>;
+
+    struct routine_call
+    {
+        routine_definition_id routine;
+        routine_argument_id definition{};
+        std::uint32_t counter = 0;
+    };
+
+    struct this_routine_call
+    {
+        static constexpr event_category category = event_category::normal;
+        const routine_call call;
+        const effect_source_id source;
+        const action_targets targets{};
+        GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(this_routine_call);
+    };
+
+    struct selected
+    {
+        static constexpr event_category category = event_category::normal;
+        const player_id player;
+        GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(selected);
+    };
+
+    // Healing events.
     enum class healing_kind : std::uint8_t
     {
         normal,
@@ -508,12 +537,33 @@ namespace givm
     };
 
     // Entity events.
+    struct this_support_enter
+    {
+        static constexpr event_category category = event_category::immediate;
+    };
+
+    struct support_added
+    {
+        static constexpr event_category category = event_category::normal;
+        const support_id support;
+        GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(support_added);
+    };
+
     struct this_support_state_change
     {
         static constexpr event_category category = event_category::normal;
         const support_state previous;
         const support_state current;
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(this_support_state_change);
+    };
+
+    struct support_state_changed
+    {
+        static constexpr event_category category = event_category::normal;
+        const support_id support;
+        const support_state previous;
+        const support_state current;
+        GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(support_state_changed);
     };
 
     struct this_support_remove
@@ -528,11 +578,25 @@ namespace givm
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(support_removed);
     };
 
+    struct this_summon_enter
+    {
+        static constexpr event_category category = event_category::normal;
+    };
+
     struct this_summon_resummon
     {
         static constexpr event_category category = event_category::normal;
         const summon_state state;
+        bool refreshed = false;
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(this_summon_resummon);
+    };
+
+    struct summoned
+    {
+        static constexpr event_category category = event_category::normal;
+        const summon_id summon;
+        const bool refreshed = false;
+        GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(summoned);
     };
 
     struct this_summon_remove

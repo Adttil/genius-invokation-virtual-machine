@@ -47,5 +47,5 @@ command_input_error(std::string_view command, command_input_error_reason reason)
 
 | | |
 | --- | --- |
-| [`program_input_error`](program_input_error.md) | 程序提交协议的调试异常 |
+| [`effect_input_error`](effect_input_error.md) | 程序提交协议的调试异常 |
 | [`error_string`](error_string.md) | 将运行时诊断转换为文本 |

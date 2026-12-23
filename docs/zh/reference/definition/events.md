@@ -49,6 +49,13 @@
 | [`dice_added`](events/dice_added.md) | 元素骰增加完成后的通知 |
 | [`dice_removed`](events/dice_removed.md) | 元素骰移除或支付后的通知 |
 
+## 挑选与例程
+
+| | |
+| --- | --- |
+| [`this_routine_call`](events/this_routine_call.md) | 指定例程为某位玩家处理的调用 |
+| [`selected`](events/selected.md) | 玩家挑选的例程及其派生效果结算后的通知 |
+
 ## 资源与费用
 
 | | |
@@ -107,13 +114,18 @@
 | [`character_will_be_defeated`](events/character_will_be_defeated.md) | 段收尾时确认击倒前的濒死事件 |
 | [`this_character_defeated`](events/this_character_defeated.md) | 击倒清理时逐个通知被移除的附属 |
 | [`character_revived`](events/character_revived.md) | 已击倒角色复苏后的通知 |
-| [`support_removed`](events/support_removed.md) | 支援移除后向其他有效实体广播的通知 |
+| [`this_support_enter`](events/this_support_enter.md) | 新支援立即响应的自身入场事件 |
+| [`support_added`](events/support_added.md) | 支援加入场上后的全场通知 |
 | [`this_support_state_change`](events/this_support_state_change.md) | 支援状态修改后的自身通知 |
+| [`support_state_changed`](events/support_state_changed.md) | 支援状态写入后的全场通知 |
+| [`support_removed`](events/support_removed.md) | 支援移除后向其他有效实体广播的通知 |
+| [`this_summon_enter`](events/this_summon_enter.md) | 新召唤物在结算时响应的自身入场事件 |
+| [`this_summon_resummon`](events/this_summon_resummon.md) | 仅向已有召唤物发送的重复请求 |
+| [`summoned`](events/summoned.md) | 召唤物创建或刷新后的全场通知 |
 | [`summon_removed`](events/summon_removed.md) | 召唤物移除后向其他有效实体广播的通知 |
 | [`combat_status_removed`](events/combat_status_removed.md) | 出战状态移除后向其他有效实体广播的通知 |
 | [`attachment_added`](events/attachment_added.md) | 新建角色附属实体或装备时登记的通知 |
 | [`attachment_removed`](events/attachment_removed.md) | 角色附属实体或装备移除后向其他有效实体广播的通知 |
-| [`this_summon_resummon`](events/this_summon_resummon.md) | 仅向已有召唤物发送的重复请求 |
 | [`this_combat_status_regenerate`](events/this_combat_status_regenerate.md) | 仅向已有出战状态发送的重复请求 |
 | [`this_combat_status_state_change`](events/this_combat_status_state_change.md) | 状态修改后的自身通知 |
 | [`this_attachment_reapply`](events/this_attachment_reapply.md) | 仅向已有角色附属实体发送的重复请求 |

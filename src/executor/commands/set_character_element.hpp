@@ -58,7 +58,7 @@ namespace givm::detail
         std::vector<set_character_element_error> errors;
         if(command.character.offset == std::numeric_limits<std::int32_t>::max())
         {
-            if(kind != program_kind::response) errors.push_back({ reason::dynamic_input_in_root });
+            if(kind != program_kind::effect) errors.push_back({ reason::dynamic_input_in_root });
             return errors;
         }
         if(command.character.player != relative_player::self && command.character.player != relative_player::opponent)

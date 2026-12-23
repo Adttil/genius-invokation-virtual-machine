@@ -4,7 +4,7 @@
 
 定义于头文件 `<givm/definition.hpp>`
 
-[generate_combat_status](../commands/generate_combat_status.md) 找到已有同定义出战状态时，仅交给首个匹配实体的重复请求。响应程序结算完成后，原命令才结束。
+[generate_combat_status](../commands/generate_combat_status.md) 找到已有同定义出战状态时，仅交给首个匹配实体的重复请求。响应效果结算完成后，原命令才结束。
 
 ```cpp
 struct this_combat_status_regenerate

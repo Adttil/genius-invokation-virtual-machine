@@ -81,12 +81,6 @@ namespace givm::detail
         execute_fn complete;
     };
 
-    struct notification_continuation
-    {
-        execute_fn next;
-        execution_position resume;
-    };
-
     struct settlement_progress
     {
         std::size_t cursor;

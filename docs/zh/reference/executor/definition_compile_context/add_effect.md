@@ -37,7 +37,7 @@ effect<Category> add_effect(TCommands&&... commands); // (3)
 
 ## 返回值
 
-返回登记效果的 [`effect<Category>`](../../definition/effect.md)。命令参数验证失败时，将诊断加入本次 [`compile`](../compile.md) 的错误列表；诊断包含当前源、响应程序编号和命令下标。只有整库编译成功后，返回入口才可用于执行。
+返回登记效果的 [`effect<Category>`](../../definition/effect.md)。命令参数验证失败时，将诊断加入本次 [`compile`](../compile.md) 的错误列表；诊断包含当前源、响应效果编号和命令下标。只有整库编译成功后，返回入口才可用于执行。
 
 ## 注意
 
@@ -45,7 +45,7 @@ effect<Category> add_effect(TCommands&&... commands); // (3)
 
 命令序列在第一条 [`return_response`](../../definition/commands/return_response.md) 处结束；之后的命令不再检查、编译或计入输入要求。没有显式返回时补固定返回 `return_response::null`，结束该实体的响应链。
 
-`normal` 和 `preview` 效果在返回前自动完成末段收尾与结算、退出自己的结算域并恢复外层本方。`immediate` 效果不结算，其记录归入外层段；编译时禁止它包含 `end_segment` 或 `settle`。普通和预览效果可以交给 [`defer_program`](../../definition/commands/defer_program.md)，延迟执行忽略返回编号；立即效果不能用于延迟调用。
+`normal` 和 `preview` 效果在返回前自动完成末段收尾与结算、退出自己的结算域并恢复外层本方。`immediate` 效果不结算，其记录归入外层段；编译时禁止它包含 `end_segment` 或 `settle`。普通和预览效果可以交给 [`defer_effect`](../../definition/commands/defer_effect.md)，延迟执行忽略返回编号；立即效果不能用于延迟调用。
 
 具名接口 `add_normal_effect`、`add_immediate_effect`、`add_preview_effect` 分别选择对应类别。它们同样支持 span、命令序列及不定参数。
 

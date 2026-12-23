@@ -1,7 +1,7 @@
 #include "commands.hpp"
 #include "issued_id_map.hpp"
 #include "tag_mask.hpp"
-#include "program.hpp"
+#include "effect.hpp"
 #include "queries.hpp"
 #include "source_library.hpp"
 #include "source_view.hpp"

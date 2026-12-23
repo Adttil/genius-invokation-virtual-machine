@@ -8,7 +8,7 @@
 enum class definition_category : std::uint8_t
 {
     card, card_status, support, summon, combat_status,
-    character, skill, attachment, history_summary, reaction, null
+    character, skill, attachment, history_summary, reaction, routine, null
 };
 ```
 
@@ -28,6 +28,7 @@ enum class definition_category : std::uint8_t
 | `attachment` | 角色附属实体定义 |
 | `history_summary` | 历史摘要定义 |
 | `reaction` | 反应定义 |
+| `routine` | [例程定义](../definition/routine_call.md)，由挑选或延迟调用指定 |
 | `null` | 没有定义；位于最后，其值也是实际定义类别的数量 |
 
 ## 注意

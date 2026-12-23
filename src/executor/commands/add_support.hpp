@@ -12,7 +12,7 @@
 #include <algorithm>
 #include <utility>
 
-#include <givm/executor/executor.hpp>
+#include "../broadcast.hpp"
 #include <givm/definition.hpp>
 
 namespace givm::detail
@@ -38,10 +38,22 @@ namespace givm::detail
         return true;
     }
 
-    template<bool Fixed, bool IgnoreLimit>
+    inline execution_state finish_support_enter(const definition_library& library, unrestricted_table& table,
+        execution_context& context, random_fn& random)
+    {
+        if(not continue_single_response<this_support_enter, support_id>(library, table, context, random))
+            return continue_execution;
+        const auto id = get<0>(context.stack().top<single_response_progress<support_id>,
+            this_support_enter, response_return>()).handler;
+        pop_single_response<this_support_enter, support_id>(context);
+        append_event_record(context, support_added{ id });
+        return context.advance(response_extent<this_support_enter>);
+    }
+
+    template<bool Fixed, bool IgnoreLimit, bool TriggerSelfEnter>
     inline execution_state apply_support_addition(
         const definition_library& library, unrestricted_table& table,
-        execution_context& context, random_fn&)
+        execution_context& context, random_fn& random)
     {
         add_support_input input;
         if constexpr(Fixed)
@@ -65,28 +77,47 @@ namespace givm::detail
         debug_validate_entity(table, input.player, "add_support", "player");
         debug_validate_definition(library, input.definition, "add_support", "definition");
 #endif
+        constexpr auto extent = TriggerSelfEnter ? response_extent<this_support_enter> : 0;
         if(not has_support_space(std::as_const(table)[input.player]))
-            return continue_execution;
+            return context.advance(extent);
         if constexpr(not IgnoreLimit)
             input.state = clamp_support_state(input.state, library[input.definition].query(support_state_limit{}));
-        table[input.player].add(input.definition, input.state);
-        return continue_execution;
+        const auto id = table[input.player].add(input.definition, input.state).id();
+        if constexpr(TriggerSelfEnter)
+        {
+            if(library[input.definition].can_handle<this_support_enter, entity_category::support>())
+            {
+                prepare_single_response(this_support_enter{}, id, table, context, context.position());
+                return finish_support_enter(library, table, context, random);
+            }
+        }
+        append_event_record(context, support_added{ id });
+        return context.advance(extent);
     }
 
-    inline void compile(program_writer& writer, const givm::add_support& command, compile_mode)
+    template<bool TriggerSelfEnter>
+    void compile_support_addition(program_writer& writer, const givm::add_support& command)
     {
         if(command.definition)
         {
             writer.write(command.ignore_limit
-                ? execute_fn{ apply_support_addition<true, true> }
-                : execute_fn{ apply_support_addition<true, false> });
+                ? execute_fn{ apply_support_addition<true, true, TriggerSelfEnter> }
+                : execute_fn{ apply_support_addition<true, false, TriggerSelfEnter> });
             writer.write(support_state_change_data{
                 command.player, command.definition.get<definition_category::support>(), command.state });
         }
         else
             writer.write(command.ignore_limit
-                ? execute_fn{ apply_support_addition<false, true> }
-                : execute_fn{ apply_support_addition<false, false> });
+                ? execute_fn{ apply_support_addition<false, true, TriggerSelfEnter> }
+                : execute_fn{ apply_support_addition<false, false, TriggerSelfEnter> });
+        if constexpr(TriggerSelfEnter)
+            compile_single_response<this_support_enter, support_id>(writer, finish_support_enter);
+    }
+
+    inline void compile(program_writer& writer, const givm::add_support& command, compile_mode)
+    {
+        if(command.trigger_self_enter) compile_support_addition<true>(writer, command);
+        else compile_support_addition<false>(writer, command);
     }
 }
 
@@ -99,7 +130,7 @@ namespace givm::detail
         std::vector<add_support::error_type> errors;
         if(not command.definition)
         {
-            if(kind != program_kind::response)
+            if(kind != program_kind::effect)
                 errors.push_back({ .cause = reason::dynamic_input_in_root });
             return errors;
         }

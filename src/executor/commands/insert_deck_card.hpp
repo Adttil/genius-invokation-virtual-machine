@@ -69,7 +69,7 @@ namespace givm::detail
         std::vector<insert_deck_card_error> errors;
         if(not command.definition)
         {
-            if(kind != program_kind::response)
+            if(kind != program_kind::effect)
                 errors.push_back({ .cause = reason::dynamic_input_in_root });
             return errors;
         }

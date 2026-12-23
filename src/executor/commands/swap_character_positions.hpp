@@ -60,7 +60,7 @@ namespace givm::detail
         std::vector<swap_character_positions_error> errors;
         if(command.second.offset == std::numeric_limits<std::int32_t>::max())
         {
-            if(kind != program_kind::response) errors.push_back({ reason::dynamic_input_in_root });
+            if(kind != program_kind::effect) errors.push_back({ reason::dynamic_input_in_root });
             return errors;
         }
         const auto first = command.first.player;

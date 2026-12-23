@@ -47,6 +47,8 @@ struct add_summon
 
 目标玩家的有效召唤物数量小于其当前 [`player_state::summon_limit`](../../table/player_state.md) 时，直接创建独立实体；同定义实体的存在不改变本次操作，但同样占用容量。`usages` 可以为零，创建时不执行耗尽离场。
 
+成功创建后，依次将 [`this_summon_enter`](../events/this_summon_enter.md) 和 [`summoned`](../events/summoned.md) 登记到混合队列。结算时先处理新召唤物自身的入场效果，再广播召唤通知，其中 `refreshed` 为 `false`。
+
 容量按命令实际执行时目标玩家的有效召唤物计数；已移除的实体和另一位玩家的召唤物不占用该玩家的容量。每位玩家的上限默认为 4。达到或超过上限时（包括上限为零），本命令不创建实体，也不移除已有召唤物或广播 [summon_removed](../events/summon_removed.md)。从 [this_summon_resummon](../events/this_summon_resummon.md) 响应中执行本命令时，也遵循相同的容量规则。
 
 显式指定 `.state = {}` 时，两个字段均为零；部分初始化 `state` 时，省略的字段也会初始化为零。
@@ -63,7 +65,7 @@ struct add_summon_error;
 
 | | |
 | --- | --- |
-| `dynamic_input_in_root` | 初始化或回合根流程使用了动态输入模式；该模式只允许出现在响应程序中 |
+| `dynamic_input_in_root` | 初始化或回合根流程使用了动态输入模式；该模式只允许用于定义源登记的效果 |
 | `invalid_player` | `player` 不是 `relative_player::self` 或 `relative_player::opponent` |
 | `invalid_definition` | `definition` 的定义 ID 数值超出本次编译集合的 `summon_view` 定义数量 |
 

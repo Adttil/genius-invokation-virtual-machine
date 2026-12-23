@@ -10,7 +10,7 @@ struct character_will_be_defeated;
 
 本段中，伤害使角色的生命从正数降至零时，角色进入待处理的濒死名单。段收尾时，若该角色仍存活且生命为零，就立即广播本事件。角色自身的技能和尚未清除的附属也能响应。
 
-响应可使用 [`heal`](../commands/heal.md) 的 `healing_kind::prevent_defeat` 恢复生命。广播及全部响应程序完成后，生命非零的目标免于此次击倒。生命仍为零的目标被确认击倒，清空充能和元素附着。
+响应可使用 [`heal`](../commands/heal.md) 的 `healing_kind::prevent_defeat` 恢复生命。广播及全部响应效果完成后，生命非零的目标免于此次击倒。生命仍为零的目标被确认击倒，清空充能和元素附着。
 
 本段濒死处理全部完成后统一判断终局。若对局继续，在结算点处理该目标本段的 [`after_damage`](after_damage.md) 前清理附属，并逐个发送 [`this_character_defeated`](this_character_defeated.md)。击倒只计入确认击倒的这一段。
 

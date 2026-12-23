@@ -46,7 +46,7 @@ struct set_support_state
 
 例如当前值为 3、定义上限为 2，普通模式设置为 3 或 4 均得到 3，设置为 2 得到 2。
 
-命令立即写入状态，并将 [this_support_state_change](../events/this_support_state_change.md) 加入混合队列。后续命令可直接读取新状态。结算时由原实体响应，层数或本回合次数归零时是否离场由定义决定。
+命令立即写入状态，后续命令可直接读取新值。即使写入前后状态相同，也依次登记自身通知 [`this_support_state_change`](../events/this_support_state_change.md) 和全场通知 [`support_state_changed`](../events/support_state_changed.md)。两项通知均保留本次写入前后的状态。层数或本回合次数归零时是否离场由定义决定。
 
 ## 编译检查
 
@@ -60,7 +60,7 @@ struct set_support_state_error;
 
 | | |
 | --- | --- |
-| `dynamic_input_in_root` | 初始化或回合根流程使用了动态输入模式；该模式只允许出现在响应程序中 |
+| `dynamic_input_in_root` | 初始化或回合根流程使用了动态输入模式；该模式只允许用于定义源登记的效果 |
 | `invalid_player` | `player` 不是 `relative_player::self` 或 `relative_player::opponent` |
 | `invalid_definition` | `definition` 的定义 ID 数值超出本次编译集合的 `support_view` 定义数量 |
 

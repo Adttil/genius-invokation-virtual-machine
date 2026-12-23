@@ -37,7 +37,7 @@ execution_state resume(
 
 ## 异常
 
-未定义 `NDEBUG` 时，现场种类不匹配或视图已经失效会抛出 [`execution_view_error`](../execution_view_error.md)。执行过程中的 [`program_input_error`](../program_input_error.md)、[`command_input_error`](../command_input_error.md)、[`history_access_error`](../history_access_error.md)，以及定义源或随机源抛出的异常，均向外传播。
+未定义 `NDEBUG` 时，现场种类不匹配或视图已经失效会抛出 [`execution_view_error`](../execution_view_error.md)。执行过程中的 [`effect_input_error`](../effect_input_error.md)、[`command_input_error`](../command_input_error.md)、[`history_access_error`](../history_access_error.md)，以及定义源或随机源抛出的异常，均向外传播。
 
 开始推进后不提供异常回滚，旧视图已经失效；若执行过程中抛出异常，不应继续使用原执行现场。
 

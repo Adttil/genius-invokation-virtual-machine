@@ -49,7 +49,7 @@ struct generate_combat_status
 
 - 没有匹配实体时，使用上述状态创建实体。
 - 已有匹配实体时，仅向该实体发送 [this_combat_status_regenerate](../events/this_combat_status_regenerate.md)，携带按本命令选项处理的请求状态。响应可从自身读取原有状态。
-- 返回的响应程序完整结算后，本命令结束。未提供响应或返回空入口时，不再追加实体。多个同定义实体也只通知首个。
+- 返回的响应效果完整结算后，本命令结束。未提供响应或返回空入口时，不再追加实体。多个同定义实体也只通知首个。
 
 已有实体的响应可以通过 [modify_combat_status_state](modify_combat_status_state.md)、[set_combat_status_state](set_combat_status_state.md)、[remove_combat_status](remove_combat_status.md) 或 [add_combat_status](add_combat_status.md) 表达累加、刷新、删除重建和独立创建。
 
@@ -67,7 +67,7 @@ struct generate_combat_status_error;
 
 | | |
 | --- | --- |
-| `dynamic_input_in_root` | 初始化或回合根流程使用了动态输入模式；该模式只允许出现在响应程序中 |
+| `dynamic_input_in_root` | 初始化或回合根流程使用了动态输入模式；该模式只允许用于定义源登记的效果 |
 | `invalid_player` | `player` 不是 `relative_player::self` 或 `relative_player::opponent` |
 | `invalid_definition` | `definition` 的定义 ID 数值超出本次编译集合的 `combat_status_view` 定义数量 |
 

@@ -15,10 +15,16 @@ namespace givm::detail
         return result;
     }();
 
+    // A routine runs for a player without giving that player a table definition.
+    template<entity_category Entity>
+    inline constexpr definition_category response_definition_category =
+        Entity == entity_category::player ? definition_category::routine : definition_category_of<Entity>;
+
     template<definition_category Category>
     using definition_views = decltype([]<std::size_t... I>(std::index_sequence<I...>)
     {
-        return type_list<entity_view<entity_categories_of<Category>[I]>...>{};
+        if constexpr(Category == definition_category::routine) return type_list<player_view>{};
+        else return type_list<entity_view<entity_categories_of<Category>[I]>...>{};
     }(std::make_index_sequence<entity_categories_of<Category>.size()>{}));
 }
 

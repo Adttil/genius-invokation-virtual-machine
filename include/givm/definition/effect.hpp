@@ -11,8 +11,8 @@ namespace givm
     namespace detail
     {
         class execution_context;
-        class program_input_validator;
-        struct program_inputs_builder;
+        class effect_input_validator;
+        struct effect_inputs_builder;
 
         inline constexpr std::size_t null_effect_position = 0;
     }
@@ -61,9 +61,9 @@ namespace givm
 
         friend class definition_compile_context;
         friend class detail::execution_context;
-        friend class detail::program_input_validator;
+        friend class detail::effect_input_validator;
         template<event_category> friend class effect;
-        friend struct detail::program_inputs_builder;
+        friend struct detail::effect_inputs_builder;
     };
 
     using normal_effect = effect<event_category::normal>;

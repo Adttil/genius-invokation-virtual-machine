@@ -62,7 +62,7 @@ struct modify_attachment_state_error;
 
 | | |
 | --- | --- |
-| `dynamic_input_in_root` | 初始化或回合根流程使用了动态输入模式；该模式只允许出现在响应程序中 |
+| `dynamic_input_in_root` | 初始化或回合根流程使用了动态输入模式；该模式只允许用于定义源登记的效果 |
 | `invalid_definition` | `target.selector` 的定义 ID 数值超出本次编译集合的 `attachment_view` 定义数量 |
 | `invalid_equipment_type` | `target.selector` 不是有效装备类型，包括使用了 `equipment_type::none` |
 | `invalid_target_character_player` | `target.character.player` 不是 `relative_player::self` 或 `relative_player::opponent` |

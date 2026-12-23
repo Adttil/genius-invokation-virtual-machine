@@ -8,11 +8,11 @@
 
 #include "../definition_common.hpp"
 #include "history_access_error.hpp"
-#include "program_input_error.hpp"
+#include "effect_input_error.hpp"
 
 namespace givm
 {
-    enum class program_kind { initialization, round, response };
+    enum class program_kind { initialization, round, effect };
     enum class compile_stage { source_selection, history_layout, definition, program };
 
     struct compile_location
@@ -61,14 +61,14 @@ namespace givm
         reason cause;
     };
 
-    struct fixed_program_input_error
+    struct fixed_effect_input_error
     {
-        program_input_error_reason reason;
+        effect_input_error_reason reason;
     };
 
-    inline std::string error_string(const fixed_program_input_error& error)
+    inline std::string error_string(const fixed_effect_input_error& error)
     {
-        return "fixed program input: " + std::visit([](const auto& reason) { return error_string(reason); }, error.reason);
+        return "fixed effect input: " + std::visit([](const auto& reason) { return error_string(reason); }, error.reason);
     }
 
     struct effect_command_not_allowed
@@ -97,7 +97,7 @@ namespace givm
         using common_compile_error_types = type_list<source_conflict, source_missing_dependency, source_selection_error,
             definition_resolution_error, definition_metadata_error, history_field_empty_name, history_field_duplicate_name,
             history_field_layout_overflow, history_storage_layout_overflow, history_field_access_error,
-            history_field_not_found, history_field_type_mismatch, fixed_program_input_error, effect_command_not_allowed>;
+            history_field_not_found, history_field_type_mismatch, fixed_effect_input_error, effect_command_not_allowed>;
     }
 
     using compile_error_reason = type_list_cat<detail::common_compile_error_types, detail::command_error_types>::apply<std::variant>;
@@ -144,7 +144,7 @@ namespace givm
         if(error.location.source) result += ": " + detail::source_definition_name_text(*error.location.source);
         if(error.location.program)
         {
-            constexpr std::string_view kinds[]{ "initialization", "round", "response" };
+            constexpr std::string_view kinds[]{ "initialization", "round", "effect" };
             result += "; ";
             result += kinds[static_cast<std::size_t>(*error.location.program)];
         }

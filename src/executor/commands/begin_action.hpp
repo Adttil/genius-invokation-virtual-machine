@@ -376,19 +376,19 @@ namespace givm::detail
         auto& onpay_cursor = get<0>(cursor);
         const auto selected = std::get<paid_action_selection<TCost>>(get<1>(cursor));
         const auto& record = cost_cache(context.stack(), selected.cost_offset);
-        while(onpay_cursor < record.program_count)
+        while(onpay_cursor < record.effect_count)
         {
-            const auto program = reinterpret_cast<const cached_cost_program*>(
-                context.stack().data() + record.programs_offset)[onpay_cursor++];
-            if(not program.entry) continue;
+            const auto cached = reinterpret_cast<const cached_cost_effect*>(
+                context.stack().data() + record.effects_offset)[onpay_cursor++];
+            if(not cached.entry) continue;
             auto& stack = context.stack();
             stack.push(response_return{ table.state().self_player,
                 get<0>(stack.top<response_return>()).position + sizeof(execute_fn) });
-            const auto capacity = stack.size() + program.input_size;
+            const auto capacity = stack.size() + cached.input_size;
             if(capacity > stack.capacity()) stack.reserve(std::bit_ceil(capacity));
-            const auto prepared = context.copy_program_inputs(program.entry,
-                std::span<const unsigned char>{ stack.data() + program.input_offset, program.input_size });
-            table.state().self_player = program.self_player;
+            const auto prepared = context.copy_effect_inputs(cached.entry,
+                std::span<const unsigned char>{ stack.data() + cached.input_offset, cached.input_size });
+            table.state().self_player = cached.self_player;
             return context.enter(prepared);
         }
         const auto& cost = cost_event<TCost>(context.stack(), selected.cost_offset);

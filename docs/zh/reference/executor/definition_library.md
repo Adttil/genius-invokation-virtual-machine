@@ -48,7 +48,7 @@ class definition_library;
 
 ## 注意
 
-通过 [`compile`](compile.md) 创建。配套 ID 与程序入口应始终用于产生它们的定义库或其副本，不能混用于独立重新编译的库；定义视图的使用期不能超出所属定义库的生命期。牌桌不持有定义库，执行时由调用方显式传入配套的库。名称和标签的字符存储仍须保持有效。
+通过 [`compile`](compile.md) 创建。配套 ID 与效果入口应始终用于产生它们的定义库或其副本，不能混用于独立重新编译的库；定义视图的使用期不能超出所属定义库的生命期。牌桌不持有定义库，执行时由调用方显式传入配套的库。名称和标签的字符存储仍须保持有效。
 
 `history_field<T>` 的摘要 ID 为 `definition_id<givm::definition_category::history_summary>`；返回 `history_value_key<T>`，可通过配套牌桌的 `table[key]` 读取。数组使用 `T[]`。省略模板参数时返回 [`dynamic_history_value`](../definition/history_summary.md#动态字段键)。可用 `get_if<T>()` 或 `visit(fn)` 取得强类型键。摘要 ID、字段名称、类型和数组形态须匹配；未定义 `NDEBUG` 时，不符会抛出 [`history_access_error`](history_access_error.md)，发布构建中违反约定属于未定义行为。编译上下文的同名查询则将错误记录到编译结果中。详见[历史摘要](../definition/history_summary.md)。
 

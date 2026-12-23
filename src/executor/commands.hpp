@@ -72,7 +72,9 @@
 #include "commands/set_health.hpp"
 #include "commands/increase_max_health.hpp"
 #include "commands/return_response.hpp"
-#include "commands/defer_program.hpp"
+#include "commands/defer_effect.hpp"
+#include "commands/defer_routine.hpp"
+#include "commands/select.hpp"
 #include "commands/end_segment.hpp"
 #include "commands/settle.hpp"
 

@@ -61,7 +61,8 @@ namespace givm
                 return definition_->declarations->dependencies[static_cast<std::size_t>(TDependencyCategory)];
             }
 
-            template<class TEvent, entity_category Entity = entity_categories_of<TCategory>.size() == 1
+            template<class TEvent, entity_category Entity = TCategory == definition_category::routine
+                ? entity_category::player : entity_categories_of<TCategory>.size() == 1
                 ? entity_categories_of<TCategory>.front() : entity_category::null>
             bool can_handle() const noexcept
             {
@@ -74,7 +75,7 @@ namespace givm
                             definition_->id.value(), {}, &detail::history_handler<TEvent>::index);
                     else return false;
                 }
-                else if constexpr(Entity != entity_category::null && definition_category_of<Entity> == TCategory)
+                else if constexpr(Entity != entity_category::null && detail::response_definition_category<Entity> == TCategory)
                 {
                     using TView = entity_view<Entity>;
                     if constexpr(requires { subscribed_events<Entity>::template index_of<TEvent>(); })
@@ -346,7 +347,7 @@ namespace givm
             std::vector<compile_error>& errors,
             compile_stage stage,
             std::optional<definition_name> source,
-            detail::program_input_records& input_records
+            detail::effect_input_records& input_records
         )
         : id_map_{ id_map }, definitions_{ definitions }, default_reactions_{ default_reactions }, program_{ program }, declarations_{ declarations }, mode_{ mode },
           history_layouts_{ history_layouts }, own_history_{ own_history }, history_layouts_ready_{ history_layouts_ready }, errors_{ errors }, stage_{ stage }, source_{ std::move(source) },
@@ -371,8 +372,8 @@ namespace givm
         std::vector<compile_error>& errors_;
         compile_stage stage_;
         std::optional<definition_name> source_;
-        std::size_t program_count_ = 0;
-        detail::program_input_records& input_records_;
+        std::size_t effect_count_ = 0;
+        detail::effect_input_records& input_records_;
 
         friend class definition_library;
     };

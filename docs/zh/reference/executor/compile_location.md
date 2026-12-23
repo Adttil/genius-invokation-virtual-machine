@@ -16,8 +16,8 @@ struct compile_location;
 | --- | --- | --- |
 | `stage` | [`compile_stage`](compile_stage.md) | 编译阶段 |
 | `source` | `std::optional<definition_name>` | 当前定义源的类别及名称 |
-| `program` | `std::optional<program_kind>` | 初始化、回合或响应程序 |
-| `program_index` | `std::optional<std::size_t>` | 当前源内响应程序的编号，从零开始 |
+| `program` | `std::optional<program_kind>` | 初始化程序、回合程序或定义源登记的效果 |
+| `program_index` | `std::optional<std::size_t>` | 效果在当前定义源内的登记编号，从零开始。初始化和回合程序各自使用编号 0 |
 | `command_index` | `std::optional<std::size_t>` | 程序内命令的下标，从零开始 |
 
 [`definition_name`](../definition/definition_name.md)、[`program_kind`](program_kind.md)

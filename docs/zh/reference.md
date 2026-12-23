@@ -5,7 +5,7 @@
 | 头文件 | 用途 |
 | --- | --- |
 | `<givm/definition_source_interface.hpp>` | 使用完整的[定义源库](reference/definition/definition_source_library.md)及源准备诊断 |
-| `<givm/definition_source.hpp>` | 编写[定义源](reference/definition/source_protocol.md)，登记效果程序并响应事件 |
+| `<givm/definition_source.hpp>` | 编写[定义源](reference/definition/source_protocol.md)，登记效果并响应事件 |
 | `<givm/compile.hpp>` | [编译](reference/executor/compile.md)源库与对局流程，处理编译结果和诊断 |
 | `<givm/runtime.hpp>` | 使用[定义库](reference/executor/definition_library.md)、牌桌、执行器与视图推进对局 |
 | `<givm/givm.hpp>` | 全部公开能力及官方基础定义 |
@@ -35,8 +35,10 @@
 | [命令](reference/definition/commands.md) | 游戏规则的操作描述 |
 | [`any_command`](reference/definition/any_command.md) | 保存任意一种核心命令 |
 | [命令输入](reference/definition/command_inputs.md) | 响应提交的动态命令参数 |
-| [`defer_invoke`](reference/definition/defer_invoke.md) | 准备延迟程序的入口及参数 |
-| [`program_inputs`](reference/definition/program_inputs.md) | 已准备并拥有的程序输入 |
+| [`routine_call`](reference/definition/routine_call.md) | 挑选或延迟调用所用的例程及参数 |
+| [挑选](reference/definition/commands/select.md) | 从候选例程调用中选择一项并结算 |
+| [`defer_invoke`](reference/definition/defer_invoke.md) | 准备延迟效果的入口及参数 |
+| [`effect_inputs`](reference/definition/effect_inputs.md) | 已准备并拥有的效果输入 |
 | [事件](reference/definition/events.md) | 可响应的游戏事件 |
 | [查询](reference/definition/queries.md) | 定义提供的规则信息与检查结果 |
 | [历史摘要](reference/definition/history_summary.md) | 按定义依赖选择、随通知更新的对局记录 |
@@ -66,7 +68,7 @@
 | [`execution_view`](reference/executor/execution_view.md) | 对局执行现场的视图 |
 | [`random_fn`](reference/executor/random_fn.md) | 随机函数视图 |
 | [`handle_context`](reference/executor/handle_context.md) | 事件响应使用的牌桌、随机源及效果提交接口 |
-| [`program_invoker`](reference/executor/program_invoker.md) | 响应提交后续效果的调用对象 |
+| [`effect_invoker`](reference/executor/effect_invoker.md) | 响应提交后续效果的调用对象 |
 
 ## [基础定义源](reference/basic_definitions.md)
 

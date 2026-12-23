@@ -73,7 +73,7 @@ namespace givm::detail
         std::vector<convert_dice_error> errors;
         if(command.player == static_cast<relative_player>(-1))
         {
-            if(kind != program_kind::response) errors.push_back({ reason::dynamic_input_in_root });
+            if(kind != program_kind::effect) errors.push_back({ reason::dynamic_input_in_root });
             return errors;
         }
         if(command.player != relative_player::self && command.player != relative_player::opponent)

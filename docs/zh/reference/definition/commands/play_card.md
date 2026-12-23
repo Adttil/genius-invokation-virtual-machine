@@ -26,7 +26,7 @@ struct play_card
 
 牌离手后立即广播 [`card_will_be_played`](../events/card_will_be_played.md)。行动速度和效果取消标记取自牌本身。未取消时执行这张牌的 [`this_card_play`](../events/this_card_play.md) 响应及其结算。两种情况都会在外层登记 [`card_played`](../events/card_played.md)，不改变外层行动速度或行动权。
 
-若要等前面登记的事件结算后再尝试打牌，把本命令写入 [`defer_program`](defer_program.md) 指定的普通效果。
+若要等前面登记的事件结算后再尝试打牌，把本命令写入 [`defer_effect`](defer_effect.md) 指定的普通效果。
 
 ## 编译检查
 

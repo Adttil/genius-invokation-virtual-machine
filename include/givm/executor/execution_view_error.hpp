@@ -28,6 +28,8 @@ namespace givm::detail
         case execution_state::finished: return "finished";
         case execution_state::card_selection0: return "card_selection0";
         case execution_state::card_selection1: return "card_selection1";
+        case execution_state::selection0: return "selection0";
+        case execution_state::selection1: return "selection1";
         case execution_state::initial_card_selection: return "initial_card_selection";
         case execution_state::initial_active_character_selection: return "initial_active_character_selection";
         case execution_state::remaining_active_character_selection0: return "remaining_active_character_selection0";

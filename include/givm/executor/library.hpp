@@ -22,7 +22,7 @@
 #include <vector>
 
 #include "instruction.hpp"
-#include "program_input_error.hpp"
+#include "effect_input_error.hpp"
 #include "history_access_error.hpp"
 #include "../definition_common.hpp"
 #include "../enums/equipment_type.hpp"
@@ -179,7 +179,7 @@ namespace givm
         definition_library(const definition_library& other)
         : program_{ other.program_ },
 #ifndef NDEBUG
-          input_markers_{ other.input_markers_ }, debug_programs_{ other.debug_programs_ }, debug_library_identity_{ other.debug_library_identity_ },
+          input_markers_{ other.input_markers_ }, debug_effects_{ other.debug_effects_ }, debug_library_identity_{ other.debug_library_identity_ },
 #endif
           tag_names_{ other.tag_names_ }, public_tag_count_{ other.public_tag_count_ },
           equipment_tags_{ other.equipment_tags_ }, skill_flags_{ other.skill_flags_ },
@@ -533,7 +533,7 @@ namespace givm
         template<class TEvent, entity_category Entity, definition_category TDefinitionType>
         bool can_handle(definition_id<TDefinitionType> id) const noexcept
         {
-            if constexpr(definition_category_of<Entity> != TDefinitionType) return false;
+            if constexpr(detail::response_definition_category<Entity> != TDefinitionType) return false;
             else return get_handle_fn<TEvent, entity_view<Entity>>(id) != nullptr;
         }
 
@@ -643,11 +643,11 @@ namespace givm
             const detail::compile_definitions& definitions,
             compile_mode mode,
             std::vector<compile_error>& errors,
-            detail::program_input_records& input_records
+            detail::effect_input_records& input_records
         );
 
         void prepare_history_layouts(const detail::compile_definitions& definitions, const issued_id_map& ids, compile_mode mode,
-            std::vector<compile_error>& errors, detail::program_input_records& input_records);
+            std::vector<compile_error>& errors, detail::effect_input_records& input_records);
 
         detail::compile_definitions prepare_definitions(const definition_source_library& sources, const issued_id_map& ids);
 
@@ -721,8 +721,8 @@ namespace givm
         detail::program_bytes program_;
 #ifndef NDEBUG
         std::vector<detail::debug_input_requirement> input_markers_;
-        std::vector<detail::debug_program_info> debug_programs_;
-        std::size_t debug_library_identity_ = detail::next_program_library_identity.fetch_add(1, std::memory_order_relaxed);
+        std::vector<detail::debug_effect_info> debug_effects_;
+        std::size_t debug_library_identity_ = detail::next_effect_library_identity.fetch_add(1, std::memory_order_relaxed);
 #endif
         std::vector<std::string_view> tag_names_;
         std::size_t public_tag_count_ = 0;

@@ -22,6 +22,7 @@ namespace givm::detail
         this_support_state_change event{ table[input.support].state(), input.state };
         table[input.support].state() = input.state;
         append_single_event_record(context, input.support, event);
+        append_event_record(context, support_state_changed{ input.support, event.previous, event.current });
         return continue_execution;
     }
 
@@ -92,7 +93,7 @@ namespace givm::detail
         std::vector<set_support_state::error_type> errors;
         if(not command.definition)
         {
-            if(kind != program_kind::response)
+            if(kind != program_kind::effect)
                 errors.push_back({ .cause = reason::dynamic_input_in_root });
             return errors;
         }

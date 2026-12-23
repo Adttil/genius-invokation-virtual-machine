@@ -9,7 +9,7 @@
 #include <tuple>
 #include <type_traits>
 #include <utility>
-#include "program_input_error.hpp"
+#include "effect_input_error.hpp"
 
 #include "../definition_common.hpp"
 #include "../utils/stack.hpp"
@@ -21,7 +21,7 @@ namespace givm::detail
     template<command_input T>
     auto snapshot_invocation_input(const T& input) { return input; }
 
-    inline auto snapshot_invocation_input(const defer_program_input& input) noexcept
+    inline auto snapshot_invocation_input(const defer_effect_input& input) noexcept
     {
         return std::cref(input);
     }
@@ -30,10 +30,10 @@ namespace givm::detail
 namespace givm
 {
     template<event_category Category>
-    class program_invoker
+    class effect_invoker
     {
     public:
-        [[nodiscard]] effect<Category> operator()(effect<Category> entry, const program_inputs& inputs)
+        [[nodiscard]] effect<Category> operator()(effect<Category> entry, const effect_inputs& inputs)
         {
             return invoke_packed(entry, inputs);
         }
@@ -46,11 +46,11 @@ namespace givm
 
     private:
 #ifndef NDEBUG
-        void validate_invocation(effect<Category> entry, const detail::debug_program_info& program)
+        void validate_invocation(effect<Category> entry, const detail::debug_effect_info& info)
         {
-            if(invoked_) throw program_input_error{ repeated_program_invocation{}, program.source, program.program_index };
+            if(invoked_) throw effect_input_error{ repeated_effect_invocation{}, info.source, info.effect_index };
             invoked_ = entry;
-            program_ = &program;
+            info_ = &info;
         }
 
         void validate_return(effect<Category> result) const
@@ -59,10 +59,10 @@ namespace givm
             if(not invoked_)
             {
                 // A parameterless effect may be returned directly.
-                (void)detail::program_input_validator{ debug_ }.validate(result, {});
+                (void)detail::effect_input_validator{ debug_ }.validate(result, {});
                 return;
             }
-            throw program_input_error{ invalid_effect::unexpected_return, program_->source, program_->program_index };
+            throw effect_input_error{ invalid_effect::unexpected_return, info_->source, info_->effect_index };
         }
 #endif
 
@@ -74,12 +74,12 @@ namespace givm
             return entry;
         }
 
-        effect<Category> invoke_packed(effect<Category> entry, const program_inputs& inputs)
+        effect<Category> invoke_packed(effect<Category> entry, const effect_inputs& inputs)
         {
 #ifndef NDEBUG
             const auto descriptions = inputs.descriptions();
-            const auto& program = detail::program_input_validator{ debug_ }.validate(entry, descriptions);
-            validate_invocation(entry, program);
+            const auto& info = detail::effect_input_validator{ debug_ }.validate(entry, descriptions);
+            validate_invocation(entry, info);
 #endif
             if constexpr(Category == event_category::preview)
             {
@@ -95,10 +95,10 @@ namespace givm
         {
 #ifndef NDEBUG
             constexpr std::array<std::size_t, sizeof...(T)> markers{ detail::command_input_types::index_of<T>()... };
-            const detail::program_input_validator validator{ debug_ };
-            const auto& program = validator.validate_parameters(entry, markers.size(), [&](std::size_t index) { return markers[index]; });
+            const detail::effect_input_validator validator{ debug_ };
+            const auto& info = validator.validate_parameters(entry, markers.size(), [&](std::size_t index) { return markers[index]; });
             (validator.validate_value(inputs), ...);
-            validate_invocation(entry, program);
+            validate_invocation(entry, info);
 #endif
             // Snapshot scalar inputs before stack growth. Owned deferred inputs are
             // borrowed for this call; their independent storage cannot move with stack_.
@@ -122,9 +122,9 @@ namespace givm
         friend class detail::execution_context;
         friend class definition_library;
 
-        explicit program_invoker(frame_stack& stack
+        explicit effect_invoker(frame_stack& stack
 #ifndef NDEBUG
-            , detail::program_debug_view debug
+            , detail::effect_debug_view debug
 #endif
         ) noexcept
         : stack_{ stack }
@@ -135,9 +135,9 @@ namespace givm
 
         frame_stack& stack_;
 #ifndef NDEBUG
-        detail::program_debug_view debug_;
+        detail::effect_debug_view debug_;
         effect<Category> invoked_{};
-        const detail::debug_program_info* program_ = nullptr;
+        const detail::debug_effect_info* info_ = nullptr;
 #endif
     };
 
@@ -163,7 +163,7 @@ namespace givm
             return library_.query(id, parameters);
         }
 
-        [[nodiscard]] effect<Category> invoke(effect<Category> entry, const program_inputs& inputs)
+        [[nodiscard]] effect<Category> invoke(effect<Category> entry, const effect_inputs& inputs)
         {
             return invoker_(entry, inputs);
         }
@@ -181,7 +181,7 @@ namespace givm
         using random_storage = std::conditional_t<Category == event_category::preview, std::monostate, random_fn*>;
 
         handle_context(const definition_library& library, TEntity entity, random_storage random,
-            program_invoker<Category> invoker) noexcept
+            effect_invoker<Category> invoker) noexcept
         : library_{ library }, entity_{ entity }, random_{ random }, invoker_{ invoker }
         {}
 
@@ -193,7 +193,7 @@ namespace givm
         [[no_unique_address]]
 #endif
         random_storage random_;
-        program_invoker<Category> invoker_;
+        effect_invoker<Category> invoker_;
     };
 
     template<class TEntity>

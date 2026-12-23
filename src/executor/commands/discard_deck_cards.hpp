@@ -97,7 +97,7 @@ namespace givm::detail
         std::vector<discard_deck_cards::error_type> errors;
         if(command.count == std::numeric_limits<std::uint32_t>::max())
         {
-            if(kind != program_kind::response)
+            if(kind != program_kind::effect)
                 errors.push_back({ .cause = reason::dynamic_input_in_root });
             return errors;
         }

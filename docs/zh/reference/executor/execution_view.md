@@ -34,6 +34,7 @@ class execution_view;
 | [`execution_view<dice_selection_both> / execution_view<dice_selection0> / execution_view<dice_selection1>`](execution_view/dice_selection.md) | 双方投骰阶段的重投选择现场视图 |
 | [`execution_view<dice_reroll_selection0> / execution_view<dice_reroll_selection1>`](execution_view/dice_reroll_selection.md) | 单方重投命令的选择现场视图 |
 | [`execution_view<action_selection0> / execution_view<action_selection1>`](execution_view/action_selection.md) | 选择行动的现场视图 |
+| [`execution_view<selection0> / execution_view<selection1>`](execution_view/selection.md) | 从候选例程调用中挑选一项的现场视图 |
 | [`execution_view<deck_cards_discarded>`](execution_view/deck_cards_discarded.md) | 整批牌堆牌已经舍弃、效果尚未开始的现场视图 |
 | [`execution_view<health_reduced>`](execution_view/health_reduced.md) | 伤害扣除生命后的现场视图 |
 | [`execution_view<active_character_changed>`](execution_view/active_character_changed.md) | 设置新出战角色前的现场视图 |

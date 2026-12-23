@@ -370,7 +370,7 @@ namespace givm::detail
                 response_return{ table.state().self_player, context.position() + sizeof(execute_fn) });
             const auto inputs = std::span<const unsigned char>{ context.mixed_events().data()
                 + progress.current + record_extent(sizeof(deferred_record)), record.input_size };
-            const auto entry = context.copy_program_inputs(record.entry, inputs);
+            const auto entry = context.copy_effect_inputs(record.entry, inputs);
             table.state().self_player = record.player;
             return context.enter(entry);
         }

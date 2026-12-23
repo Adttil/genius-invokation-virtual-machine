@@ -6,10 +6,10 @@
 
 ```cpp
 using definition_selection =
-    std::array<std::span<const std::string_view>, detail::definition_categories::size()>;
+    std::array<std::span<const std::string_view>, definition_source_library::definition_count>;
 ```
 
-一场对局首先需要的定义名称集合，例如双方牌组中出现的卡牌和角色。[编译定义库](compile.md)时，会自动补入同次调用的 [`reaction_definition_names`](../definition/reaction_definition_names.md) 指定的17 个默认反应定义，以及这些定义和所选定义声明的依赖，无须调用方逐一列出。
+一场对局首先需要的定义名称集合，例如双方牌组中出现的卡牌和角色。[编译定义库](compile.md)时，会自动补入同次调用的 [`reaction_definition_names`](../definition/reaction_definition_names.md) 指定的 17 个默认反应定义，以及这些定义和所选定义声明的依赖。通过 [`routine_dependencies()`](../definition/source_protocol.md#例程) 声明的例程也会自动纳入。
 
 ## 注意
 

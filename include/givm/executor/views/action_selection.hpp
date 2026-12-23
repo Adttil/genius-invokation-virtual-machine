@@ -211,7 +211,7 @@ namespace givm::detail
         stack_count_t, action_selection, substack_t
     >;
 
-    struct cached_cost_program
+    struct cached_cost_effect
     {
         preview_effect entry;
         player_id self_player;
@@ -222,8 +222,8 @@ namespace givm::detail
     struct cached_cost
     {
         std::size_t event_offset;
-        std::size_t programs_offset;
-        stack_count_t program_count;
+        std::size_t effects_offset;
+        stack_count_t effect_count;
 #ifndef NDEBUG
         std::size_t previous;
         std::size_t type;
@@ -265,13 +265,13 @@ namespace givm::detail
         constexpr auto type = cost_event_types::index_of<TCost>();
         const auto handler_count = get<type>(get<0>(stack.top<action_window_frame>())).size();
         auto cache = get<0>(stack.top<substack_t>());
-        auto [programs, stored_event, record] = cache.push(dynamic_array<cached_cost_program>(handler_count), event,
+        auto [effects, stored_event, record] = cache.push(dynamic_array<cached_cost_effect>(handler_count), event,
             cached_cost{});
         const auto offset = static_cast<std::size_t>(reinterpret_cast<unsigned char*>(&record) - stack.data());
         record.event_offset = reinterpret_cast<unsigned char*>(&stored_event) - stack.data();
-        record.programs_offset = handler_count == 0 ? 0
-            : reinterpret_cast<unsigned char*>(programs.data()) - stack.data();
-        record.program_count = handler_count;
+        record.effects_offset = handler_count == 0 ? 0
+            : reinterpret_cast<unsigned char*>(effects.data()) - stack.data();
+        record.effect_count = handler_count;
 #ifndef NDEBUG
         auto window = get<0>(stack.top<action_window_frame>());
         record.previous = get<8>(window);
@@ -279,7 +279,7 @@ namespace givm::detail
         record.identity = next_action_cache_identity.fetch_add(1, std::memory_order_relaxed);
         get<8>(window) = offset;
 #endif
-        const auto programs_offset = record.programs_offset;
+        const auto effects_offset = record.effects_offset;
         const auto event_offset = record.event_offset;
         for(stack_count_t index = 0; index < handler_count; ++index)
         {
@@ -302,8 +302,8 @@ namespace givm::detail
                 const auto& tail = get<0>(current_cache.top<unsigned char[max_alignment]>());
                 input_offset = static_cast<std::size_t>(tail + max_alignment - stack.data()) - size;
             }
-            auto* current_programs = reinterpret_cast<cached_cost_program*>(stack.data() + programs_offset);
-            std::construct_at(current_programs + index, cached_cost_program{ entry, self, input_offset, size });
+            auto* current_effects = reinterpret_cast<cached_cost_effect*>(stack.data() + effects_offset);
+            std::construct_at(current_effects + index, cached_cost_effect{ entry, self, input_offset, size });
         }
         reinterpret_cast<TCost*>(stack.data() + event_offset)->requirement = event.requirement;
 #ifndef NDEBUG

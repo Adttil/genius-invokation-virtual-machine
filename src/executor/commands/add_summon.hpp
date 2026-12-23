@@ -11,7 +11,7 @@
 
 #include <algorithm>
 
-#include <givm/executor/executor.hpp>
+#include "../settlement.hpp"
 #include <givm/definition.hpp>
 #include <givm/macro_define.hpp>
 
@@ -27,6 +27,14 @@ namespace givm::detail
     constexpr summon_state clamp_summon_state(summon_state state, summon_state limit) noexcept
     {
         return { std::min(state.value, limit.value), std::min(state.usages, limit.usages) };
+    }
+
+    inline void add_new_summon(unrestricted_table& table, execution_context& context,
+        player_id player, summon_definition_id definition, summon_state state)
+    {
+        const auto id = table[player].add(definition, state).id();
+        append_single_event_record(context, id, this_summon_enter{});
+        append_event_record(context, summoned{ id });
     }
 
     template<bool Fixed, bool IgnoreLimit>
@@ -66,7 +74,7 @@ namespace givm::detail
         }
         if constexpr(not IgnoreLimit)
             input.state = clamp_summon_state(input.state, library[input.definition].query(summon_state_limit{}));
-        table[input.player].add(input.definition, input.state);
+        add_new_summon(table, context, input.player, input.definition, input.state);
         return continue_execution;
     }
 
@@ -96,7 +104,7 @@ namespace givm::detail
         std::vector<add_summon::error_type> errors;
         if(not command.definition)
         {
-            if(kind != program_kind::response)
+            if(kind != program_kind::effect)
                 errors.push_back({ .cause = reason::dynamic_input_in_root });
             return errors;
         }

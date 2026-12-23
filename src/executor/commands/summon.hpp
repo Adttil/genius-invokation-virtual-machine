@@ -4,55 +4,25 @@
 #include "../program_writer.hpp"
 
 #include <vector>
-#include <optional>
 
 #ifndef NDEBUG
 #include "../debug_validation.hpp"
 #endif
 
 #include "add_summon.hpp"
+#include "../broadcast.hpp"
 #include <givm/macro_define.hpp>
 
 namespace givm::detail
 {
-    template<bool IgnoreLimit>
-    inline std::optional<execution_state> prepare_summoning(
-        const definition_library& library, unrestricted_table& table, execution_context& context,
-        random_fn& random, summon_input input, execution_position resume)
-    {
-#ifndef NDEBUG
-        debug_validate_entity(table, input.player, "summon", "player");
-        debug_validate_definition(library, input.definition, "summon", "definition");
-#endif
-        const auto definition = library[input.definition];
-        if constexpr(not IgnoreLimit)
-            input.state = clamp_summon_state(input.state, definition.query(summon_state_limit{}));
-        const auto player = std::as_const(table)[input.player];
-        size_t summon_count = 0;
-        for(const auto existing : player.summons())
-        {
-            ++summon_count;
-            if(existing.definition_id() != input.definition)
-                continue;
-            if(not definition.can_handle<this_summon_resummon, entity_category::summon>())
-                return {};
-            this_summon_resummon event{ input.state };
-            prepare_single_response(event, existing.id(), table, context, resume);
-            if(not continue_single_response<this_summon_resummon, summon_id>(library, table, context, random)) return continue_execution;
-            pop_single_response<this_summon_resummon, summon_id>(context);
-            return std::nullopt;
-        }
-
-        if(summon_count >= player.state().summon_limit)
-            return {};
-        table[input.player].add(input.definition, input.state);
-        return {};
-    }
-
     inline execution_state finish_resummoning(
         const definition_library& library, unrestricted_table& table, execution_context& context, random_fn& random)
     {
         if(not continue_single_response<this_summon_resummon, summon_id>(library, table, context, random)) return continue_execution;
+        const auto frame = context.stack().top<single_response_progress<summon_id>, this_summon_resummon, response_return>();
+        const auto id = get<0>(frame).handler;
+        if(get<1>(frame).refreshed && table[id])
+            append_event_record(context, summoned{ id, true });
         pop_single_response<this_summon_resummon, summon_id>(context);
         return context.advance(response_extent<this_summon_resummon>);
     }
@@ -80,8 +50,27 @@ namespace givm::detail
             context.enter_next();
         }
 
-        if(const auto state = prepare_summoning<IgnoreLimit>(library, table, context, random, input, context.position()))
-            return *state;
+#ifndef NDEBUG
+        debug_validate_entity(table, input.player, "summon", "player");
+        debug_validate_definition(library, input.definition, "summon", "definition");
+#endif
+        const auto definition = library[input.definition];
+        if constexpr(not IgnoreLimit)
+            input.state = clamp_summon_state(input.state, definition.query(summon_state_limit{}));
+        const auto player = std::as_const(table)[input.player];
+        size_t summon_count = 0;
+        for(const auto existing : player.summons())
+        {
+            ++summon_count;
+            if(existing.definition_id() != input.definition)
+                continue;
+            if(not definition.can_handle<this_summon_resummon, entity_category::summon>())
+                return context.advance(response_extent<this_summon_resummon>);
+            prepare_single_response(this_summon_resummon{ input.state }, existing.id(), table, context, context.position());
+            return finish_resummoning(library, table, context, random);
+        }
+        if(summon_count < player.state().summon_limit)
+            add_new_summon(table, context, input.player, input.definition, input.state);
         return context.advance(response_extent<this_summon_resummon>);
     }
 
@@ -111,7 +100,7 @@ namespace givm::detail
         std::vector<summon::error_type> errors;
         if(not command.definition)
         {
-            if(kind != program_kind::response)
+            if(kind != program_kind::effect)
                 errors.push_back({ .cause = reason::dynamic_input_in_root });
             return errors;
         }

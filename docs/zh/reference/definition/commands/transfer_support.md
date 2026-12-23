@@ -19,7 +19,9 @@ struct transfer_support
 
 指定 `definition` 时，从 [`player`](relative_player.md) 一方的支援区中选择第一个符合该定义的有效支援。该支援必须存在。省略 `definition` 时，通过 [`transfer_support_input`](../command_inputs/transfer_support_input.md) 直接指定要移动的支援。
 
-转移成功时，原 ID 失效，支援在接收方支援区末尾获得新 ID。定义、计数和本回合可用次数原样保留，包括超出定义上限的值。转移不会触发 [`this_support_remove`](../events/this_support_remove.md) 或 [`support_removed`](../events/support_removed.md)。转移后的支援不会再次响应本次广播。
+转移成功时，原 ID 失效，支援在接收方支援区末尾获得新 ID。定义、计数和本回合可用次数原样保留，包括超出定义上限的值。转移后的支援不会再次响应本次广播。
+
+转移不会触发离场事件 [`this_support_remove`](../events/this_support_remove.md)、[`support_removed`](../events/support_removed.md)，也不会触发入场事件 [`this_support_enter`](../events/this_support_enter.md)、[`support_added`](../events/support_added.md)。
 
 ## 编译检查
 

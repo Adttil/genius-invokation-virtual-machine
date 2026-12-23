@@ -117,5 +117,5 @@ int main()
 
 | | |
 | --- | --- |
-| [`normal_effect`](../effect.md) | 响应程序入口 |
+| [`normal_effect`](../effect.md) | 响应效果入口 |
 | [`execution_view<finished>`](../../executor/execution_view/finished.md) | 已结束对局的结果视图 |

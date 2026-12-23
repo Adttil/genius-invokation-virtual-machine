@@ -220,7 +220,7 @@ normal_effect add_normal_effect(TCommands&&... commands);
 
 `commands` 可为异构 tuple-like、同构 input range、包含 `any_command` 的范围，或直接提供零个及多个命令。头文件包装将命令统一为 `span<const any_command>`，非模板后端在 cpp 中逐项检查和编译，不保存调用方序列或元素引用。编译及编译前允许类型擦除与动态分派；游戏执行仍使用编译出的 opcode，不遍历 `any_command` 序列。入口不绑定外层事件类型，所需输入由具体命令值按执行顺序确定；不消费响应输入的命令不占输入位置，编译后入口的输入数量、类型和顺序固定。
 
-响应源通过 `context.invoke` 准备一次调用的完整输入。每条动态命令消费一个由 `input_type` 指定的输入帧，固定模式不占输入位置；程序末尾自动返回。Debug 编译记录输入类型标记、对应命令下标以及源和程序位置。调用写入前检查入口、提交方式、重复调用、数量、具体类型与顺序；数组长度不参与类型匹配。失败以 `program_input_error` 报告，Release 移除诊断元数据与检查。输入类型列表从命令的 `input_type` 自动生成，仅固定命令不参与；字段相符的事件可显式别名复用。动态适配器通过 `pack_inputs`、`concat_inputs` 准备并提交拥有型 `program_inputs`，由 C++ 包装提供同样的检查，无需脚本自行处理元数据。
+响应源通过 `context.invoke` 准备一次调用的完整输入。每条动态命令消费一个由 `input_type` 指定的输入帧，固定模式不占输入位置；程序末尾自动返回。Debug 编译记录输入类型标记、对应命令下标以及源和程序位置。调用写入前检查入口、提交方式、重复调用、数量、具体类型与顺序；数组长度不参与类型匹配。失败以 `effect_input_error` 报告，Release 移除诊断元数据与检查。输入类型列表从命令的 `input_type` 自动生成，仅固定命令不参与；字段相符的事件可显式别名复用。动态适配器通过 `pack_inputs`、`concat_inputs` 准备并提交拥有型 `effect_inputs`，由 C++ 包装提供同样的检查，无需脚本自行处理元数据。
 
 编译上下文不公开程序容器、入口数值或内部连接指令。详见[固定程序模型](fixed_program.md)。
 
@@ -357,7 +357,7 @@ bool can_handle() const;
 
 Lua 等动态来源通过声明 `is_dynamic = true` 的 C++ adapter 接入。adapter 为所属类别的全部事件和查询提供完整的 `handle`、`query`、`can_handle`、`can_query`，可以用泛型函数覆盖；名称、标签、依赖和编译接口仍与静态 source 一致。脚本侧可以只提供实际支持的回调集合，由能力判断选择，不必复制 C++ 模板协议。adapter 可以从脚本元数据返回名称、标签和依赖 range，在 `compile(...)` 中解析依赖并加入脚本提供的程序，再把运行时回调所需的稳定句柄放进 definition。
 
-adapter 把定义的固定命令序列交给 `add_normal_effect`。每个程序所需输入对象的数量、类型和顺序由命令序列确定；响应时计算输入值与各数组的内容。C++ 调用逐项提交专用输入对象，动态 adapter 为具体输入调用 `pack_inputs`，将得到的 `program_inputs` 片段按执行顺序保存，再通过 `concat_inputs` 合并提交。C++ 包装承担复制和 debug 匹配检查，脚本不需要理解字节布局。命令实现不因外层事件和实体类别组合而复制。
+adapter 把定义的固定命令序列交给 `add_normal_effect`。每个程序所需输入对象的数量、类型和顺序由命令序列确定；响应时计算输入值与各数组的内容。C++ 调用逐项提交专用输入对象，动态 adapter 为具体输入调用 `pack_inputs`，将得到的 `effect_inputs` 片段按执行顺序保存，再通过 `concat_inputs` 合并提交。C++ 包装承担复制和 debug 匹配检查，脚本不需要理解字节布局。命令实现不因外层事件和实体类别组合而复制。
 
 ## 注册与生命周期
 
@@ -408,7 +408,7 @@ using definition_selection = std::array<std::span<const std::string_view>, defin
 
 命令的参数错误独立定义为 `givm::xxx_error`，命令内的 `error_type` 只保留别名。该错误及其文本格式化与公开命令一起位于 definition 的对应命令文件，不需要 executor；整库错误的原因 variant、位置类型与总格式化位于 `executor/compile_error.hpp`。两个 `commands.hpp` 都只负责聚合包含。命令和输入类型列表由 `definition/any_command.hpp` 集中保存，不让错误格式化反向依赖命令实现。
 
-编译上下文只保存当前阶段 `stage_` 和可选源 `source_`，不长期保存程序类别、程序编号和命令下标全为空的完整 `compile_location`。普通上下文诊断在产生时组合位置；`add_normal_effect` 检查命令时单独构造程序位置。`program_count_` 仍然保留，用于记录同一个定义源内第几次调用 `add_normal_effect`：响应程序的编号从零开始，错误中据此区分该源登记的不同程序。这个计数不参与游戏运行期。
+编译上下文只保存当前阶段 `stage_` 和可选源 `source_`，不长期保存程序类别、程序编号和命令下标全为空的完整 `compile_location`。普通上下文诊断在产生时组合位置；`add_normal_effect` 检查命令时单独构造程序位置。`effect_count_` 仍然保留，用于记录同一个定义源内第几次调用 `add_effect` 或具名接口：效果编号从零开始，错误中据此区分该源登记的不同效果。这个计数不参与游戏运行期。
 
 依赖其他定义的效果应在定义源的 `compile(context)` 中构造，通过 `context.resolve_id` 解析已声明依赖，或通过基础定义查询取得本次编译选定的反应定义 ID。上层牌组链接使用编译结果中的 `id_map`。不再提供独立的映射构建入口，也不先编译一份临时库来预取另一轮编译的 ID。
 

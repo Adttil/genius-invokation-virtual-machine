@@ -337,7 +337,7 @@ namespace givm::detail
         std::vector<deal_damage_error> errors;
         if(command.target.offset == std::numeric_limits<std::int32_t>::max())
         {
-            if(kind != program_kind::response) errors.push_back({ reason::dynamic_input_in_root });
+            if(kind != program_kind::effect) errors.push_back({ reason::dynamic_input_in_root });
             return errors;
         }
         if(command.source.player != relative_player::self && command.source.player != relative_player::opponent)

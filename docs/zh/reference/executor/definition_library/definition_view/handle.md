@@ -23,7 +23,7 @@ preview_effect handle(TEvent& event, preview_handle_context<TView>& context) con
 | | |
 | --- | --- |
 | `TEvent` | 当前事件类型 |
-| `TView` | 该定义类别对应的只读实体 view |
+| `TView` | 该定义类别对应的只读实体 view，[例程](../../../definition/source_protocol.md#例程)使用 `player_view` |
 
 ## 参数
 
@@ -41,4 +41,4 @@ preview_effect handle(TEvent& event, preview_handle_context<TView>& context) con
 
 ## 注意
 
-[`can_handle<TEvent, TView>()`](can_handle.md) 须为 `true`。实体、牌桌与定义视图须使用配套定义库，响应者遵守[定义源协议](../../../definition/source_protocol.md)中的调用与输入约定。
+[`can_handle<TEvent, TView::category>()`](can_handle.md) 须为 `true`。实体、牌桌与定义视图须使用配套定义库，响应者遵守[定义源协议](../../../definition/source_protocol.md)中的调用与输入约定。

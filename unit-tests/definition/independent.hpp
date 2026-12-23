@@ -62,7 +62,7 @@ namespace
     }
 }
 
-TEST_CASE("program entries default to the null entry", "[definition][program]")
+TEST_CASE("effect entries default to the null entry", "[definition][effect]")
 {
     using entry_type = givm::normal_effect;
     const entry_type entry{};

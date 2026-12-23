@@ -21,6 +21,6 @@ struct return_response_input
 
 ## 注意
 
-不能将 `return_response::dynamic` 作为运行时返回值。未定义 `NDEBUG` 时，此错误在提交输入时通过 [`program_input_error`](../../executor/program_input_error.md) 报告。
+不能将 `return_response::dynamic` 作为运行时返回值。未定义 `NDEBUG` 时，此错误在提交输入时通过 [`effect_input_error`](../../executor/effect_input_error.md) 报告。
 
 仅当命令的 `index == return_response::dynamic` 时提供本输入；固定返回不占输入位置。

@@ -37,6 +37,7 @@ class definition_id;
 - [`attachment_definition_id`、`optional_attachment_definition_id`](attachment_definition_id.md)
 - [`history_summary_definition_id`、`optional_history_summary_definition_id`](history_summary_definition_id.md)
 - [`reaction_definition_id`、`optional_reaction_definition_id`](reaction_definition_id.md)
+- [`routine_definition_id`、`optional_routine_definition_id`](routine_definition_id.md)
 
 ## 注意
 

@@ -55,7 +55,7 @@ struct heal_error;
 
 | | |
 | --- | --- |
-| `dynamic_input_in_root` | 初始化或回合根流程使用了动态输入模式；该模式只允许出现在响应程序中 |
+| `dynamic_input_in_root` | 初始化或回合根流程使用了动态输入模式；该模式只允许用于定义源登记的效果 |
 | `invalid_source_player` | `source.player` 不是 `relative_player::self` 或 `relative_player::opponent` |
 | `invalid_source_selection` | `source.selection` 不是 `character_selection::character`；此处只允许单个角色 |
 | `invalid_target_player` | `target.player` 不是 `relative_player::self` 或 `relative_player::opponent` |

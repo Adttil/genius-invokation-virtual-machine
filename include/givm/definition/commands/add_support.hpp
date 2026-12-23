@@ -57,6 +57,7 @@ namespace givm
         optional_definition_id<definition_category::support> definition{};
         support_state state{ std::numeric_limits<std::uint32_t>::max(), std::numeric_limits<std::uint32_t>::max() };
         bool ignore_limit = false;
+        bool trigger_self_enter = true;
     };
 }
 

@@ -25,6 +25,8 @@ enum class execution_state : std::uint8_t
     action_selection1 = 0x55,
     initial_card_selection = 0x5a,
     initial_active_character_selection = 0x5e,
+    selection0 = 0x60,
+    selection1 = 0x61,
 
     health_reduced = 0x83,
     deck_cards_discarded = 0x87,
@@ -52,6 +54,7 @@ enum class execution_state : std::uint8_t
 | `active_character_selection0`、`active_character_selection1` | 结算域处理完通知后，等待被击倒出战角色一方选择新出战角色 |
 | `dice_selection_both`、`dice_selection0`、`dice_selection1` | 双方投骰阶段等待重投选择的现场 |
 | `action_selection0`、`action_selection1` | 等待选择行动的现场 |
+| [`selection0`、`selection1`](execution_view/selection.md) | 等待指定玩家从候选中挑选一项的现场 |
 | `deck_cards_discarded` | 一批牌堆牌全部被舍弃、自身效果尚未开始的现场 |
 | `health_reduced` | 非零伤害扣除生命后的现场 |
 | `active_character_changed` | 一名玩家即将设置出战角色的现场 |

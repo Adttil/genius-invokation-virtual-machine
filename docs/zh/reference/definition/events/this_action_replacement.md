@@ -24,4 +24,4 @@ struct this_action_replacement
 
 `flags` 是本次替代行动开始时的[技能性质](../../executor/definition_library/using_skill_flags.md)。附属具有 `normal_attack`、`elemental_skill` 或 `elemental_burst` 分类时，直接按角色技能推进下落攻击状态。替代行动自身不支付技能费用，也不广播普通技能或特技使用通知。直接造成伤害时，由定义显式选择伤害来源和性质。
 
-若附属需要调用已有角色技能，可省略自身的角色技能分类，在效果中使用 [`use_skill`](../commands/use_skill.md)。该技能按自身分类处理重击、下落攻击和使用前后通知，行动权仍由附属的 `speed` 决定。若调用前须先结算新的准备附属引发的效果，可用 [`defer_program`](../commands/defer_program.md) 延后执行该技能。
+若附属需要调用已有角色技能，可省略自身的角色技能分类，在效果中使用 [`use_skill`](../commands/use_skill.md)。该技能按自身分类处理重击、下落攻击和使用前后通知，行动权仍由附属的 `speed` 决定。若调用前须先结算新的准备附属引发的效果，可用 [`defer_effect`](../commands/defer_effect.md) 延后执行该技能。

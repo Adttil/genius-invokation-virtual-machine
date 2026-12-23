@@ -215,7 +215,7 @@ namespace givm::detail
     struct single_response_progress
     {
         TId handler;
-        definition_id<definition_category_of<TId::category>> definition;
+        definition_id<response_definition_category<TId::category>> definition;
         std::uint32_t response_index = 0;
         bool allow_removed = false;
         bool enabled = true;
@@ -229,12 +229,12 @@ namespace givm::detail
         const auto progress = get<0>(frame);
         if(not progress.enabled || progress.response_index == return_response::null) return true;
         const auto entity = std::as_const(table)[progress.handler];
-        if(not progress.allow_removed && not entity) return true;
+        if constexpr(not std::same_as<TId, player_id>)
+            if(not progress.allow_removed && not entity) return true;
         if constexpr(requires { entity.character(); })
             if(not progress.allow_removed && not entity.character().state().alive) return true;
         const auto definition = library[progress.definition];
         if(not definition.template can_handle<TEvent, std::remove_cvref_t<decltype(entity)>::category>()) return true;
-        const auto player = entity.player().id();
         const auto previous_player = get<2>(frame).previous_player;
         const auto return_position = get<2>(frame).position + sizeof(execute_fn);
         if constexpr(Queued) context.stack().push(queued_response_completion{ completion });
@@ -251,7 +251,8 @@ namespace givm::detail
             else context.stack().pop<response_return>();
             return true;
         }
-        table.state().self_player = player;
+        if constexpr(std::same_as<TId, player_id>) table.state().self_player = progress.handler;
+        else table.state().self_player = progress.handler.player_id();
         context.enter(entry);
         return false;
     }
@@ -269,7 +270,7 @@ namespace givm::detail
 
     template<class TEvent, class TId>
     void prepare_single_response(const TEvent& event, TId handler,
-        definition_id<definition_category_of<TId::category>> definition, const unrestricted_table& table,
+        definition_id<response_definition_category<TId::category>> definition, const unrestricted_table& table,
         execution_context& context, execution_position resume, bool allow_removed, bool enabled)
     {
         const auto saved_event = event;
@@ -281,7 +282,9 @@ namespace givm::detail
     void prepare_single_response(const TEvent& event, TId handler, const unrestricted_table& table,
         execution_context& context, execution_position resume, bool allow_removed = false, bool enabled = true)
     {
-        prepare_single_response(event, handler, table[handler].definition_id(), table, context, resume, allow_removed, enabled);
+        if constexpr(std::same_as<TEvent, this_routine_call>)
+            prepare_single_response(event, handler, event.call.routine, table, context, resume, allow_removed, enabled);
+        else prepare_single_response(event, handler, table[handler].definition_id(), table, context, resume, allow_removed, enabled);
     }
 
     template<class TEvent, class TId>

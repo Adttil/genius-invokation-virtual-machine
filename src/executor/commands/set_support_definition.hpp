@@ -36,7 +36,7 @@ namespace givm::detail
     inline std::vector<set_support_definition_error> check(
         const set_support_definition&, const definition_compile_context&, program_kind kind)
     {
-        if(kind != program_kind::response)
+        if(kind != program_kind::effect)
             return { { set_support_definition_error::reason::dynamic_input_in_root } };
         return {};
     }

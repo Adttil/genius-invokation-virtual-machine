@@ -20,7 +20,7 @@
 | [`compile_location`](executor/compile_location.md) | 编译诊断的发生位置 |
 | [`definition_resolution_error`](executor/definition_resolution_error.md) | 定义硬依赖的解析诊断 |
 | [`definition_metadata_error`](executor/definition_metadata_error.md) | 定义元数据查询的 ID 诊断 |
-| [`fixed_program_input_error`](executor/fixed_program_input_error.md) | 固定延迟程序的入口与参数诊断 |
+| [`fixed_effect_input_error`](executor/fixed_effect_input_error.md) | 固定延迟效果的入口与参数诊断 |
 
 历史字段相关诊断类型见 [`compile_error_reason`](executor/compile_error_reason.md)。
 
@@ -34,8 +34,8 @@
 | [`view_input_error`](executor/view_input_error.md) | 视图参数或查询前提的强类型调试异常 |
 | [`random_fn`](executor/random_fn.md) | 随机函数视图 |
 | [`handle_context`](executor/handle_context.md) | 事件响应使用的牌桌、随机源及效果提交接口 |
-| [`program_invoker`](executor/program_invoker.md) | 响应提交后续效果的调用对象 |
-| [`program_input_error`](executor/program_input_error.md) | 程序入口或输入协议的调试异常 |
+| [`effect_invoker`](executor/effect_invoker.md) | 响应提交后续效果的调用对象 |
+| [`effect_input_error`](executor/effect_input_error.md) | 效果入口或输入协议的调试异常 |
 | [`command_input_error`](executor/command_input_error.md) | 命令输入值或执行前提的调试异常 |
 | [`history_access_error`](executor/history_access_error.md) | 历史摘要字段访问的调试异常 |
 
@@ -51,7 +51,7 @@
 | --- | --- |
 | [`compile_error_reason`](executor/compile_error_reason.md) | 全部具体编译错误的 variant |
 | [`definition_selection`](executor/definition_selection.md) | 按类别指定的定义名称集合 |
-| [`program_input_error_reason`](executor/program_input_error_reason.md) | 程序提交协议错误的 variant |
+| [`effect_input_error_reason`](executor/effect_input_error_reason.md) | 效果提交协议错误的 variant |
 | [`command_input_error_reason`](executor/command_input_error_reason.md) | 命令执行前提错误的 variant |
 | [`command_entity_id`](executor/command_input_error_reason.md#command_entity_id) | 命令诊断中的实体 ID variant |
 | [`execution_view_error_reason`](executor/execution_view_error.md#相关类型别名) | 现场与视图有效性错误的 variant |

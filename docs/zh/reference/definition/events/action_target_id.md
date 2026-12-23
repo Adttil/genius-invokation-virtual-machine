@@ -10,7 +10,7 @@ using action_targets = std::array<action_target_id, 2>;
 constexpr std::size_t action_target_count(const action_targets& targets) noexcept;
 ```
 
-出牌、使用技能和使用特技共用的目标标识。没有目标时保存 `null` 空类别，其余情况分别表示角色、支援或召唤物。
+出牌、使用技能、使用特技和[例程调用](this_routine_call.md)共用的目标标识。没有目标时保存 `null` 空类别，其余情况分别表示角色、支援或召唤物。
 
 `action_targets` 按选择顺序保存两个位置。`action_target_count` 返回首个空位置前的目标数，没有空位时返回 2。费用、目标检查和实际执行使用相同的槽位约定。
 

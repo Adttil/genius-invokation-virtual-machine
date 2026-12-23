@@ -53,8 +53,8 @@ namespace
             const auto leaf = context.add_normal_effect(
                 givm::replace_cards{ .player = givm::player_id{ 0 } },
                 givm::modify_energy{}, givm::set_active_character{}, givm::return_response{});
-            const auto relay = context.add_normal_effect(givm::defer_program{}, givm::return_response{});
-            return { log, error, context.add_preview_effect(givm::defer_program{}, givm::return_response{}), relay, leaf };
+            const auto relay = context.add_normal_effect(givm::defer_effect{}, givm::return_response{});
+            return { log, error, context.add_preview_effect(givm::defer_effect{}, givm::return_response{}), relay, leaf };
         }
 
         static givm::character_state query(const definition_type&, const givm::character_initial_state&)
@@ -203,7 +203,7 @@ TEST_CASE("payment input validation rejects a dynamic return marker and a nested
         quote_1 = execution.view_in<givm::execution_state::action_selection0>().calculate_switch_cost(library, table, 0);
         FAIL("invalid cached inputs must be rejected during quotation");
     }
-    catch(const givm::program_input_error& exception)
+    catch(const givm::effect_input_error& exception)
     {
         if(error == input_error::response_index)
         {
@@ -213,7 +213,7 @@ TEST_CASE("payment input validation rejects a dynamic return marker and a nested
         }
         else
         {
-            const auto* reason = std::get_if<givm::program_input_type_mismatch>(&exception.reason);
+            const auto* reason = std::get_if<givm::effect_input_type_mismatch>(&exception.reason);
             REQUIRE(reason);
             CHECK(reason->input_index == 0);
             CHECK(reason->command == "modify_energy");

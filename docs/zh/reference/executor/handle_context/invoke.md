@@ -8,12 +8,12 @@
 template<class... T> // 每个 T 均须为核心命令声明的 input_type
 [[nodiscard]] effect<Category> invoke(effect<Category> entry, T&&... inputs);
 
-[[nodiscard]] effect<Category> invoke(effect<Category> entry, const program_inputs& inputs);
+[[nodiscard]] effect<Category> invoke(effect<Category> entry, const effect_inputs& inputs);
 ```
 
 提交要执行的效果，以及本次效果需要的全部[命令输入](../../definition/command_inputs.md)。普通和立即响应准备接下来执行的效果，预览响应缓存确认操作后才执行的效果。
 
-不需要动态输入时可以直接 `return entry;`，也可以 `return context.invoke(entry);`。其余程序按执行顺序逐项传入 `xxx_input` 对象。延迟命令的输入直接使用 [`defer_invoke`](../../definition/defer_invoke.md) 的返回值。Lua 等动态定义源适配器可以通过 [`pack_inputs`](../../definition/pack_inputs.md) 和 [`concat_inputs`](../../definition/concat_inputs.md) 准备 [`program_inputs`](../../definition/program_inputs.md)，再一次提交。
+不需要动态输入时可以直接 `return entry;`，也可以 `return context.invoke(entry);`。其余效果按命令执行顺序逐项传入 `xxx_input` 对象。延迟命令的输入直接使用 [`defer_invoke`](../../definition/defer_invoke.md) 的返回值。Lua 等动态定义源适配器可以通过 [`pack_inputs`](../../definition/pack_inputs.md) 和 [`concat_inputs`](../../definition/concat_inputs.md) 准备 [`effect_inputs`](../../definition/effect_inputs.md)，再一次提交。
 
 ## 模板参数
 
@@ -34,11 +34,11 @@ template<class... T> // 每个 T 均须为核心命令声明的 input_type
 
 ## 异常
 
-未定义 `NDEBUG` 时，违反以下协议会抛出 [`program_input_error`](../program_input_error.md)。
+未定义 `NDEBUG` 时，违反以下协议会抛出 [`effect_input_error`](../effect_input_error.md)。
 
 - 写入输入前，`invoke` 检查入口、重复提交和输入对象的数量、具体类型与顺序。检查失败时不写入这次输入。
 - `handle` 返回时，若调用过 `invoke`，返回值必须与提交的入口相同。返回空入口或其他入口会报告 `invalid_effect::unexpected_return`。此时输入已经写入。
-- 若未调用 `invoke`，可以返回空入口。直接返回非空入口时按零个输入校验，缺少输入会报告 `program_input_count_mismatch`。
+- 若未调用 `invoke`，可以返回空入口。直接返回非空入口时按零个输入校验，缺少输入会报告 `effect_input_count_mismatch`。
 
 发布构建不进行这些检查，也不保留对应诊断元数据，违反输入约定属于未定义行为。异常不会回滚已提交的输入、事件修改或本次推进已执行的其他效果。捕获异常用于定位定义错误，不应在原现场继续推进执行器。
 
@@ -48,9 +48,9 @@ template<class... T> // 每个 T 均须为核心命令声明的 input_type
 
 入口类别必须与上下文类别一致，不同类别不可互换。类型不匹配时 C++ 编译失败；提交方式没有运行期选择参数。
 
-程序要求的输入对象数量、类型和顺序由编译时的具体命令值决定。数组长度属于本次输入值，不参与类型匹配。例如 `deal_damage_input` 不论包含零条、一条还是多条伤害描述，都占一个输入位置。输入须与命令的 `input_type` 相同；字段相同本身不代表类型兼容，显式别名则是同一个类型。
+效果要求的输入对象数量、类型和顺序由编译时的具体命令值决定。数组长度属于本次输入值，不参与类型匹配。例如 `deal_damage_input` 不论包含零条、一条还是多条伤害描述，都占一个输入位置。输入须与命令的 `input_type` 相同；字段相同本身不代表类型兼容，显式别名则是同一个类型。
 
-第一条 [`return_response`](../../definition/commands/return_response.md) 之后的命令不属于有效程序，因此也不要求输入。动态返回输入不得使用 `return_response::dynamic`。提交 [`defer_program_input`](../../definition/command_inputs/defer_program_input.md) 时，目标入口和嵌套参数也在 Debug 下按同一规则检查。
+第一条 [`return_response`](../../definition/commands/return_response.md) 之后的命令不属于有效程序，因此也不要求输入。动态返回输入不得使用 `return_response::dynamic`。提交 [`defer_effect_input`](../../definition/command_inputs/defer_effect_input.md) 时，目标入口和嵌套参数也在 Debug 下按同一规则检查。
 
 入口必须非空并属于当前定义库，每次响应最多调用一次。定义库复制保留入口对应关系，原库的入口可用于其副本；独立重新编译的库不能混用入口。调试构建检查这些条件。
 

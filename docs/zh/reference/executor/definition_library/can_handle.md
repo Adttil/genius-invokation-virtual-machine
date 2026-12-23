@@ -16,7 +16,7 @@ bool can_handle(definition_id<TDefinitionType> id) const noexcept;
 |  |  |
 | --- | --- |
 | `TEvent` | 要查询的事件，须属于该 view 的 [`subscribed_events`](../../definition/subscribed_events.md) |
-| `Entity` | 响应实体的类别，须属于定义对应的 [`entity_categories_of`](../../enums/entity_categories_of.md) |
+| `Entity` | 响应实体的类别。实体定义采用相应的 [`entity_categories_of`](../../enums/entity_categories_of.md) 中的类别，例程用 `entity_category::player` |
 | `TDefinitionType` | 由 ID 推导的定义类别 |
 
 ## 参数
@@ -32,6 +32,8 @@ bool can_handle(definition_id<TDefinitionType> id) const noexcept;
 ## 注意
 
 结果表示定义是否提供响应函数，不代表当前事件一定触发效果；响应函数仍可检查条件后返回空入口。
+
+给定 [`routine_definition_id`](../../table/routine_definition_id.md) 类型的 `id`，可用 `library.can_handle<givm::this_routine_call, givm::entity_category::player>(id)` 查询例程是否提供调用响应。
 
 ## 示例
 

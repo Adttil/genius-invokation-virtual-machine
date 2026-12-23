@@ -146,7 +146,7 @@ namespace givm::detail
         const auto* definition = command.source.selector.definition();
         if(definition && not *definition)
         {
-            if(kind != program_kind::response)
+            if(kind != program_kind::effect)
                 errors.push_back({ .cause = reason::dynamic_input_in_root });
             return errors;
         }

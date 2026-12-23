@@ -47,7 +47,7 @@ struct modify_support_state
 
 例如当前值为 3、定义上限为 2，普通模式增加 1 仍为 3，减少 1 得到 2。忽略上限时增加 1 得到 4。
 
-命令立即写入状态，并将 [this_support_state_change](../events/this_support_state_change.md) 加入混合队列。后续命令可直接读取新状态。结算时由原实体响应，层数或本回合次数归零时是否离场由定义决定。
+命令立即写入状态，后续命令可直接读取新值。即使增量为零或受到上限限制而未改变数值，也依次登记自身通知 [`this_support_state_change`](../events/this_support_state_change.md) 和全场通知 [`support_state_changed`](../events/support_state_changed.md)。两项通知均保留本次写入前后的状态。层数或本回合次数归零时是否离场由定义决定。
 
 例如，动态输入 `modify_support_state_input{ .support = target, .round_usages = -1 }` 会在本命令实际执行时扣除一次可用次数；另一个字段的增量默认是零。
 
@@ -63,7 +63,7 @@ struct modify_support_state_error;
 
 | | |
 | --- | --- |
-| `dynamic_input_in_root` | 初始化或回合根流程使用了动态输入模式；该模式只允许出现在响应程序中 |
+| `dynamic_input_in_root` | 初始化或回合根流程使用了动态输入模式；该模式只允许用于定义源登记的效果 |
 | `invalid_player` | `player` 不是 `relative_player::self` 或 `relative_player::opponent` |
 | `invalid_definition` | `definition` 的定义 ID 数值超出本次编译集合的 `support_view` 定义数量 |
 

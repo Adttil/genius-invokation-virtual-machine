@@ -16,7 +16,7 @@ bool can_handle() const noexcept;
 |  |  |
 | --- | --- |
 | `TEvent` | 属于该 view 可订阅范围的事件类型 |
-| `Entity` | 属于该定义类别的实体类别 |
+| `Entity` | 实体定义使用其对应的实体类别，[例程](../../../definition/source_protocol.md#例程)使用 `entity_category::player` |
 
 ## 返回值
 
@@ -25,6 +25,8 @@ bool can_handle() const noexcept;
 ## 注意
 
 返回 `true` 不代表本次事件一定触发效果，响应函数仍可按事件条件决定是否生效。
+
+可用 `library[id].can_handle<givm::this_routine_call, givm::entity_category::player>()` 查询例程的调用响应。这里的 `id` 是 [`routine_definition_id`](../../../table/routine_definition_id.md)。
 
 ## 示例
 

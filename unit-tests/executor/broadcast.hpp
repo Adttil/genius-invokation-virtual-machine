@@ -413,7 +413,7 @@ TEST_CASE("nested input resumes after library copies and moves in both compile m
     }
 }
 
-TEST_CASE("consecutive broadcasts mix missing empty and parameterized response programs", "[broadcast][program-input][compile-mode]")
+TEST_CASE("consecutive broadcasts mix missing empty and parameterized effects", "[broadcast][effect-input][compile-mode]")
 {
     const auto mode = GENERATE(givm::compile_mode::normal, givm::compile_mode::observed);
     std::vector<givm::character_id> handlers;

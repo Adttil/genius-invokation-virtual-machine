@@ -20,6 +20,7 @@ namespace givm::detail
             names[static_cast<std::size_t>(definition_category::attachment)] = "attachment";
             names[static_cast<std::size_t>(definition_category::history_summary)] = "history_summary";
             names[static_cast<std::size_t>(definition_category::reaction)] = "reaction";
+            names[static_cast<std::size_t>(definition_category::routine)] = "routine";
             return names;
         }();
         const auto category_index = static_cast<std::size_t>(definition.category);
@@ -588,6 +589,13 @@ namespace givm
         pending_tuple&, pending_sources_by_name&, std::vector<source_add_error>&,
         std::size_t, const definition_source_view<definition_category::reaction>&) const;
     template void definition_source_library::collect_dependency_errors<definition_category::reaction>(
+        const pending_tuple&, const pending_sources_by_name&,
+        std::optional<std::size_t>, std::vector<source_add_error>&) const;
+
+    template std::optional<std::size_t> definition_source_library::prepare_add<definition_category::routine>(
+        pending_tuple&, pending_sources_by_name&, std::vector<source_add_error>&,
+        std::size_t, const definition_source_view<definition_category::routine>&) const;
+    template void definition_source_library::collect_dependency_errors<definition_category::routine>(
         const pending_tuple&, const pending_sources_by_name&,
         std::optional<std::size_t>, std::vector<source_add_error>&) const;
 

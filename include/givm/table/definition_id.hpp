@@ -195,6 +195,8 @@ namespace givm
     using optional_history_summary_definition_id = optional_definition_id<definition_category::history_summary>;
     using reaction_definition_id = definition_id<definition_category::reaction>;
     using optional_reaction_definition_id = optional_definition_id<definition_category::reaction>;
+    using routine_definition_id = definition_id<definition_category::routine>;
+    using optional_routine_definition_id = optional_definition_id<definition_category::routine>;
 }
 
 #endif

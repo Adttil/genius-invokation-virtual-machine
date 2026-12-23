@@ -153,7 +153,7 @@ namespace givm::detail
         std::vector<use_skill::error_type> errors;
         if(not command.definition && not command.normal_attack)
         {
-            if(kind != program_kind::response)
+            if(kind != program_kind::effect)
                 errors.push_back({ .cause = reason::dynamic_input_in_root });
             return errors;
         }

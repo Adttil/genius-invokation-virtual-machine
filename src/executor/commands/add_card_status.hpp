@@ -64,7 +64,7 @@ namespace givm::detail
     inline std::vector<add_card_status_error> check(
         const add_card_status&, const definition_compile_context&, program_kind kind)
     {
-        if(kind != program_kind::response)
+        if(kind != program_kind::effect)
             return { { add_card_status_error::reason::dynamic_input_in_root } };
         return {};
     }

@@ -18,6 +18,7 @@ namespace givm
         attachment,
         history_summary,
         reaction,
+        routine,
         null
     };
 }

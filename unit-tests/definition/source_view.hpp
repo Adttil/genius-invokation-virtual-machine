@@ -695,7 +695,7 @@ TEST_CASE("definition compile context accepts heterogeneous tuples and homogeneo
     CHECK(observation.onpay_entry_set);
 }
 
-TEST_CASE("root programs reject commands that consume invocation inputs", "[source_view][program-input]")
+TEST_CASE("root programs reject commands that consume invocation inputs", "[source_view][effect-input]")
 {
     const auto mode = GENERATE(givm::compile_mode::normal, givm::compile_mode::observed);
     const bool runtime_commands = GENERATE(false, true);

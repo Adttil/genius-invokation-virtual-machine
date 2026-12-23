@@ -4,7 +4,7 @@
 
 定义于头文件 `<givm/definition.hpp>`
 
-[attach](../commands/attach.md) 找到已有同定义角色附属实体时，仅交给首个匹配实体的重复请求。响应程序结算完成后，原命令才结束。
+[attach](../commands/attach.md) 找到已有同定义角色附属实体时，仅交给首个匹配实体的重复请求。响应效果结算完成后，原命令才结束。
 
 ```cpp
 struct this_attachment_reapply

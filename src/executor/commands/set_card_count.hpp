@@ -29,7 +29,7 @@ namespace givm::detail
     inline std::vector<set_card_count_error> check(
         const set_card_count&, const definition_compile_context&, program_kind kind)
     {
-        if(kind != program_kind::response)
+        if(kind != program_kind::effect)
             return { { set_card_count_error::reason::dynamic_input_in_root } };
         return {};
     }

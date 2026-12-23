@@ -39,6 +39,7 @@
 | `attachment_dependencies()` | 返回所依赖的角色附着实体定义名称 |
 | `history_summary_dependencies()` | 返回所依赖的历史摘要定义名称 |
 | `reaction_dependencies()` | 返回所依赖的反应定义名称 |
+| `routine_dependencies()` | 返回所依赖的[例程](#例程)定义名称 |
 
 `*_dependencies()` 列出必须存在的定义名称，通过 [`resolve_id`](../executor/definition_compile_context/resolve_id.md) 取得其 ID。选定源时，这些依赖也进入本次编译集合；缺失依赖会使登记失败。编译中查询未声明的硬依赖会记录诊断并返回空 ID，最终 [`compile`](../executor/compile.md) 返回失败，不以验证异常中断源的编译函数。
 
@@ -71,19 +72,19 @@ static givm::preview_effect handle(
     givm::preview_handle_context<TView>& context);
 ```
 
-`TView` 必须对应所属定义类别的 [`entity_categories_of`](../enums/entity_categories_of.md) 中的实体类别，`TEvent` 必须属于该实体类别的 [`subscribed_events`](subscribed_events.md)。可按具体类型编写重载，也可用受约束的函数模板覆盖多个事件。普通静态源只按匹配的函数判断是否响应，没有匹配函数就不响应；已有函数的返回类型必须正确。
+实体定义的 `TView` 对应所属定义类别的 [`entity_categories_of`](../enums/entity_categories_of.md) 中的实体类别。[例程](#例程)使用 `player_view`。`TEvent` 必须属于相应实体类别的 [`subscribed_events`](subscribed_events.md)。可按具体类型编写重载，也可用受约束的函数模板覆盖多个事件。普通静态源只按匹配的函数判断是否响应，没有匹配函数就不响应，已有函数的返回类型必须正确。
 
 响应函数通过 [`context.entity()`](../executor/handle_context/entity.md) 取得响应实体，通过 `context.table()` 读取其所属牌桌，通过 [`context.library()`](../executor/handle_context/library.md) 读取配套定义库。响应可以修改事件允许调整的成员。普通和立即响应还可以调用 `context.random()` 取得随机值，并接收首次为 0 的 `response_index`。不使用编号时可省略形参名，保留 `std::uint32_t = 0`。
 
 返回类型须为 `effect<TEvent::category>`。不需要后续效果时返回空入口（`return {};`）。需要后续操作时，先在 `compile` 中组合[核心命令](commands.md)，通过 [`add_effect<TEvent::category>`](../executor/definition_compile_context/add_effect.md) 或同类别的具名函数登记入口。无动态输入的效果可直接 `return entry;`。需要动态输入时，准备全部输入并以 `return context.invoke(entry, inputs...);` 结束响应。预览响应自动缓存效果，待操作确认后执行。
 
-响应返回的程序执行期间，牌桌的 [`self_player`](../table/table_state.md) 表示该响应实体所属玩家；固定效果命令中的 [`relative_player::self`](commands/relative_player.md) 与 `opponent` 据此确定双方。嵌套响应的程序结束后恢复外层本方，费用响应延迟执行时也使用原响应实体所属玩家。`handle` 调用本身不切换本方；读取自身所属玩家应使用 `context.entity().player().id()`，不能把 `context.table().state().self_player` 当作当前响应者的所属玩家。
+响应返回的程序执行期间，牌桌的 [`self_player`](../table/table_state.md) 表示该响应实体所属玩家，例程使用调用时指定的玩家。固定效果命令中的 [`relative_player::self`](commands/relative_player.md) 与 `opponent` 据此确定双方。嵌套响应的程序结束后恢复外层本方，费用响应延迟执行时也使用原响应实体所属玩家。`handle` 调用本身不切换本方。读取当前响应者的所属玩家时，实体定义使用 `context.entity().player().id()`，例程使用 `context.entity().id()`。
 
 响应可通过 [`context.query(id, parameters)`](../executor/handle_context/query.md) 取得指定定义支持的查询结果。例如，减费圣遗物按需向正在报价的牌查询 [`card_equipment_target_validation`](queries/card_equipment_target_validation.md)，确认能否装备给所属角色；天赋牌用编译时解析的角色硬依赖 ID 判断适用对象。这与 `context.library().query(id, parameters)` 的查询结果相同。
 
-[`handle_context`](../executor/handle_context.md) 由执行器按引用提供，不可复制或移动。输入按命令执行顺序提供，每个动态命令对应一个由其 `input_type` 指定的 [`xxx_input`](command_inputs.md) 对象；使用固定参数的命令不占输入位置。输入类型可以是独立结构体，也可以是字段相符事件的显式别名；是否发送事件仍由命令决定。编译后输入对象的数量、类型和顺序固定，各对象中的数组长度可以在响应时决定。例如一个 [`deal_damage_input`](command_inputs/deal_damage_input.md) 可以包含多条伤害描述，每条可以展开为多个目标。伤害按目标汇总并逐段通知。响应通过 `context.invoke(entry, inputs...)` 提交全部输入；延迟输入直接使用 [`defer_invoke`](defer_invoke.md) 的返回值。Lua 等动态定义源适配器也可使用 [`pack_inputs`](pack_inputs.md)、[`concat_inputs`](concat_inputs.md) 准备 [`program_inputs`](program_inputs.md)，再一次提交。
+[`handle_context`](../executor/handle_context.md) 由执行器按引用提供，不可复制或移动。输入按命令执行顺序提供，每个动态命令对应一个由其 `input_type` 指定的 [`xxx_input`](command_inputs.md) 对象；使用固定参数的命令不占输入位置。输入类型可以是独立结构体，也可以是字段相符事件的显式别名；是否发送事件仍由命令决定。编译后输入对象的数量、类型和顺序固定，各对象中的数组长度可以在响应时决定。例如一个 [`deal_damage_input`](command_inputs/deal_damage_input.md) 可以包含多条伤害描述，每条可以展开为多个目标。伤害按目标汇总并逐段通知。响应通过 `context.invoke(entry, inputs...)` 提交全部输入；延迟输入直接使用 [`defer_invoke`](defer_invoke.md) 的返回值。Lua 等动态定义源适配器也可使用 [`pack_inputs`](pack_inputs.md)、[`concat_inputs`](concat_inputs.md) 准备 [`effect_inputs`](effect_inputs.md)，再一次提交。
 
-一次响应至多调用一次 `invoke`，且必须立即返回其结果。调用可能使当前事件及借用的执行现场引用失效，因此必须先完成全部计算。命令输入中的数组内容在调用时复制，返回后不再借用原数组；原数组须在复制期间保持有效，不能因本次调用扩容而失效。定义源须保证输入数量、具体类型、顺序及所属定义库都与入口匹配。未定义 `NDEBUG` 时，在写入前检查入口、重复提交及输入数量、类型与顺序，数组长度不参与类型匹配。响应返回时还检查返回入口与已提交入口是否一致。未调用 `invoke` 而直接返回的非空入口按零个输入校验。检查失败时抛出 [`program_input_error`](../executor/program_input_error.md)。命令的值与执行前提在实际执行时检查，错误以 [`command_input_error`](../executor/command_input_error.md) 报告。发布构建不保留这些检查或对应诊断元数据，违反约定属于未定义行为。脚本适配器可在两种构建模式下使用相同的输入对象接口，不需要脚本自行生成检查信息或处理字节布局。
+一次响应至多调用一次 `invoke`，且必须立即返回其结果。调用可能使当前事件及借用的执行现场引用失效，因此必须先完成全部计算。命令输入中的数组内容在调用时复制，返回后不再借用原数组；原数组须在复制期间保持有效，不能因本次调用扩容而失效。定义源须保证输入数量、具体类型、顺序及所属定义库都与入口匹配。未定义 `NDEBUG` 时，在写入前检查入口、重复提交及输入数量、类型与顺序，数组长度不参与类型匹配。响应返回时还检查返回入口与已提交入口是否一致。未调用 `invoke` 而直接返回的非空入口按零个输入校验。检查失败时抛出 [`effect_input_error`](../executor/effect_input_error.md)。命令的值与执行前提在实际执行时检查，错误以 [`command_input_error`](../executor/command_input_error.md) 报告。发布构建不保留这些检查或对应诊断元数据，违反约定属于未定义行为。脚本适配器可在两种构建模式下使用相同的输入对象接口，不需要脚本自行生成检查信息或处理字节布局。
 
 固定延迟命令使用 [`fixed_defer_invoke`](fixed_defer_invoke.md) 打包参数，编译时在 Debug 和 Release 均检查参数协议。它的参数描述仅供编译使用，不写入固定程序；与运行期 `invoke` 的 Debug 检查分别管理。
 
@@ -133,9 +134,25 @@ static Q::result_t query(const definition_type& definition, const Q& parameters)
 
 `name`、`tags` 及其他各类别共用的分类与依赖接口仍采用各自的具名形式。
 
+## 例程
+
+一种操作需要供多个效果在结算时调用，或者需要作为玩家可挑选的选项时，可以定义例程。例程源声明 `static constexpr auto category = givm::definition_category::routine;`，与其他源一样提供名称和 `compile`。调用方通过 `routine_dependencies()` 声明依赖，再以 `context.resolve_id<givm::definition_category::routine>(name)` 取得定义 ID。
+
+例程在牌桌上没有对应实体。执行器将调用指定的玩家交给例程，使用以下普通响应签名。
+
+```cpp
+static givm::normal_effect handle(
+    const definition_type& definition, givm::this_routine_call& event,
+    givm::handle_context<givm::player_view>& context, std::uint32_t response_index = 0);
+```
+
+通过 `context.entity().id()` 读取本次调用的玩家，通过 [`event.call`](events/this_routine_call.md) 读取例程参数。响应效果执行时，固定命令中的 `relative_player::self` 指该玩家。例程可以使用响应编号，继续处理当前调用。
+
+[`select`](commands/select.md) 仅执行玩家选中的例程，[`defer_routine`](commands/defer_routine.md) 直接登记一次调用。两者均在结算到请求时才调用 `handle`。同一例程可以供两种命令使用。完整示例见 [`select`](commands/select.md#示例)。
+
 ## 动态定义源
 
-本节及前述事件响应、查询签名用于场上实体的定义源。[历史摘要](history_summary.md)采用独立的 `layout` 与只读事件 `handle`，初始化也通过仅摘要订阅的 `history_summary_initialization` 响应完成，不提供普通查询；动态摘要的能力判断为 `can_handle<Event>()`。
+[例程](#例程)的动态源使用 `can_handle<givm::entity_category::player, givm::this_routine_call>()` 表明是否响应调用，例程没有普通查询。[历史摘要](history_summary.md)采用独立的 `layout` 与只读事件 `handle`，初始化通过仅摘要订阅的 `history_summary_initialization` 响应完成。动态摘要的能力判断为 `can_handle<Event>()`。
 
 未声明 `is_dynamic` 或声明为 `static constexpr bool is_dynamic = false;` 时，定义源按上述静态规则提供响应与查询，不调用 `can_handle` 或 `can_query`。Lua 等动态来源的适配器可以声明以下成员，按每个源对象实际提供的能力选择响应与查询：
 
@@ -153,8 +170,8 @@ bool can_query() const;
 
 | 判断结果 | 编译定义库时的行为 |
 | --- | --- |
-| `can_handle<TView, TEvent>()` 为 `true` | 启用对应 `handle` |
-| `can_handle<TView, TEvent>()` 为 `false` | 不提供该响应 |
+| `can_handle<Entity, TEvent>()` 为 `true` | 启用对应 `handle` |
+| `can_handle<Entity, TEvent>()` 为 `false` | 不提供该响应 |
 | `can_query<Q>()` 为 `true` | 使用对应 `query` |
 | `can_query<Q>()` 为 `false` | 使用 `query_default` |
 

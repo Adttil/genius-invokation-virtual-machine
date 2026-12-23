@@ -288,7 +288,7 @@ TEST_CASE("damage groups finish all health changes before invoking completion re
     CHECK(log.after_second_aura == std::vector{ givm::element_aura::none, givm::element_aura::pyro });
 }
 
-TEST_CASE("all damage broadcast phases resume after their response programs", "[deal_damage][group][nested][observation]")
+TEST_CASE("all damage broadcast phases resume after their effects", "[deal_damage][group][nested][observation]")
 {
     const bool dynamic = GENERATE(false, true);
     const bool observed = GENERATE(false, true);

@@ -488,7 +488,7 @@ TEST_CASE("equipment card input selects a reserve character without changing the
     CHECK(table[givm::player_id{ 0 }].state().active_character == equipped_character);
 }
 
-TEST_CASE("a non-card response supplies multiple attachment inputs and removes only the selected attachment", "[attachment][program-input][compile-mode]")
+TEST_CASE("a non-card response supplies multiple attachment inputs and removes only the selected attachment", "[attachment][effect-input][compile-mode]")
 {
     const auto mode = GENERATE(givm::compile_mode::normal, givm::compile_mode::observed);
     dynamic_attachment_log log;

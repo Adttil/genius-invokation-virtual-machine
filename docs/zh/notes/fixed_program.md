@@ -15,11 +15,11 @@
 
 ## 程序入口与输入
 
-`normal_effect` 不以事件 Context 为模板参数。程序所需输入由其中动态命令按执行顺序组成，每个动态命令通过 `input_type` 指定输入类型，固定模式不占输入位置。输入对象数量、类型和顺序固定，帧内数组长度可变。debug 编译为各程序追加输入标记及定义、程序、命令位置信息；invoke 写入前核对入口、提交重载、是否重复提交，以及数量、类型与顺序，不符时抛出直接继承 `std::exception` 的 `program_input_error`。Release 移除诊断元数据、入口中的检查字段和检查代码，不保留这些错误路径中的显式 throw。
+`normal_effect` 不以事件 Context 为模板参数。程序所需输入由其中动态命令按执行顺序组成，每个动态命令通过 `input_type` 指定输入类型，固定模式不占输入位置。输入对象数量、类型和顺序固定，帧内数组长度可变。debug 编译为各程序追加输入标记及定义、程序、命令位置信息；invoke 写入前核对入口、提交重载、是否重复提交，以及数量、类型与顺序，不符时抛出直接继承 `std::exception` 的 `effect_input_error`。Release 移除诊断元数据、入口中的检查字段和检查代码，不保留这些错误路径中的显式 throw。
 
 输入标记的选取仅用于 debug 检查，不决定编译出的操作。命令的编译重载按具体命令值选择固定参数或消费输入的执行路径。每个动态命令只有一个标记，即使其输入含有多个数组和固定部分。
 
-实际字节长度仍用于运行时分配与费用缓存。动态适配器在识别具体输入类型后通过 `pack_inputs` 准备拥有型 `program_inputs`，再以 `concat_inputs` 合并同构片段并提交；适配器不需要暴露原始字节协议。类型标记由 C++ 打包工具在独立 Debug 描述中保存，不混入执行参数字节，Lua 脚本在两种构建模式下可以保持相同写法。
+实际字节长度仍用于运行时分配与费用缓存。动态适配器在识别具体输入类型后通过 `pack_inputs` 准备拥有型 `effect_inputs`，再以 `concat_inputs` 合并同构片段并提交；适配器不需要暴露原始字节协议。类型标记由 C++ 打包工具在独立 Debug 描述中保存，不混入执行参数字节，Lua 脚本在两种构建模式下可以保持相同写法。
 
 初始化和回合根流程没有响应提供输入，其中的命令值必须选择固定模式。所有构建模式均验证这一条件，不符时记录该命令的 `dynamic_input_in_root` 诊断，最终 `compile` 返回错误列表。响应程序正常完成后返回发起它的结算；期间终局则不再返回。无后续效果的响应返回空入口，不调用 `invoke`。
 
@@ -103,7 +103,7 @@ execute 自行设置后继执行位置，调度器不会统一提前递增。普
 
 `input_marker` 同样在各私有命令头中按命令值决定调试输入要求，不再由公开命令头提供。角色目标解析工具位于 [`src/executor/character_target.hpp`](../../../src/executor/character_target.hpp)，后端调试校验位于 [`src/executor/debug_validation.hpp`](../../../src/executor/debug_validation.hpp)。
 
-[`definition/any_command.hpp`](../../../include/givm/definition/any_command.hpp) 集中保存命令及输入的内部类型列表，并生成公开的 `any_command`。输入通过专用类型或拥有型 `program_inputs` 提交；`defer_invoke` 将目标入口和已打包参数组成延迟输入，不再需要输入 variant 或指向递归序列的指针。[`executor/compile_error.hpp`](../../../include/givm/executor/compile_error.hpp) 使用命令各自的错误别名生成整库错误 variant，同时实现带源和程序位置的 `compile_error` 格式化。单命令错误不依赖编译上下文或 executor，因此其文本转换属于 definition 模块。
+[`definition/any_command.hpp`](../../../include/givm/definition/any_command.hpp) 集中保存命令及输入的内部类型列表，并生成公开的 `any_command`。输入通过专用类型或拥有型 `effect_inputs` 提交；`defer_invoke` 将目标入口和已打包参数组成延迟输入，不再需要输入 variant 或指向递归序列的指针。[`executor/compile_error.hpp`](../../../include/givm/executor/compile_error.hpp) 使用命令各自的错误别名生成整库错误 variant，同时实现带源和程序位置的 `compile_error` 格式化。单命令错误不依赖编译上下文或 executor，因此其文本转换属于 definition 模块。
 
 多个 command 使用的基础执行指令仍随其所属 command 放置：抽牌通知推进及相关辅助函数放在 [`draw_cards.hpp`](../../../src/executor/commands/draw_cards.hpp)，[`replace_cards.hpp`](../../../src/executor/commands/replace_cards.hpp) 直接包含并复用；元素反应推进及相关辅助函数放在 [`apply_element.hpp`](../../../src/executor/commands/apply_element.hpp)，[`deal_damage.hpp`](../../../src/executor/commands/deal_damage.hpp) 直接包含并复用。各 command 的其他专属执行函数保留在各自文件中，共用关系由这些直接依赖表达。
 

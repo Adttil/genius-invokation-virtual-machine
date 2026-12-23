@@ -5,7 +5,7 @@
 定义于头文件 `<givm/compile.hpp>`
 
 ```cpp
-enum class program_kind { initialization, round, response };
+enum class program_kind { initialization, round, effect };
 ```
 
 编译诊断中的程序类别。
@@ -16,4 +16,4 @@ enum class program_kind { initialization, round, response };
 | --- | --- |
 | `initialization` | 对局开始时执行一次的初始化程序 |
 | `round` | 每个回合执行的根程序 |
-| `response` | 定义源通过 `add_normal_effect` 登记的响应程序 |
+| `effect` | 定义源通过 `add_effect` 或对应的具名接口登记的普通、立即或预览效果 |

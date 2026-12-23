@@ -20,7 +20,7 @@
 
 固定效果命令使用角色位置、本方或对方身份、定义 ID，不保存对局中才分配的实体 ID。具体实体 ID 由响应在运行时通过动态输入提交。角色位置在命令执行时解析，仅使用相对于所选一方当前出战角色的有符号偏移。
 
-[`relative_player`](commands/relative_player.md) 的 `self`、`opponent` 相对于 [`table_state::self_player`](../table/table_state.md)。响应程序执行期间本方为响应实体所属玩家；嵌套效果结束后恢复外层。根流程默认没有本方，需要使用相对效果命令时须显式设置，不能自动采用当前行动玩家。`insert_deck_card`、`enter_character`、`shuffle_deck`、`replace_cards` 等根流程命令仍使用明确的 `player_id`。
+[`relative_player`](commands/relative_player.md) 的 `self`、`opponent` 相对于 [`table_state::self_player`](../table/table_state.md)。响应效果执行期间本方为响应实体所属玩家；嵌套效果结束后恢复外层。根流程默认没有本方，需要使用相对效果命令时须显式设置，不能自动采用当前行动玩家。`insert_deck_card`、`enter_character`、`shuffle_deck`、`replace_cards` 等根流程命令仍使用明确的 `player_id`。
 
 ## 开局与牌堆
 
@@ -86,13 +86,13 @@
 
 | | |
 | --- | --- |
-| [`add_support`](commands/add_support.md) | 向支援区添加独立实体，满区时无效 |
+| [`add_support`](commands/add_support.md) | 添加独立支援，可选择是否执行自身入场效果 |
 | [`set_support_state`](commands/set_support_state.md) | 设置支援的完整状态 |
 | [`set_support_definition`](commands/set_support_definition.md) | 原位更换支援的定义 |
 | [`modify_support_state`](commands/modify_support_state.md) | 按增量修改支援的层数和次数 |
 | [`remove_support`](commands/remove_support.md) | 移除支援并通知离场 |
 | [`transfer_support`](commands/transfer_support.md) | 将支援连同当前状态移交给另一方 |
-| [`summon`](commands/summon.md) | 召唤指定实体，由已有同类实体处理重复请求 |
+| [`summon`](commands/summon.md) | 创建召唤物，已有同定义实体时由它决定是否刷新 |
 | [`add_summon`](commands/add_summon.md) | 直接添加独立召唤物 |
 | [`set_summon_state`](commands/set_summon_state.md) | 设置召唤物的完整状态 |
 | [`set_summon_definition`](commands/set_summon_definition.md) | 原位更换召唤物的定义 |
@@ -118,7 +118,9 @@
 | [`return_response`](commands/return_response.md) | 返回下一响应编号或结束响应链 |
 | [`end_segment`](commands/end_segment.md) | 结束当前段而不立即执行后续工作 |
 | [`settle`](commands/settle.md) | 完成已登记的后续工作再继续程序 |
-| [`defer_program`](commands/defer_program.md) | 登记稍后执行的程序及其参数 |
+| [`defer_effect`](commands/defer_effect.md) | 登记稍后执行的效果及其参数 |
+| [`select`](commands/select.md) | 登记一次挑选，结算时等待玩家选择一个例程调用 |
+| [`defer_routine`](commands/defer_routine.md) | 登记一次例程调用，结算时直接处理 |
 
 ## 参阅
 

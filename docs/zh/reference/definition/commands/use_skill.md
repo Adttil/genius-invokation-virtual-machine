@@ -44,7 +44,7 @@ struct use_skill
 2. 未取消时执行该技能的 [`this_skill_use`](../events/this_skill_use.md) 及其结算。取消效果仍计作一次角色技能使用。
 3. 将 [`skill_used`](../events/skill_used.md) 登记到当前结算域，随后继续下一条命令。通知保存最终速度，外层行动速度和行动权由外层决定。
 
-连续调用两次 `use_skill` 时，若需要第一项技能的使用后响应在第二项技能改变下落攻击资格前完成，普通效果可先用 [`settle`](settle.md) 完成当前结算。若要让已有事件先于本次技能结算，可将技能命令放入 [`defer_program`](defer_program.md) 指定的普通效果中。延迟执行时才按当时的出战角色与控制状态判断能否使用。
+连续调用两次 `use_skill` 时，若需要第一项技能的使用后响应在第二项技能改变下落攻击资格前完成，普通效果可先用 [`settle`](settle.md) 完成当前结算。若要让已有事件先于本次技能结算，可将技能命令放入 [`defer_effect`](defer_effect.md) 指定的普通效果中。延迟执行时才按当时的出战角色与控制状态判断能否使用。
 
 固定和动态模式均根据技能标签、玩家在行动前保存的重击资格及使用时的下落攻击状态计算性质。技能不会自动获得充能，定义可通过 [`modify_energy`](modify_energy.md) 指定充能及其时机。
 
@@ -60,7 +60,7 @@ struct use_skill_error;
 
 | | |
 | --- | --- |
-| `dynamic_input_in_root` | 初始化或回合根流程使用了动态输入模式；该模式只允许出现在响应程序中 |
+| `dynamic_input_in_root` | 初始化或回合根流程使用了动态输入模式；该模式只允许用于定义源登记的效果 |
 | `conflicting_skill_selection` | 同时指定了 `definition` 和 `normal_attack` |
 | `invalid_player` | `player` 不是 `relative_player::self` 或 `relative_player::opponent` |
 | `invalid_definition` | `definition` 的定义 ID 数值超出本次编译集合的 `skill_view` 定义数量 |

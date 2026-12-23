@@ -37,6 +37,26 @@ namespace givm::detail
                     throw command_input_error{ command, duplicate_entity_argument{ std::string{ field }, first, index } };
     }
 
+    inline void debug_validate_routine(const definition_library& library, const routine_call& call,
+        std::string_view command, const std::string& field)
+    {
+        debug_validate_definition(library, call.routine, command, field + ".routine");
+        call.definition.visit([&](auto id)
+        {
+            if constexpr(not std::same_as<decltype(id), std::nullptr_t>)
+                debug_validate_definition(library, id, command, field + ".definition");
+        });
+    }
+
+    inline void debug_validate_routine_arguments(const unrestricted_table& table, player_id player,
+        effect_source_id source, const action_targets& targets, std::string_view command)
+    {
+        debug_validate_entity(table, player, command, "player");
+        debug_validate_entity(table, source, command, "source", true);
+        for(std::size_t i = 0; i != targets.size(); ++i)
+            debug_validate_entity(table, targets[i], command, "targets[" + std::to_string(i) + "]", true);
+    }
+
     template<class TTable, definition_category TCategory>
     inline void debug_validate_required_entity(const TTable& table, player_id player, definition_id<TCategory> definition,
         std::string_view command, std::string_view field)

@@ -22,6 +22,7 @@ struct add_support
         std::numeric_limits<std::uint32_t>::max()
     };
     bool ignore_limit = false;
+    bool trigger_self_enter = true;
 };
 ```
 
@@ -47,9 +48,13 @@ struct add_support
 
 目标玩家的有效支援数量小于其当前 [`player_state::support_limit`](../../table/player_state.md) 时，创建独立实体。同定义实体的存在不改变本次操作，不会刷新旧实体或向其发送重复添加通知。
 
-达到或超过上限时，不创建实体，也不移除已有支援或广播 [`support_removed`](../events/support_removed.md)。容量在本命令实际执行时判断；已移除支援不占容量，上限默认 4。
+创建成功后，默认立即向新支援发送 [`this_support_enter`](../events/this_support_enter.md)。自身效果与调用方共用当前段，结束后再登记 [`support_added`](../events/support_added.md) 全场通知。
 
-手打支援牌需要替换旧支援时，由牌定义先执行 [`remove_support`](remove_support.md)，再执行本命令。旧支援移除后立即腾出空位，离场通知到结算时才处理。通过其他效果生成支援时，直接使用本命令即可。
+命令上的 `trigger_self_enter` 同时适用于固定和动态模式。设为 `false` 时跳过自身入场效果，仍登记 `support_added`。
+
+容量在本命令执行时判断，已移除的支援不占容量，上限默认 4。达到或超过上限时，命令保留已有支援，不创建实体，也不触发上述两项事件。
+
+玩家打出支援牌需要替换旧支援时，由牌定义先执行 [`remove_support`](remove_support.md)，再执行本命令。旧支援移除后立即腾出空位。新支援的自身入场效果在此时执行，旧支援的离场通知则等到结算时处理。通过其他效果生成支援时，直接使用本命令即可。
 
 显式指定 `.state = {}` 时，两个字段均为零；部分初始化 `state` 时，省略的字段也会初始化为零。
 
@@ -65,7 +70,7 @@ struct add_support_error;
 
 | | |
 | --- | --- |
-| `dynamic_input_in_root` | 初始化或回合根流程使用了动态输入模式；该模式只允许出现在响应程序中 |
+| `dynamic_input_in_root` | 初始化或回合根流程使用了动态输入模式；该模式只允许用于定义源登记的效果 |
 | `invalid_player` | `player` 不是 `relative_player::self` 或 `relative_player::opponent` |
 | `invalid_definition` | `definition` 的定义 ID 数值超出本次编译集合的 `support_view` 定义数量 |
 

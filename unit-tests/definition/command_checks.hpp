@@ -146,7 +146,7 @@ TEST_CASE("variant command programs collect independent parameter errors with th
         REQUIRE(location.source);
         CHECK(location.source->name == "Invalid command source");
         CHECK(location.source->category == givm::definition_category::support);
-        CHECK(location.program == givm::program_kind::response);
+        CHECK(location.program == givm::program_kind::effect);
         CHECK(location.program_index == (index < 5 ? 1 : 2));
     }
     const auto* drawing = std::get_if<givm::draw_cards::error_type>(&errors[0].reason);

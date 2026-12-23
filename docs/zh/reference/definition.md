@@ -23,8 +23,9 @@
 | [`deck_link_error`](definition/deck_link_error.md) | 牌组名称无法链接的诊断 |
 | [`definition_source_view`](definition/definition_source_view.md) | 定义源的只读视图 |
 | [`effect<Category>`](definition/effect.md) | 响应效果的入口 |
-| [`program_inputs`](definition/program_inputs.md) | 已准备并拥有的程序输入 |
-| [`fixed_defer_program_input`](definition/fixed_defer_program_input.md) | 固定延迟命令的编译用参数 |
+| [`effect_inputs`](definition/effect_inputs.md) | 已准备并拥有的效果输入 |
+| [`fixed_defer_effect_input`](definition/fixed_defer_effect_input.md) | 固定延迟命令的编译用参数 |
+| [`routine_call`](definition/routine_call.md) | 一项挑选候选或延迟调用所用的例程及参数 |
 | [`history_scalar_field<T>`](definition/history_summary.md#类) | 历史摘要的标量字段描述 |
 | [`history_array_field<T>`](definition/history_summary.md#类) | 历史摘要的数组字段描述 |
 | [`history_field_descriptor`](definition/history_summary.md#动态字段描述) | 保存标量或数组字段描述 |
@@ -56,6 +57,7 @@
 | [`source_add_error`](definition/source_add_error.md) | 定义源登记诊断的 variant |
 | [`source_preparation_error`](definition/source_preparation_error.md) | 定义选择及 ID 准备诊断的 variant |
 | [`history_summary_layout`](definition/history_summary.md#类型别名) | 一项历史摘要的字段描述列表 |
+| [`routine_argument_id`](definition/routine_argument_id.md) | 例程可携带的定义 ID，允许为空 |
 | [`definition_data`](definition/definition_data.md) | 已编译定义的数据对象 |
 | [`handle_fn_t`](definition/handle_fn_t.md) | 统一的事件响应函数指针类型 |
 
@@ -67,7 +69,7 @@
 | [`error_string`](definition/error_string.md) | 将源准备、牌组链接或单命令诊断转换为文本 |
 | [`link_deck`](definition/link_deck.md) | 按名称准备牌组 |
 | [`query_default`](definition/query_default.md) | 定义源未提供查询时的默认结果 |
-| [`defer_invoke`](definition/defer_invoke.md) | 准备延迟程序的入口及参数 |
+| [`defer_invoke`](definition/defer_invoke.md) | 准备延迟效果的入口及参数 |
 | [`fixed_defer_invoke`](definition/fixed_defer_invoke.md) | 准备固定延迟命令的入口及编译校验信息 |
 | [`pack_inputs`](definition/pack_inputs.md) | 将专用输入对象打包为拥有型输入 |
 | [`concat_inputs`](definition/concat_inputs.md) | 按顺序合并已准备的输入片段 |
