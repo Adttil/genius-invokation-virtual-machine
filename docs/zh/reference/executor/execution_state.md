@@ -7,6 +7,7 @@
 ```cpp
 enum class execution_state : std::uint8_t
 {
+    unavailable = 0,
     finished = 0x03,
     initialized = 0x07,
 
@@ -45,6 +46,7 @@ enum class execution_state : std::uint8_t
 
 | | |
 | --- | --- |
+| `unavailable` | [视图诊断](execution_view_error.md)中表示当前没有可访问的现场。正常推进不会返回此值，也没有对应视图 |
 | `initialized` | 已完成初始化、尚未执行游戏流程的现场 |
 | `finished` | 已结束的对局 |
 | `card_selection0`、`card_selection1` | 等待指定玩家换牌的现场 |

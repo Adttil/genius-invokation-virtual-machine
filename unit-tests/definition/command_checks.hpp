@@ -76,6 +76,9 @@ TEST_CASE("root programs report dynamic input commands in every build mode", "[d
     {
         CHECK(error.location.stage == givm::compile_stage::program);
         CHECK_FALSE(error.location.source);
+        CHECK(error.location.source.category == givm::definition_category::null);
+        REQUIRE(error.location.program_index);
+        CHECK(*error.location.program_index == 0);
     }
 }
 
@@ -144,8 +147,8 @@ TEST_CASE("variant command programs collect independent parameter errors with th
         const auto& location = errors[index].location;
         CHECK(location.stage == givm::compile_stage::program);
         REQUIRE(location.source);
-        CHECK(location.source->name == "Invalid command source");
-        CHECK(location.source->category == givm::definition_category::support);
+        CHECK(location.source.name == "Invalid command source");
+        CHECK(location.source.category == givm::definition_category::support);
         CHECK(location.program == givm::program_kind::effect);
         CHECK(location.program_index == (index < 5 ? 1 : 2));
     }

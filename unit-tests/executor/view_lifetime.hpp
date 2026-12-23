@@ -53,6 +53,17 @@ namespace givm_test::executor::view_lifetime
         const auto [library, ids] = selection_library();
         givm::table table;
         givm::executor execution;
+        try
+        {
+            (void)execution.view_in<givm::execution_state::finished>();
+            FAIL("an unstarted executor must not expose a finished view");
+        }
+        catch(const givm::execution_view_error& error)
+        {
+            const auto* reason = std::get_if<givm::unexpected_execution_state>(&error.reason);
+            REQUIRE(reason);
+            CHECK(reason->actual == givm::execution_state::unavailable);
+        }
         const auto initialized = execution.start(library, table);
         try
         {

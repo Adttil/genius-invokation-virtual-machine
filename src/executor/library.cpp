@@ -291,8 +291,8 @@ namespace givm
             const auto offset = alignment_overflow ? 0 : (history_size_ + alignment - 1) & ~(alignment - 1);
             if(alignment_overflow || layout.size > maximum - offset)
             {
-                errors.push_back({ { compile_stage::history_layout,
-                    definition_name{ definition_category::history_summary, std::string{ summaries[index].bucket->names[index] } }, {}, {}, {} },
+                errors.push_back({ { .stage = compile_stage::history_layout,
+                    .source = { definition_category::history_summary, std::string{ summaries[index].bucket->names[index] } } },
                     history_storage_layout_overflow{ history_size_, layout.size, alignment } });
                 layout.offset = 0;
             }
@@ -440,7 +440,7 @@ namespace givm
         if(category != event_category::immediate) writer.write(detail::execute_fn{ detail::begin_effect });
         const auto inputs_count =
             detail::append_commands(writer, commands, mode_, *this, program_kind::effect, errors_,
-                { compile_stage::program, source_, program_kind::effect, effect_count_++, {} }, input_records_, category
+                { compile_stage::program, program_kind::effect, source_, effect_count_++ }, input_records_, category
             );
         input_records_.effects[index].inputs_count = inputs_count;
         if(std::ranges::none_of(commands, [](const any_command& command)
@@ -481,7 +481,7 @@ namespace givm
         using result_type = std::expected<definition_compile_result, std::vector<compile_error>>;
         std::vector<compile_error> errors;
         for(auto& error : preparation_errors)
-            std::visit([&](auto&& reason) { errors.push_back({ { compile_stage::source_selection, {}, {}, {}, {} }, std::move(reason) }); }, error);
+            std::visit([&](auto&& reason) { errors.push_back({ { compile_stage::source_selection }, std::move(reason) }); }, error);
         if(not errors.empty()) return result_type{ std::unexpected{ std::move(errors) } };
         definition_library library{ id_map, basics };
         detail::effect_input_records input_records;
@@ -492,17 +492,17 @@ namespace givm
         library.prepare_history_layouts(definitions, id_map, mode, errors, input_records);
         const detail::definition_source_declarations root_declarations{};
         definition_compile_context context{ id_map, definitions, library.default_reactions_, library.program_, root_declarations,
-            mode, library.history_layouts_, {}, true, errors, compile_stage::program, std::nullopt, input_records
+            mode, library.history_layouts_, {}, true, errors, compile_stage::program, {}, input_records
         };
         detail::program_writer writer{ library.program_ };
         detail::append_commands(writer, initialization_program, mode,
-            context, program_kind::initialization, errors, { compile_stage::program, {}, program_kind::initialization, 0, {} }, input_records
+            context, program_kind::initialization, errors, { compile_stage::program, program_kind::initialization, {}, 0 }, input_records
         );
         const detail::execution_position round_start = writer.position();
         detail::compile(writer, detail::round_program_begin{}, mode);
         const detail::execution_position round_entry = writer.position();
         detail::append_commands(writer, round_program, mode,
-            context, program_kind::round, errors, { compile_stage::program, {}, program_kind::round, 0, {} }, input_records
+            context, program_kind::round, errors, { compile_stage::program, program_kind::round, {}, 0 }, input_records
         );
         detail::compile(writer, detail::round_program_repeat{ round_start, round_entry }, mode);
         []<std::size_t... I>(std::index_sequence<I...>, auto&& fn)

@@ -3,7 +3,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <span>
 #include <string>
 #include <tuple>
@@ -11,6 +10,7 @@
 #include "../../table.hpp"
 #include "../../enums/relative_player.hpp"
 #include "../../utils/stack.hpp"
+#include "insert_deck_card.hpp"
 
 namespace givm
 {
@@ -46,7 +46,7 @@ namespace givm
     struct return_hand_card_input
     {
         std::span<const hand_card_id> cards;
-        std::optional<std::int32_t> position = -1;
+        std::int32_t position = -1;
     };
 
     struct return_hand_card
@@ -57,7 +57,7 @@ namespace givm
 
         relative_player player = relative_player::self;
         optional_card_definition_id definition{};
-        std::optional<std::int32_t> position = -1;
+        std::int32_t position = -1;
     };
 }
 

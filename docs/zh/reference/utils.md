@@ -8,6 +8,7 @@
 
 |  |  |
 | --- | --- |
+| [`optional_index`](utils/optional_index.md) | 可为空的索引，能区分首项和缺失的位置 |
 | [`frame_stack`](utils/frame_stack.md) | 保存临时数据的栈 |
 | [`frame_view`](utils/frame_view.md) | 普通帧的访问对象 |
 | [`frame_t`](utils/frame_t.md) | 帧的类型描述 |

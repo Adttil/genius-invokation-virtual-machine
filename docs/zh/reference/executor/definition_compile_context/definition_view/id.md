@@ -12,4 +12,4 @@ optional_definition_id<TCategory> id() const noexcept;
 
 ## 返回值
 
-有效视图返回属于本次编译结果的 [`optional_definition_id<TCategory>`](../../../table/optional_definition_id.md)；诊断用空视图返回空值。取得其中的强类型 ID 后可以保存在编译后的定义配置中，不能跨不同定义库混用。
+有效视图返回属于本次编译结果的 [`optional_definition_id<TCategory>`](../../../table/optional_definition_id.md)，空视图返回空值。取得其中的强类型 ID 后可以保存在编译后的定义配置中，不能跨不同定义库混用。

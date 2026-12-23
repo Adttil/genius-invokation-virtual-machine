@@ -237,7 +237,7 @@ TEST_CASE("fixed deferred protocol errors return compile diagnostics in every bu
     REQUIRE(result.error().size() == 1);
     const auto& diagnostic = result.error().front();
     REQUIRE(diagnostic.location.source);
-    CHECK(diagnostic.location.source->name == std::string{ source.name() });
+    CHECK(diagnostic.location.source.name == std::string{ source.name() });
     CHECK(diagnostic.location.command_index == 0);
     const auto* fixed = std::get_if<givm::fixed_effect_input_error>(&diagnostic.reason);
     REQUIRE(fixed);

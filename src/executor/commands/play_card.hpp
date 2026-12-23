@@ -43,73 +43,6 @@ namespace givm::detail
         return finish_card_effect<ActionSelection>(library, table, context, random);
     }
 
-    template<std::size_t Index, class F>
-    void visit_card_targets(const table& table, action_targets targets, const F& consider)
-    {
-        const auto visit = [&](action_target_id target)
-        {
-            targets[Index] = target;
-            if(not consider(targets)) return;
-            if constexpr(Index + 1 < std::tuple_size_v<action_targets>)
-                visit_card_targets<Index + 1>(table, targets, consider);
-        };
-        for(auto player : table.players())
-        {
-            for(auto character : player.characters()) visit(character.id());
-            for(auto support : player.supports()) visit(support.id());
-            for(auto summon : player.summons()) visit(summon.id());
-        }
-    }
-
-    inline std::optional<action_targets> resolve_card_targets(const definition_library& library,
-        hand_card_view card, const std::optional<action_targets>& requested, random_fn& random)
-    {
-        const auto definition = library[card.definition_id()];
-        if(not definition.can_handle<this_card_play, entity_category::hand_card>()) return {};
-        const auto& table = card.table();
-        std::optional<action_targets> chosen;
-        std::size_t count = 0;
-        const auto consider = [&](action_targets targets)
-        {
-            const auto result = definition.query(card_target_validation{ card, table, library, targets });
-            if(result == target_validation::valid_complete || result == target_validation::valid_complete_or_continue)
-            {
-                // Reservoir sampling keeps only one complete target combination.
-                if(requested)
-                {
-                    if(targets == *requested) chosen = targets;
-                }
-                else if(++count == 1 || (static_cast<std::uint64_t>(random()) * count >> 32) == 0)
-                    chosen = targets;
-            }
-            return result == target_validation::valid_incomplete || result == target_validation::valid_complete_or_continue;
-        };
-        if(not consider({})) return chosen;
-        if(requested)
-        {
-            action_targets prefix{};
-            for(std::size_t i = 0; i != requested->size(); ++i)
-            {
-                const auto target = (*requested)[i];
-                if(not target) break;
-#ifndef NDEBUG
-                debug_validate_entity(table, target, "play_card", "targets", true);
-#endif
-                if(not target.visit([&](auto id)
-                {
-                    if constexpr(std::same_as<decltype(id), std::nullptr_t>) return false;
-                    else return bool(table[id]);
-                })) return {};
-                prefix[i] = target;
-                if(not consider(prefix)) break;
-            }
-            return chosen;
-        }
-
-        visit_card_targets<0>(table, {}, consider);
-        return chosen;
-    }
-
     template<bool Fixed>
     inline execution_state prepare_card_command(
         const definition_library& library, unrestricted_table& table,
@@ -136,12 +69,17 @@ namespace givm::detail
             if(not table[input.card]) return context.advance(skip);
         }
         const auto card = std::as_const(table)[input.card];
-        const auto targets = resolve_card_targets(library, card, input.targets, random);
-        if(not targets) return context.advance(skip);
+        if(not library[card.definition_id()].can_handle<this_card_play, entity_category::hand_card>())
+            return context.advance(skip);
+#ifndef NDEBUG
+        if constexpr(not Fixed)
+            for(const auto target : input.targets)
+                debug_validate_entity(table, target, "play_card", "targets", true);
+#endif
         table[input.card].erase();
         prepare_broadcast(library, card_will_be_played{
             .card = input.card, .definition_id = card.definition_id(),
-            .targets = *targets, .speed = card.state().cost.speed,
+            .targets = input.targets, .speed = card.state().cost.speed,
             .effect_cancelled = card.state().effect_cancelled
         }, table, context.stack(), context.position());
         return broadcast_card_will_be_played<false>(library, table, context, random);

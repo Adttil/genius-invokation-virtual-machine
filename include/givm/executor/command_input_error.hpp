@@ -5,7 +5,6 @@
 #include <cstdint>
 #include <exception>
 #include <iterator>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -19,6 +18,12 @@
 namespace givm
 {
     using command_entity_id = variant_entity_id<entity_category::player, entity_category::character, entity_category::skill, entity_category::attachment, entity_category::hand_card, entity_category::deck_card, entity_category::hand_card_status, entity_category::deck_card_status, entity_category::support, entity_category::summon, entity_category::combat_status>;
+    using optional_command_entity_id = variant_entity_id<entity_category::null, entity_category::player,
+        entity_category::character, entity_category::skill, entity_category::attachment, entity_category::hand_card,
+        entity_category::deck_card, entity_category::hand_card_status, entity_category::deck_card_status,
+        entity_category::support, entity_category::summon, entity_category::combat_status>;
+    using optional_command_definition_id = variant_definition_id<definition_category::null, definition_category::support,
+        definition_category::summon, definition_category::combat_status, definition_category::skill, definition_category::attachment>;
 
     struct invalid_entity_argument
     {
@@ -52,9 +57,9 @@ namespace givm
     struct missing_entity_argument
     {
         std::string field;
-        std::optional<command_entity_id> owner{};
-        std::optional<std::uint64_t> definition{};
-        std::optional<equipment_type> equipment{};
+        optional_command_entity_id owner{};
+        optional_command_definition_id definition{};
+        equipment_type equipment = equipment_type::none;
     };
 
     struct invalid_numeric_argument
@@ -141,9 +146,18 @@ namespace givm
             else if constexpr(std::is_same_v<reason_type, missing_entity_argument>)
             {
                 auto message = reason.field + ": required entity is missing";
-                if(reason.owner) message += "; owner=" + detail::command_entity_string(*reason.owner);
-                if(reason.definition) message += "; definition=" + std::to_string(*reason.definition);
-                if(reason.equipment) message += "; equipment=" + std::to_string(static_cast<std::size_t>(*reason.equipment));
+                reason.owner.visit([&](auto id)
+                {
+                    if constexpr(not std::same_as<decltype(id), std::nullptr_t>)
+                        message += "; owner=" + detail::command_entity_string(id);
+                });
+                reason.definition.visit([&](auto id)
+                {
+                    if constexpr(not std::same_as<decltype(id), std::nullptr_t>)
+                        message += "; definition=" + detail::source_definition_name_text({ id.category, std::to_string(id.value()) });
+                });
+                if(reason.equipment != equipment_type::none)
+                    message += "; equipment=" + std::to_string(static_cast<std::size_t>(reason.equipment));
                 return message;
             }
             else if constexpr(std::is_same_v<reason_type, invalid_numeric_argument>)

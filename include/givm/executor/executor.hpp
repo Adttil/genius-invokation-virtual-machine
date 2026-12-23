@@ -342,8 +342,7 @@ namespace givm
             if(version != version_)
                 throw execution_view_error{ expired_execution_view{ version, version_ } };
             if(last_state_ != State)
-                throw execution_view_error{ unexpected_execution_state{ State,
-                    last_state_ == detail::continue_execution ? std::nullopt : std::optional{ last_state_ } } };
+                throw execution_view_error{ unexpected_execution_state{ State, last_state_ } };
         }
 #endif
 

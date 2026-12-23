@@ -3,10 +3,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 
+#include "../../enums/tuning_target.hpp"
 #include "../definition_id.hpp"
-
 #include "../action_cost_requirement.hpp"
 #include "status_data.hpp"
 
@@ -17,7 +16,7 @@ namespace givm
         action_cost_requirement cost{ .dice_requirement = {}, .speed = action_speed::fast };
         bool elemental_tuning_allowed = true;
         bool effect_cancelled = false;
-        std::optional<elemental_dice> tuning_target{};
+        givm::tuning_target tuning_target = givm::tuning_target::active_character;
         std::uint32_t count{};
     };
 }

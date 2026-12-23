@@ -15,6 +15,24 @@
 #ifndef NDEBUG
 namespace givm_test::executor::runtime_argument_errors
 {
+    TEST_CASE("missing entity diagnostics retain the owner and distinguish definition zero from an equipment slot",
+        "[command_input_error]")
+    {
+        const givm::character_id owner{ givm::player_id{ 0 }, 0 };
+        const givm::missing_entity_argument by_definition{ "skill", owner, givm::skill_definition_id{ 0 } };
+        CHECK(by_definition.owner.get<givm::character_id>() == owner);
+        CHECK(by_definition.definition.get<givm::skill_definition_id>().value() == 0);
+        CHECK(by_definition.equipment == givm::equipment_type::none);
+        const auto text = givm::error_string(givm::command_input_error_reason{ by_definition });
+        CHECK(text.find("definition=skill") != std::string::npos);
+        CHECK(text.find("equipment=") == std::string::npos);
+
+        const givm::missing_entity_argument by_slot{ "equipment", owner, {}, givm::equipment_type::weapon };
+        CHECK_FALSE(by_slot.definition);
+        CHECK(by_slot.equipment == givm::equipment_type::weapon);
+        CHECK_FALSE(givm::missing_entity_argument{ "character" }.owner);
+    }
+
     enum class scenario
     {
         invalid_character,

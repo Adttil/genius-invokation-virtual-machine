@@ -103,7 +103,7 @@ namespace
         definition_type compile(givm::definition_compile_context& context) const
         {
             *matches = context.find_ids_by_tag<givm::definition_category::card>(filter);
-            CHECK(context.find_definition<givm::definition_category::card>("Alpha").has_value() == not matches->empty());
+            CHECK(bool(context.find_definition<givm::definition_category::card>("Alpha")) == not matches->empty());
             CHECK_FALSE(context.find_definition<givm::definition_category::card>("Gamma"));
             CHECK(context.definitions<givm::definition_category::card>().size() == (matches->empty() ? 1 : 3));
             return { .cards = *matches };

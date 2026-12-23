@@ -3,7 +3,6 @@
 
 #include <cstddef>
 #include <exception>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -60,7 +59,7 @@ namespace givm
     struct unexpected_execution_state
     {
         execution_state expected;
-        std::optional<execution_state> actual;
+        execution_state actual = execution_state::unavailable;
     };
 
     struct expired_execution_view
@@ -74,7 +73,7 @@ namespace givm
     inline std::string error_string(const unexpected_execution_state& error)
     {
         return "expected execution state " + std::string{ detail::execution_state_name(error.expected) }
-            + ", actual " + (error.actual ? std::string{ detail::execution_state_name(*error.actual) } : "unavailable");
+            + ", actual " + std::string{ detail::execution_state_name(error.actual) };
     }
 
     inline std::string error_string(const expired_execution_view& error)

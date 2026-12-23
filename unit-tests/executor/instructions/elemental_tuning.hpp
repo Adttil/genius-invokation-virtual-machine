@@ -46,12 +46,12 @@ namespace
     struct tuning_card_source
     {
         static constexpr auto category = givm::definition_category::card;
-        struct definition_type { tuning_log* log; bool allowed; bool empowered; std::optional<givm::elemental_dice> target; };
+        struct definition_type { tuning_log* log; bool allowed; bool empowered; givm::tuning_target target; };
         tuning_log* log;
         std::string_view source_name;
         bool allowed = true;
         bool empowered = false;
-        std::optional<givm::elemental_dice> target{};
+        givm::tuning_target target = givm::tuning_target::active_character;
 
         std::string_view name() const noexcept { return source_name; }
         definition_type compile(givm::definition_compile_context&) const { return { log, allowed, empowered, target }; }
@@ -184,7 +184,7 @@ TEST_CASE("elemental tuning shares card candidates and validates card attributes
     const auto character = givm::test::with_passive_skill(tuning_character_source{ &log, element });
     const bool override_target = GENERATE(false, true);
     const tuning_card_source allowed{ &log, "TunableCard", true, true,
-        override_target ? std::optional{ givm::elemental_dice::omni } : std::nullopt };
+        override_target ? givm::tuning_target::omni : givm::tuning_target::active_character };
     const tuning_card_source blocked{ &log, "UntunableCard", false };
     const tuning_opponent_source opponent;
     const auto [library, ids] = givm::test::compile_definitions_with_program(
@@ -233,7 +233,7 @@ TEST_CASE("elemental tuning converts one die and resumes both broadcasts without
     tuning_log log{ .nested = nested };
     const auto character = givm::test::with_passive_skill(tuning_character_source{ &log });
     const tuning_card_source card{ &log, "SelectedTuningCard", true, tuning == 1,
-        tuning == 2 ? std::optional{ givm::elemental_dice::omni } : std::nullopt };
+        tuning == 2 ? givm::tuning_target::omni : givm::tuning_target::active_character };
     const givm::test::named_definition_source<givm::definition_category::card> filler{ "TuningFiller" };
     const tuning_opponent_source opponent;
     const auto [library, ids] = givm::test::compile_definitions_with_program(

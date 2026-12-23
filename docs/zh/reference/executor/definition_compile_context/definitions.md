@@ -69,7 +69,7 @@ struct search_source
             }
         }
         std::println("存在未选择的牌: {}",
-            context.find_definition<givm::definition_category::card>("未选择的牌").has_value());
+            static_cast<bool>(context.find_definition<givm::definition_category::card>("未选择的牌")));
         return 0;
     }
 };
@@ -80,7 +80,7 @@ int main()
     const search_source search{};
     auto sources = givm::make_definition_source_library(food, search);
     if(not sources) return 1;
-    sources->add(givm::genshin_impact::reaction_sources_3_3_0());
+    if(not sources->add(givm::genshin_impact::reaction_sources_3_3_0())) return 1;
     const auto basics = givm::genshin_impact::reaction_names_3_3_0;
     auto library_result = compile(*sources, basics,
         std::tuple{}, std::tuple{}, givm::compile_mode::normal);

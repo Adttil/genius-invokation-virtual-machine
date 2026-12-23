@@ -53,7 +53,9 @@
 | [`definition_selection`](executor/definition_selection.md) | 按类别指定的定义名称集合 |
 | [`effect_input_error_reason`](executor/effect_input_error_reason.md) | 效果提交协议错误的 variant |
 | [`command_input_error_reason`](executor/command_input_error_reason.md) | 命令执行前提错误的 variant |
-| [`command_entity_id`](executor/command_input_error_reason.md#command_entity_id) | 命令诊断中的实体 ID variant |
+| [`command_entity_id`](executor/command_input_error_reason.md#command_entity_id) | 命令诊断中的实体 ID |
+| [`optional_command_entity_id`](executor/command_input_error_reason.md#optional_command_entity_id) | 命令诊断中可为空的所属实体 ID |
+| [`optional_command_definition_id`](executor/command_input_error_reason.md#optional_command_definition_id) | 命令诊断中可为空的目标定义 ID |
 | [`execution_view_error_reason`](executor/execution_view_error.md#相关类型别名) | 现场与视图有效性错误的 variant |
 | [`history_access_error_reason`](executor/history_access_error.md#相关类型别名) | 历史字段访问错误的 variant |
 

@@ -1033,11 +1033,12 @@ namespace givm
             const auto& player = card_table[card_table.state().active_player].state();
             const auto active_element = card_table[*player.active_character].state().element;
             const auto target = card_table[card_id(card_index)].state().tuning_target;
-            if(not target && active_element == element::none)
+            if(target == tuning_target::active_character && active_element == element::none)
             {
                 return elemental_tuning_dice_validation::missing_character_element;
             }
-            if(from == target.value_or(static_cast<elemental_dice>(active_element)))
+            if(from == (target == tuning_target::active_character
+                ? static_cast<elemental_dice>(active_element) : static_cast<elemental_dice>(target)))
             {
                 return elemental_tuning_dice_validation::same_element;
             }

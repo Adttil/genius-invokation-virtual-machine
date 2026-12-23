@@ -41,7 +41,7 @@ namespace givm::detail
                     std::string{ field } + ".type", static_cast<std::size_t>(selection.type) } };
             if(not table[selection.character].has(selection.type))
                 throw command_input_error{ command, missing_entity_argument{
-                    std::string{ field }, command_entity_id{ selection.character }, {}, selection.type } };
+                    std::string{ field }, selection.character, {}, selection.type } };
         }
     }
 
@@ -64,7 +64,7 @@ namespace givm::detail
                 : std::ranges::any_of(owner.attachments(), [&](const auto entity) { return entity.definition_id() == target.selector; });
             if(not found)
                 throw command_input_error{ command, missing_entity_argument{
-                    std::string{ field }, command_entity_id{ *character }, target.selector.value() } };
+                    std::string{ field }, *character, target.selector } };
         }
     }
 #endif

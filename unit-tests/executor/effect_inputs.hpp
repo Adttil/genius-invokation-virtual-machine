@@ -538,7 +538,7 @@ TEST_CASE("debug invocation checks nominal input types count and order before ex
                 return;
             }
             REQUIRE(diagnostic->source);
-            CHECK(diagnostic->source->name == std::string{ source.name() });
+            CHECK(diagnostic->source.name == std::string{ source.name() });
             CHECK(diagnostic->effect_index == (cached ? 2 : 1));
             if(error == input_mismatch::dropped)
                 CHECK(std::get<givm::invalid_effect>(diagnostic->reason) == givm::invalid_effect::unexpected_return);

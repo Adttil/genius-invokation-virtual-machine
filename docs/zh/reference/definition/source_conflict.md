@@ -22,8 +22,8 @@ struct source_conflict;
 | --- | --- | --- |
 | `definition` | [`definition_name`](definition_name.md) | 发生冲突的定义类别和名称 |
 | `cause` | `reason` | 对象不同或类型不同的冲突原因 |
-| `first_input_index` | `std::optional<std::size_t>` | 首个同名项的参数索引；为空表示接收库中的源 |
-| `second_input_index` | `std::optional<std::size_t>` | 后续冲突项的参数索引；为空表示被合并库中的源 |
+| `first_input_index` | [`optional_index`](../utils/optional_index.md) | 首个同名项的参数索引，空值表示接收库中的源 |
+| `second_input_index` | [`optional_index`](../utils/optional_index.md) | 后续冲突项的参数索引，空值表示被合并库中的源 |
 
 ## 非成员函数
 

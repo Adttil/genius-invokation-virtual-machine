@@ -13,7 +13,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -295,10 +294,12 @@ namespace givm::detail
         if(const auto* selected = std::get_if<elemental_tuning_selection>(&selection))
         {
             const auto card = get<5>(get<0>(context.stack().top<action_window_frame>()))[selected->card_index];
-            const auto active = *table[card.player_id()].state().active_character;
+            const auto target = table[card].state().tuning_target;
             const elemental_tuning_modification event{
                 .card = card, .from = selected->from,
-                .to = table[card].state().tuning_target.value_or(static_cast<elemental_dice>(table[active].state().element))
+                .to = target == tuning_target::active_character
+                    ? static_cast<elemental_dice>(table[*table[card.player_id()].state().active_character].state().element)
+                    : static_cast<elemental_dice>(target)
             };
             jump_to_action_instruction<
                 execute_action_selection_offset, elemental_tuning_modification_broadcast_offset<Observed>

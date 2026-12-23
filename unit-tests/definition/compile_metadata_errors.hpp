@@ -87,9 +87,12 @@ TEST_CASE("failed hard resolution permits empty metadata inspection and subseque
     for(const auto& error : errors)
     {
         CHECK(error.location.stage == givm::compile_stage::definition);
+        CHECK(error.location.program == givm::program_kind::null);
+        CHECK_FALSE(error.location.program_index);
+        CHECK_FALSE(error.location.command_index);
         REQUIRE(error.location.source);
-        CHECK(error.location.source->name == "Failed metadata lookup");
-        CHECK(error.location.source->category == givm::definition_category::support);
+        CHECK(error.location.source.name == "Failed metadata lookup");
+        CHECK(error.location.source.category == givm::definition_category::support);
     }
 }
 }

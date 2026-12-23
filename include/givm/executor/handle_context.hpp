@@ -2,6 +2,7 @@
 #define GIVM_EXECUTOR_HANDLE_CONTEXT_HPP
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <functional>
@@ -24,6 +25,45 @@ namespace givm::detail
     inline auto snapshot_invocation_input(const defer_effect_input& input) noexcept
     {
         return std::cref(input);
+    }
+
+    template<std::size_t Index, class F>
+    void visit_action_targets(const table& table, action_targets targets, const F& consider)
+    {
+        const auto visit = [&](action_target_id target)
+        {
+            targets[Index] = target;
+            if(not consider(targets)) return;
+            if constexpr(Index + 1 < std::tuple_size_v<action_targets>)
+                visit_action_targets<Index + 1>(table, targets, consider);
+        };
+        for(auto player : table.players())
+        {
+            for(auto character : player.characters()) visit(character.id());
+            for(auto support : player.supports()) visit(support.id());
+            for(auto summon : player.summons()) visit(summon.id());
+        }
+    }
+
+    template<class TValidation, class TView>
+    bool sample_action_targets(const definition_library& library, TView source, random_fn& random, action_targets& result)
+    {
+        const auto definition = library[source.definition_id()];
+        const auto& table = source.table();
+        std::size_t count = 0;
+        const auto consider = [&](const action_targets& targets)
+        {
+            const auto validation = definition.query(TValidation{ source, table, library, targets });
+            if(validation == target_validation::valid_complete || validation == target_validation::valid_complete_or_continue)
+            {
+                // Reservoir sampling keeps one complete combination, including the empty one.
+                if(++count == 1 || (static_cast<std::uint64_t>(random()) * count >> 32) == 0)
+                    result = targets;
+            }
+            return validation == target_validation::valid_incomplete || validation == target_validation::valid_complete_or_continue;
+        };
+        if(consider({})) visit_action_targets<0>(table, {}, consider);
+        return count != 0;
     }
 }
 
@@ -155,6 +195,24 @@ namespace givm
         const givm::table& table() const noexcept { return entity_.table(); }
 
         std::uint32_t random() const requires (Category != event_category::preview) { return (*random_)(); }
+
+        [[nodiscard]] bool random_targets(hand_card_view card, action_targets& result) const
+            requires (Category != event_category::preview)
+        {
+            return detail::sample_action_targets<card_target_validation>(library_, card, *random_, result);
+        }
+
+        [[nodiscard]] bool random_targets(skill_view skill, action_targets& result) const
+            requires (Category != event_category::preview)
+        {
+            return detail::sample_action_targets<skill_target_validation>(library_, skill, *random_, result);
+        }
+
+        [[nodiscard]] bool random_targets(attachment_view technique, action_targets& result) const
+            requires (Category != event_category::preview)
+        {
+            return detail::sample_action_targets<technique_target_validation>(library_, technique, *random_, result);
+        }
 
         template<definition_category TCategory, class TQuery>
             requires requires { supported_queries<TCategory>::template index_of<TQuery>(); }

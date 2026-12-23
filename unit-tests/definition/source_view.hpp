@@ -95,12 +95,12 @@ namespace
         {
             const auto self = context.find_definition<givm::definition_category::card>(name());
             REQUIRE(self);
-            CHECK(self->can_handle<givm::round_started, givm::entity_category::hand_card>());
-            CHECK_FALSE(self->can_handle<givm::round_started, givm::entity_category::deck_card>());
-            CHECK_FALSE(self->has_query<givm::card_initial_state>());
-            CHECK(std::ranges::equal(self->dependencies<givm::definition_category::support>(),
+            CHECK(self.can_handle<givm::round_started, givm::entity_category::hand_card>());
+            CHECK_FALSE(self.can_handle<givm::round_started, givm::entity_category::deck_card>());
+            CHECK_FALSE(self.has_query<givm::card_initial_state>());
+            CHECK(std::ranges::equal(self.dependencies<givm::definition_category::support>(),
                 std::array<std::string_view, 2>{ "AlphaSupport", "BetaSupport" }));
-            CHECK(self->dependencies<givm::definition_category::card>().empty());
+            CHECK(self.dependencies<givm::definition_category::card>().empty());
             return {
                 .observation = observation,
                 .alpha_support = context.resolve_id<givm::definition_category::support>("AlphaSupport"),
@@ -341,7 +341,7 @@ namespace
                 CHECK(bool(context[definition.id().get()].name() == definition.name()));
                 const auto found = context.find_definition<givm::definition_category::support>(definition.name());
                 REQUIRE(found);
-                CHECK(found->id() == definition.id());
+                CHECK(found.id() == definition.id());
                 CHECK_FALSE(definition.can_handle<givm::damage_effect>());
                 CHECK_FALSE(definition.can_handle<givm::round_started, givm::entity_category::hand_card>());
                 CHECK_FALSE(definition.has_query<givm::card_initial_state>());
@@ -361,27 +361,33 @@ namespace
             }
             std::ranges::sort(active);
             CHECK(bool(active == std::vector<std::string_view>{ "DynamicEnabled", "StaticCustom" }));
-            CHECK_FALSE(context.find_definition<givm::definition_category::support>("Unknown"));
+            const auto missing = context.find_definition<givm::definition_category::support>("Unknown");
+            CHECK_FALSE(missing);
+            CHECK_FALSE(missing.id());
+            CHECK(missing.name().empty());
+            CHECK(missing.tags().empty());
+            CHECK_FALSE(missing.can_handle<givm::round_started>());
+            CHECK_FALSE(missing.has_query<givm::support_state_limit>());
             CHECK_FALSE(context.find_definition<givm::definition_category::card>("StaticCustom"));
             CHECK(context.find_tag("metadata"));
             CHECK_FALSE(context.find_tag("Unknown"));
 
             const auto defaulted = context.find_definition<givm::definition_category::support>("StaticDefault");
             REQUIRE(defaulted);
-            CHECK_FALSE(defaulted->can_handle<givm::round_started>());
-            CHECK_FALSE(defaulted->has_query<givm::support_state_limit>());
-            CHECK(defaulted->tags().empty());
-            CHECK_FALSE(defaulted->has_tag("metadata"));
+            CHECK_FALSE(defaulted.can_handle<givm::round_started>());
+            CHECK_FALSE(defaulted.has_query<givm::support_state_limit>());
+            CHECK(defaulted.tags().empty());
+            CHECK_FALSE(defaulted.has_tag("metadata"));
             const auto disabled = context.find_definition<givm::definition_category::support>("DynamicDisabled");
             REQUIRE(disabled);
-            CHECK_FALSE(disabled->can_handle<givm::round_started>());
-            CHECK_FALSE(disabled->has_query<givm::support_state_limit>());
+            CHECK_FALSE(disabled.can_handle<givm::round_started>());
+            CHECK_FALSE(disabled.has_query<givm::support_state_limit>());
 
             const auto summary = context.find_definition<givm::definition_category::history_summary>("MetadataObserver");
             REQUIRE(summary);
-            CHECK(summary->can_handle<givm::history_summary_initialization>());
-            CHECK_FALSE(summary->can_handle<givm::round_started>());
-            CHECK_FALSE(summary->has_query<givm::support_state_limit>());
+            CHECK(summary.can_handle<givm::history_summary_initialization>());
+            CHECK_FALSE(summary.can_handle<givm::round_started>());
+            CHECK_FALSE(summary.has_query<givm::support_state_limit>());
         }
     };
 
@@ -579,7 +585,7 @@ TEST_CASE("definition compile context rejects undeclared dependency queries", "[
     const auto& error = result.error().front();
     CHECK(error.location.stage == givm::compile_stage::definition);
     REQUIRE(error.location.source);
-    CHECK(error.location.source->name == std::string{ source.name() });
+    CHECK(error.location.source.name == std::string{ source.name() });
     const auto* reason = std::get_if<givm::definition_resolution_error>(&error.reason);
     REQUIRE(reason);
     CHECK(reason->cause == givm::definition_resolution_error::reason::undeclared_dependency);

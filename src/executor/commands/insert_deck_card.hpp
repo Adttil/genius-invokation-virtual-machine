@@ -4,6 +4,7 @@
 #include "../program_writer.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 #include <givm/executor/executor.hpp>
@@ -15,22 +16,31 @@
 
 namespace givm::detail
 {
+    inline std::size_t resolve_deck_position(std::int32_t position, std::size_t size,
+        random_fn& random, [[maybe_unused]] const char* command)
+    {
+        if(position == random_deck_position)
+            return static_cast<std::uint64_t>(random()) * (size + 1) >> 32;
+        const auto offset = static_cast<std::size_t>(position >= 0 ? position : -(position + 1));
+#ifndef NDEBUG
+        if(offset > size)
+            throw command_input_error{ command, invalid_numeric_argument{ "position", offset, size } };
+#endif
+        return position >= 0 ? offset : size - offset;
+    }
+
     template<bool Fixed>
     inline execution_state insert_deck_card_execute(
         const definition_library& library, unrestricted_table& table,
-        execution_context& context, random_fn&)
+        execution_context& context, random_fn& random)
     {
         const auto insert = [&](player_handle<unrestricted_table> player, deck_card_insertion card)
         {
-            const auto size = player.deck_card_count();
-            const auto offset = static_cast<std::size_t>(card.position >= 0 ? card.position : -(card.position + 1));
 #ifndef NDEBUG
             if constexpr(not Fixed)
                 debug_validate_definition(library, card.definition, "insert_deck_card", "definition");
-            if(offset > size)
-                throw command_input_error{ "insert_deck_card", invalid_numeric_argument{ "position", offset, size } };
 #endif
-            const auto index = card.position >= 0 ? offset : size - offset;
+            const auto index = resolve_deck_position(card.position, player.deck_card_count(), random, "insert_deck_card");
             player.insert_deck_card(index, card.definition, library[card.definition].query(card_initial_state{}));
         };
         if constexpr(Fixed)

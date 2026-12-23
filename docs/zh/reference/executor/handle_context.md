@@ -31,6 +31,7 @@ class handle_context;
 | [`library`](handle_context/library.md) | 读取当前定义库 |
 | [`query`](handle_context/query.md) | 向指定定义取得查询结果 |
 | [`random`](handle_context/random.md) | 取得下一个随机值 |
+| [`random_targets`](handle_context/random_targets.md) | 为手牌、技能或特技随机选取一组合法目标 |
 | [`invoke`](handle_context/invoke.md) | 提交入口及其全部输入 |
 
 ## 参阅

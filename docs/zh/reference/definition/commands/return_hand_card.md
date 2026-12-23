@@ -15,7 +15,7 @@ struct return_hand_card
 
     relative_player player = relative_player::self;
     optional_card_definition_id definition{};
-    std::optional<std::int32_t> position = -1;
+    std::int32_t position = -1;
 };
 ```
 
@@ -23,7 +23,7 @@ struct return_hand_card
 
 保留牌的属性、计数和附属状态。原手牌 ID 失效，牌堆中产生新 ID。不会触发舍弃或入手事件。
 
-`position` 默认为 `-1`，表示牌堆顶。`0` 表示牌堆底。非负值是从底部算起的偏移，负值 `-p-1` 是从顶部算起的偏移 `p`。偏移不得超过当前牌堆大小。`std::nullopt` 表示每张牌独立取一次随机数，插入下标为 `std::uint64_t(random()) * (size + 1) >> 32`。
+`position` 使用 [`insert_deck_card` 的插入位置规则](insert_deck_card.md#插入位置)。默认值 `-1` 表示牌堆顶，`0` 表示牌堆底。指定 `givm::random_deck_position` 时，每放回一张牌取一次随机数。没有匹配的手牌时不消耗随机数。
 
 ## 编译检查
 

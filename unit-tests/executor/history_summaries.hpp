@@ -575,7 +575,7 @@ TEST_CASE("history dependencies select only needed summaries and validate field 
     const auto& diagnostic = result.error().front();
     CHECK(diagnostic.location.stage == givm::compile_stage::definition);
     REQUIRE(diagnostic.location.source);
-    CHECK(diagnostic.location.source->name == std::string{ invalid.name() });
+    CHECK(diagnostic.location.source.name == std::string{ invalid.name() });
     if(error == field_error::missing)
     {
         const auto* reason = std::get_if<givm::history_field_not_found>(&diagnostic.reason);

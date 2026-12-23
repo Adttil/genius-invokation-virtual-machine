@@ -8,10 +8,10 @@
 struct return_hand_card_input
 {
     std::span<const hand_card_id> cards;
-    std::optional<std::int32_t> position = -1;
+    std::int32_t position = -1;
 };
 ```
 
 [`return_hand_card`](../commands/return_hand_card.md) 的动态输入。按 `cards` 顺序逐张放回，各张牌分别按其所属玩家当时的牌堆大小确定位置。序列中的手牌须有效且不重复。
 
-`position` 默认为 `-1`，表示牌堆顶。`0` 表示牌堆底。非负值是从底部算起的偏移，负值 `-p-1` 是从顶部算起的偏移 `p`。偏移不得超过当前牌堆大小。`std::nullopt` 表示每张牌独立取一次随机数，插入下标为 `std::uint64_t(random()) * (size + 1) >> 32`。
+`position` 使用 [`insert_deck_card` 的插入位置规则](../commands/insert_deck_card.md#插入位置)。默认值 `-1` 表示牌堆顶，`0` 表示牌堆底。指定 `givm::random_deck_position` 时，每张牌分别取一次随机数。空列表不消耗随机数。

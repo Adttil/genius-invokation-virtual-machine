@@ -78,5 +78,6 @@
 
 | | |
 | --- | --- |
+| [`optional_index`](reference/utils/optional_index.md) | 可为空的索引 |
 | [`type_list`](reference/utils/type_list.md) | 类型列表 |
 | [`frame_stack`](reference/utils/frame_stack.md) | 帧栈 |

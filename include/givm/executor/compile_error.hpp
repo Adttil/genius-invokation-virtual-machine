@@ -1,7 +1,6 @@
 #ifndef GIVM_EXECUTOR_COMPILE_ERROR_HPP
 #define GIVM_EXECUTOR_COMPILE_ERROR_HPP
 
-#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
@@ -12,16 +11,16 @@
 
 namespace givm
 {
-    enum class program_kind { initialization, round, effect };
+    enum class program_kind { initialization, round, effect, null };
     enum class compile_stage { source_selection, history_layout, definition, program };
 
     struct compile_location
     {
         compile_stage stage;
-        std::optional<definition_name> source;
-        std::optional<program_kind> program;
-        std::optional<std::size_t> program_index;
-        std::optional<std::size_t> command_index;
+        program_kind program = program_kind::null;
+        definition_name source;
+        optional_index program_index;
+        optional_index command_index;
     };
 
     struct definition_resolution_error
@@ -141,12 +140,12 @@ namespace givm
     {
         constexpr std::string_view stages[]{ "source selection", "history layout", "definition compilation", "program compilation" };
         std::string result{ stages[static_cast<std::size_t>(error.location.stage)] };
-        if(error.location.source) result += ": " + detail::source_definition_name_text(*error.location.source);
-        if(error.location.program)
+        if(error.location.source) result += ": " + detail::source_definition_name_text(error.location.source);
+        if(error.location.program != program_kind::null)
         {
             constexpr std::string_view kinds[]{ "initialization", "round", "effect" };
             result += "; ";
-            result += kinds[static_cast<std::size_t>(*error.location.program)];
+            result += kinds[static_cast<std::size_t>(error.location.program)];
         }
         if(error.location.program_index) result += " program[" + std::to_string(*error.location.program_index) + "]";
         if(error.location.command_index) result += " command[" + std::to_string(*error.location.command_index) + "]";

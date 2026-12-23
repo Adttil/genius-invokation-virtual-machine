@@ -8,14 +8,20 @@
 struct definition_name;
 ```
 
-由定义类别和名称组成的定义身份，用于源库登记诊断。同一个名称可以在不同定义类别中分别使用。
+由类别和名称共同标识一项定义。源库登记、编译或效果输入诊断可以通过它指出相关定义。不同类别可以使用相同的名称。
 
 ## 成员对象
 
 | 名称 | 类型 | 说明 |
 | --- | --- | --- |
-| `category` | [`definition_category`](../enums/definition_category.md) | 定义所属的类别 |
+| `category` | [`definition_category`](../enums/definition_category.md) | 定义所属的类别，默认 `definition_category::null` 表示未指定定义 |
 | `name` | `std::string` | 该类别内的定义名称 |
+
+## 成员函数
+
+| | |
+| --- | --- |
+| [`operator bool`](definition_name/operator_bool.md) | 判断是否指定了定义 |
 
 ## 注意
 

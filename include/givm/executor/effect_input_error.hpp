@@ -66,11 +66,11 @@ namespace givm
     class effect_input_error : public std::exception
     {
     public:
-        const std::optional<definition_name> source;
-        const std::optional<std::size_t> effect_index;
+        const definition_name source;
+        const optional_index effect_index;
         const effect_input_error_reason reason;
 
-        effect_input_error(effect_input_error_reason cause, std::optional<definition_name> definition = {}, std::optional<std::size_t> index = {})
+        effect_input_error(effect_input_error_reason cause, definition_name definition = {}, optional_index index = {})
         : source{ std::move(definition) }, effect_index{ index }, reason{ std::move(cause) }, message_{ format() }
         {}
 
@@ -80,7 +80,7 @@ namespace givm
         std::string format() const
         {
             std::string result;
-            if(source) result = detail::source_definition_name_text(*source) + "; ";
+            if(source) result = detail::source_definition_name_text(source) + "; ";
             if(effect_index) result += "effect[" + std::to_string(*effect_index) + "]: ";
             result += std::visit([](const auto& error) { return error_string(error); }, reason);
             return result;
@@ -103,7 +103,7 @@ namespace givm::detail
     };
     struct debug_effect_info
     {
-        std::optional<definition_name> source;
+        definition_name source;
         std::size_t effect_index;
         std::size_t position;
         std::size_t inputs_begin;

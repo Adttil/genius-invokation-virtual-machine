@@ -5,6 +5,8 @@
 定义于头文件 `<givm/definition.hpp>`
 
 ```cpp
+inline constexpr std::int32_t random_deck_position = std::numeric_limits<std::int32_t>::min();
+
 struct insert_deck_card;
 ```
 
@@ -57,7 +59,17 @@ struct insert_deck_card_error;
 
 新牌采用其定义已保存的 [`card_initial_state`](../queries/card_initial_state.md) 查询结果，包含卡牌自身费用与元素调和许可。
 
-位置非负时，从牌堆底起计数，`0` 表示最底端，牌堆大小表示最顶端。负数从顶端计数，`-1` 表示顶端、`-2` 表示顶端下一张的位置。位置必须落在现有牌之间或两端。动态输入中每张牌的位置按此前所有插入完成后的牌堆计算。本命令不调用随机源。
+## 插入位置
+
+`insert_deck_card` 和 [`return_hand_card`](return_hand_card.md) 的固定参数和动态输入共用同一套位置规则。每次插入前，记当前牌堆大小为 `size`，插入下标从牌堆底开始计数。
+
+| `position` | 插入下标 |
+| --- | --- |
+| `givm::random_deck_position` | 调用一次随机源，取 `std::uint64_t(random()) * (size + 1) >> 32` |
+| 非负数 `p` | `p`，其中 `0` 表示牌堆底 |
+| 除上述保留值外的负数 `-p-1` | `size - p`，其中 `-1` 表示牌堆顶，`-2` 表示顶牌之下 |
+
+指定偏移时，`p` 不得超过 `size`。随机插入空牌堆也消耗一次随机数。批量插入时，每张牌都使用此前所有插入完成后的牌堆大小。
 
 ## 示例
 

@@ -6,7 +6,7 @@
 
 ```cpp
 template<definition_category TCategory>
-std::optional<definition_view<TCategory>> find_definition(std::string_view name) const;
+definition_view<TCategory> find_definition(std::string_view name) const;
 ```
 
 按名称查找本次编译集合中的定义，适合根据本场规则中可用的内容选择效果。
@@ -25,7 +25,7 @@ std::optional<definition_view<TCategory>> find_definition(std::string_view name)
 
 ## 返回值
 
-存在时返回 [`definition_view<TCategory>`](definition_view.md)；本次集合中不存在该名称时返回 `std::nullopt`。
+返回 [`definition_view<TCategory>`](definition_view.md)。本次集合中没有该名称时返回空视图。用视图的 [`operator bool`](definition_view/operator_bool.md) 判断是否找到定义，直接通过 `.` 访问其成员。
 
 ## 注意
 

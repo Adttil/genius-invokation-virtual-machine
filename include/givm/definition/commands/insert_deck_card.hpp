@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <string>
 #include <tuple>
@@ -40,6 +41,8 @@ namespace givm
         }
         return {};
     }
+
+    inline constexpr std::int32_t random_deck_position = std::numeric_limits<std::int32_t>::min();
 
     struct deck_card_insertion
     {

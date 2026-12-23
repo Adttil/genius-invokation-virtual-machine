@@ -34,6 +34,8 @@ namespace givm
         class definition_view
         {
         public:
+            explicit operator bool() const noexcept { return definition_ != nullptr; }
+
             optional_definition_id<TCategory> id() const noexcept
             {
                 return definition_ ? optional_definition_id<TCategory>{ definition_->id } : nullptr;
@@ -133,9 +135,9 @@ namespace givm
         }
 
         template<definition_category TCategory>
-        std::optional<definition_view<TCategory>> find_definition(std::string_view name) const
+        definition_view<TCategory> find_definition(std::string_view name) const
         {
-            if(not id_map_.has<TCategory>(name)) return std::nullopt;
+            if(not id_map_.has<TCategory>(name)) return {};
             return (*this)[id_map_.get_id<TCategory>(name)];
         }
 
@@ -196,8 +198,20 @@ namespace givm
         template<definition_category TCategory>
         optional_definition_id<TCategory> resolve_id(std::string_view name) const
         {
-            const auto id = resolve_definition<TCategory>(name);
-            return id ? optional_definition_id<TCategory>{ *id } : nullptr;
+            const auto& declared = declarations_.dependencies[static_cast<std::size_t>(TCategory)];
+            if(not contains(declared, name))
+            {
+                report(definition_resolution_error{ { TCategory, std::string{ name } },
+                    definition_resolution_error::reason::undeclared_dependency });
+                return {};
+            }
+            if(not id_map_.has<TCategory>(name))
+            {
+                report(definition_resolution_error{ { TCategory, std::string{ name } },
+                    definition_resolution_error::reason::not_found });
+                return {};
+            }
+            return id_map_.get_id<TCategory>(name);
         }
 
         optional_tag_id find_tag(std::string_view name) const
@@ -279,31 +293,12 @@ namespace givm
 
         void report(compile_error_reason reason) const
         {
-            errors_.push_back({ { stage_, source_, {}, {}, {} }, std::move(reason) });
+            errors_.push_back({ { .stage = stage_, .source = source_ }, std::move(reason) });
         }
 
         std::string current_summary_name() const
         {
-            return source_ ? source_->name : std::string{};
-        }
-
-        template<definition_category TCategory>
-        std::optional<definition_id<TCategory>> resolve_definition(std::string_view name) const
-        {
-            const auto& declared = declarations_.dependencies[static_cast<std::size_t>(TCategory)];
-            if(not contains(declared, name))
-            {
-                report(definition_resolution_error{ { TCategory, std::string{ name } },
-                    definition_resolution_error::reason::undeclared_dependency });
-                return std::nullopt;
-            }
-            if(not id_map_.has<TCategory>(name))
-            {
-                report(definition_resolution_error{ { TCategory, std::string{ name } },
-                    definition_resolution_error::reason::not_found });
-                return std::nullopt;
-            }
-            return id_map_.get_id<TCategory>(name);
+            return source_.name;
         }
 
         const dynamic_history_field* find_history_field(std::string_view name) const
@@ -326,9 +321,9 @@ namespace givm
                 report(history_field_access_error{ std::string{ summary }, std::string{ name }, history_field_access_error::reason::layouts_unavailable });
                 return {};
             }
-            const auto id = resolve_definition<definition_category::history_summary>(summary);
+            const auto id = resolve_id<definition_category::history_summary>(summary);
             if(not id) return {};
-            const auto& layout = history_layouts_[id->value()];
+            const auto& layout = history_layouts_[id.get().value()];
             const auto* field = layout.find(name);
             if(not field) report(history_field_not_found{ std::string{ summary }, std::string{ name } });
             return { field, layout.offset };
@@ -346,7 +341,7 @@ namespace givm
             bool history_layouts_ready,
             std::vector<compile_error>& errors,
             compile_stage stage,
-            std::optional<definition_name> source,
+            definition_name source,
             detail::effect_input_records& input_records
         )
         : id_map_{ id_map }, definitions_{ definitions }, default_reactions_{ default_reactions }, program_{ program }, declarations_{ declarations }, mode_{ mode },
@@ -371,7 +366,7 @@ namespace givm
         bool history_layouts_ready_;
         std::vector<compile_error>& errors_;
         compile_stage stage_;
-        std::optional<definition_name> source_;
+        definition_name source_;
         std::size_t effect_count_ = 0;
         detail::effect_input_records& input_records_;
 

@@ -186,7 +186,7 @@ TEST_CASE("history layout collects independent errors with original declaration 
     {
         CHECK(error.location.stage == givm::compile_stage::history_layout);
         REQUIRE(error.location.source);
-        CHECK(error.location.source->name == "InvalidLayout");
+        CHECK(error.location.source.name == "InvalidLayout");
         if(const auto* duplicate = std::get_if<givm::history_field_duplicate_name>(&error.reason))
         {
             ++duplicates;
@@ -228,7 +228,7 @@ TEST_CASE("history summaries report combined storage overflow without allocating
     const auto& error = result.error().front();
     CHECK(error.location.stage == givm::compile_stage::history_layout);
     REQUIRE(error.location.source);
-    CHECK(error.location.source->name == "SecondHugeHistory");
+    CHECK(error.location.source.name == "SecondHugeHistory");
     const auto* overflow = std::get_if<givm::history_storage_layout_overflow>(&error.reason);
     REQUIRE(overflow);
     CHECK(overflow->preceding_size == count);
@@ -247,7 +247,7 @@ TEST_CASE("history fields cannot be resolved while declaring layouts", "[history
     {
         CHECK(error.location.stage == givm::compile_stage::history_layout);
         REQUIRE(error.location.source);
-        CHECK(error.location.source->name == "PrematureAccess");
+        CHECK(error.location.source.name == "PrematureAccess");
         const auto* access = std::get_if<givm::history_field_access_error>(&error.reason);
         REQUIRE(access);
         CHECK(access->cause == givm::history_field_access_error::reason::layouts_unavailable);
@@ -277,8 +277,8 @@ TEST_CASE("invalid history lookups collect errors and allow later definitions to
     {
         CHECK(error.location.stage == givm::compile_stage::definition);
         REQUIRE(error.location.source);
-        CHECK(error.location.source->category == givm::definition_category::card);
-        CHECK(error.location.source->name == "AInvalidLookup");
+        CHECK(error.location.source.category == givm::definition_category::card);
+        CHECK(error.location.source.name == "AInvalidLookup");
         if(const auto* mismatch = std::get_if<givm::history_field_type_mismatch>(&error.reason))
         {
             ++mismatches;

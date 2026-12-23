@@ -18,11 +18,11 @@ optional_tag_id find_tag(std::string_view name) const;
 
 ## 返回值
 
-存在时返回配套定义库中的标签 ID；不存在时返回 `std::nullopt`。
+存在时返回包含该标签 ID 的 [`optional_tag_id`](../../table/optional_tag_id.md)，不存在时返回空值。可以用 `if (tag)` 判断是否找到标签，再通过 `*tag` 取得 `tag_id`。
 
 ## 注意
 
-查询不需要依赖声明，也不会把未选择的定义加入编译集合。标签来自选中定义的 `tags()`；需要保证某个资源标签存在时，可以将其列为相关定义自身的标签。
+查询不需要依赖声明，也不会把未选择的定义加入编译集合。标签包含入选定义通过 `tags()` 声明的名称和[编译时指定的公开标签](../compile.md)。即使没有定义使用某个公开标签，也能找到它的 ID。
 
 ## 示例
 
@@ -56,7 +56,7 @@ int main()
     const card_source source{};
     const auto basics = givm::genshin_impact::reaction_names_3_3_0;
     givm::definition_source_library sources{};
-    sources.add(givm::genshin_impact::reaction_sources_3_3_0());
+    if(not sources.add(givm::genshin_impact::reaction_sources_3_3_0())) return 1;
     if(not sources.add(source)) return 1;
     auto library_result = compile(
         sources, basics,

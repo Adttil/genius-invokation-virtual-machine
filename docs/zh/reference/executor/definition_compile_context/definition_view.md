@@ -21,6 +21,7 @@ class definition_view;
 
 | | |
 | --- | --- |
+| [`operator bool`](definition_view/operator_bool.md) | 判断是否取得定义 |
 | [`id`](definition_view/id.md) | 取得本次编译的定义 ID |
 | [`name`](definition_view/name.md) | 取得定义名称 |
 | [`tags`](definition_view/tags.md) | 取得定义的标签名称范围 |
@@ -31,6 +32,8 @@ class definition_view;
 
 ## 注意
 
-通过编译上下文的 [`definitions`](definitions.md)、[`find_definition`](find_definition.md) 或 [`operator[]`](operator_at.md) 取得。视图及 `tags()` 返回的借用范围只在本次编译期间有效；定义尚未执行 `compile` 也不妨碍查看其元数据。
+通过编译上下文的 [`definitions`](definitions.md)、[`find_definition`](find_definition.md) 或 [`operator[]`](operator_at.md) 取得。视图及 `tags()` 返回的借用范围只在本次编译期间有效。定义尚未执行 `compile` 也不妨碍查看其元数据。
+
+空视图的 `id()` 返回空 ID，`name()`、`tags()` 和 `dependencies()` 返回空范围，`has_tag()`、`can_handle()` 和 `has_query()` 返回 `false`。判断定义是否存在时使用 [`operator bool`](definition_view/operator_bool.md)。
 
 需要保存筛选结果时，应保存定义 ID 或自行复制所需信息。进入对局后，使用 [`definition_library::definition_view`](../definition_library/definition_view.md) 查询编译结果，而不是保留本视图。

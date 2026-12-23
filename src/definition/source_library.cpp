@@ -74,7 +74,7 @@ namespace givm::detail
         if(error.required_by)
         {
             text += "; required by ";
-            text += source_definition_name_text(*error.required_by);
+            text += source_definition_name_text(error.required_by);
         }
     }
 
@@ -223,7 +223,7 @@ namespace givm
                 .cause = previous.rtti_ != view.rtti_
                     ? source_conflict::reason::different_type : source_conflict::reason::different_object,
                 .first_input_index = existing != bucket.name_to_index.end()
-                    ? std::nullopt : std::optional{ entries[same_named.front()].input_index },
+                    ? optional_index{} : optional_index{ entries[same_named.front()].input_index },
                 .second_input_index = input_index
             });
         }
@@ -375,13 +375,12 @@ namespace givm
                         && missing->dependency.name == name;
                 if(const auto* missing = std::get_if<source_selection_error>(&error))
                     return missing->definition.category == static_cast<definition_category>(I) && missing->definition.name == name
-                        && (required_by ? missing->required_by && same_owner(*missing->required_by)
-                            : not missing->required_by);
+                        && (required_by ? same_owner(missing->required_by) : not missing->required_by);
                 return false;
             });
             if(not already_reported)
                 errors.emplace_back(source_selection_error{ { static_cast<definition_category>(I), std::string{ name } },
-                    required_by ? std::optional{ *required_by } : std::nullopt });
+                    required_by ? *required_by : definition_name{} });
             return;
         }
         enqueue<I>(iter->second, selected, queue);

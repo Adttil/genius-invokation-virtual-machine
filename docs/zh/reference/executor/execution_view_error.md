@@ -40,7 +40,7 @@ struct expired_execution_view;
 | 名称 | 类型 | 说明 |
 | --- | --- | --- |
 | `expected` | `execution_state` | 操作要求的现场种类 |
-| `actual` | `std::optional<execution_state>` | 当前现场种类；没有可访问现场时为空 |
+| `actual` | [`execution_state`](execution_state.md) | 当前现场种类，没有可访问现场时为 `execution_state::unavailable` |
 
 `expired_execution_view` 表示当前操作使用了旧现场的视图。
 

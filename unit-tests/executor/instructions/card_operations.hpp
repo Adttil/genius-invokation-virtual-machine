@@ -17,7 +17,24 @@ namespace
     constexpr player_id owner{ 0 }, opponent{ 1 };
     constexpr character_id first{ owner, 0 }, second{ opponent, 0 };
 
-    enum class operation { trigger, move, swap, overflow, fixed, explicit_targets, random_targets, invalid, cancel };
+    enum class operation
+    {
+        trigger, move, swap, overflow, fixed, no_targets, explicit_targets, random_targets, repeated_target,
+        removed, no_handler, cancel
+    };
+
+    template<class TContext>
+    concept can_sample_targets = requires(const TContext& context,
+        hand_card_view card, skill_view skill, attachment_view technique, action_targets& result)
+    {
+        { context.random_targets(card, result) } -> std::same_as<bool>;
+        { context.random_targets(skill, result) } -> std::same_as<bool>;
+        { context.random_targets(technique, result) } -> std::same_as<bool>;
+    };
+
+    static_assert(can_sample_targets<normal_handle_context<skill_view>>);
+    static_assert(can_sample_targets<immediate_handle_context<skill_view>>);
+    static_assert(not can_sample_targets<preview_handle_context<skill_view>>);
 
     struct test_log
     {
@@ -41,8 +58,8 @@ namespace
         }
         static target_validation query(const definition_type& data, const card_target_validation& query)
         {
-            if(data.log->op == operation::fixed || data.log->op == operation::cancel)
-                return target_validation::valid_complete;
+            CHECK(data.log->op == operation::random_targets);
+            CHECK(query.card.is_valid());
             if(query.target_count() == 0) return target_validation::valid_incomplete;
             if(not query.targets[0].holds<character_id>()) return target_validation::invalid;
             if(query.target_count() == 1) return target_validation::valid_incomplete;
@@ -70,7 +87,7 @@ namespace
         {
             query.state.cost.dice_requirement.any += static_cast<std::uint8_t>(query.status.count);
             query.state.effect_cancelled = true;
-            query.state.tuning_target = elemental_dice::omni;
+            query.state.tuning_target = tuning_target::omni;
         }
     };
 
@@ -90,6 +107,20 @@ namespace
         }
     };
 
+    struct technique_source
+    {
+        static constexpr auto category = definition_category::attachment;
+        struct definition_type {};
+        std::string_view name() const { return "OperationTechnique"; }
+        auto tags() const { return std::array{ std::string_view{ "technique" } }; }
+        definition_type compile(definition_compile_context&) const { return {}; }
+        static target_validation query(const definition_type&, const technique_target_validation& query)
+        {
+            CHECK(query.technique.character().id() == first);
+            return query.target_count() == 0 ? target_validation::valid_incomplete : target_validation::invalid;
+        }
+    };
+
     struct driver_source
     {
         static constexpr auto category = definition_category::character;
@@ -104,6 +135,8 @@ namespace
         auto card_dependencies() const { return std::array{ std::string_view{ "OperationCard" } }; }
         auto status_dependencies() const { return std::array{ std::string_view{ "OperationStatus" } }; }
         auto summon_dependencies() const { return std::array{ std::string_view{ "OperationSummon" } }; }
+        auto support_dependencies() const { return std::array{ std::string_view{ "OperationSupport" } }; }
+        auto attachment_dependencies() const { return std::array{ std::string_view{ "OperationTechnique" } }; }
         definition_type compile(definition_compile_context& context) const
         {
             const auto card = context.resolve_id<definition_category::card>("OperationCard");
@@ -137,6 +170,13 @@ namespace
             case operation::fixed:
                 return { log, status, setup, context.add_normal_effect(
                     play_card{ .definition = card }, play_card{ .definition = card }) };
+            case operation::random_targets:
+                return { log, status, context.add_normal_effect(draw, add_summon{ .definition = summon },
+                    add_support{ .definition = context.resolve_id<definition_category::support>("OperationSupport") },
+                    add_attachment{ .definition = context.resolve_id<definition_category::attachment>("OperationTechnique") },
+                    next), context.add_normal_effect(play_card{}) };
+            case operation::removed:
+                return { log, status, setup, context.add_normal_effect(remove_hand_card{}, play_card{}) };
             case operation::cancel:
                 return { log, status, setup, context.add_normal_effect(add_card_status{}, play_card{}) };
             default:
@@ -146,6 +186,14 @@ namespace
         static character_state query(const definition_type&, const character_initial_state&)
         {
             return { .max_health = 10, .health = 10 };
+        }
+        static target_validation query(const definition_type&, const skill_target_validation& query)
+        {
+            CHECK(query.skill.character().id() == first);
+            if(query.target_count() == 0) return target_validation::valid_complete_or_continue;
+            if(not query.targets[0].holds<support_id>()) return target_validation::invalid;
+            if(query.target_count() == 1) return target_validation::valid_complete_or_continue;
+            return query.targets[1].holds<summon_id>() ? target_validation::valid_complete : target_validation::invalid;
         }
         static normal_effect handle(const definition_type& data, round_started&,
             handle_context<skill_view>& context, std::uint32_t index)
@@ -188,7 +236,7 @@ namespace
                 CHECK(previous.statuses().begin() == previous.statuses().end());
                 CHECK(card.state().count == 17);
                 CHECK(card.state().cost.dice_requirement.any == 10);
-                CHECK(card.state().tuning_target == elemental_dice::omni);
+                CHECK(card.state().tuning_target == tuning_target::omni);
                 const auto status = *card.statuses().begin();
                 CHECK(status.state().count == 4);
                 return context.invoke(data.finish, remove_card_status_input{ status.id() });
@@ -217,8 +265,18 @@ namespace
                 return context.invoke(data.act, add_card_status_input{ id, data.status }, play_card_input{ id });
             case operation::explicit_targets:
                 return context.invoke(data.act, play_card_input{ id, action_targets{ first, second } });
-            case operation::invalid:
+            case operation::repeated_target:
                 return context.invoke(data.act, play_card_input{ id, action_targets{ first, first } });
+            case operation::random_targets:
+            case operation::no_handler:
+            {
+                action_targets targets{ first, second };
+                REQUIRE(context.random_targets(table[id], targets));
+                if(data.log->op == operation::no_handler) CHECK(targets == action_targets{});
+                return context.invoke(data.act, play_card_input{ id, targets });
+            }
+            case operation::removed:
+                return context.invoke(data.act, remove_hand_card_input{ cards }, play_card_input{ id });
             default:
                 return context.invoke(data.act, play_card_input{ id });
             }
@@ -228,6 +286,15 @@ namespace
         {
             CHECK(event.effect_cancelled == (data.log->op == operation::cancel));
             CHECK_FALSE(context.table()[event.card].is_valid());
+            if(data.log->op == operation::random_targets)
+            {
+                action_targets targets{};
+                REQUIRE(context.random_targets(context.entity(), targets));
+                CHECK(targets == action_targets{ support_id{ owner, 0 }, summon_id{ owner, 0 } });
+                const auto technique = context.table()[first].get(equipment_type::technique);
+                CHECK_FALSE(context.random_targets(technique, targets));
+                CHECK(targets == action_targets{ support_id{ owner, 0 }, summon_id{ owner, 0 } });
+            }
             data.log->events += 'W';
             return {};
         }
@@ -238,7 +305,11 @@ namespace
         {
             if constexpr(std::same_as<E, hand_card_added>) data.log->events += event.overflow ? 'O' : 'A';
             if constexpr(std::same_as<E, card_drawn>) data.log->events += 'D';
-            if constexpr(std::same_as<E, card_played>) data.log->events += 'P';
+            if constexpr(std::same_as<E, card_played>)
+            {
+                CHECK(event.targets == data.log->targets);
+                data.log->events += 'P';
+            }
             if constexpr(std::same_as<E, card_status_added>)
             {
                 CHECK(event.definition_id == data.status);
@@ -258,14 +329,17 @@ namespace
 TEST_CASE("targeted end phase, automatic play and card zone changes", "[card_operations]")
 {
     test_log log{ GENERATE(operation::trigger, operation::move, operation::swap, operation::overflow,
-        operation::fixed, operation::explicit_targets, operation::random_targets, operation::invalid, operation::cancel) };
+        operation::fixed, operation::no_targets, operation::explicit_targets, operation::random_targets,
+        operation::repeated_target, operation::removed, operation::no_handler, operation::cancel) };
     CAPTURE(static_cast<int>(log.op));
     const auto mode = GENERATE(compile_mode::normal, compile_mode::observed);
     const auto [library, ids] = test::compile_definitions_with_program(mode,
         std::tuple{ start_round{}, settle{}, end_game{ game_result::both_loss } }, std::tuple{},
         test::with_passive_skill(driver_source{ &log }), card_source{ &log }, summon_source{ &log },
-        status_source{}, test::initialized_character_source{ "OperationOpponent" });
-    const auto card = ids.get_id<definition_category::card>("OperationCard");
+        status_source{}, technique_source{}, test::named_definition_source<definition_category::support>{ "OperationSupport" },
+        test::named_definition_source<definition_category::card>{ "NoPlay" },
+        test::initialized_character_source{ "OperationOpponent" });
+    const auto card = ids.get_id<definition_category::card>(log.op == operation::no_handler ? "NoPlay" : "OperationCard");
     givm::table board{ { .self_player = owner }, { .active_character = first, .hand_limit = 1 },
         { .active_character = second, .hand_limit = log.op == operation::overflow ? 0u : 1u } };
     load_deck(board, library, { .cards = { card }, .characters = { ids.get_id<definition_category::character>("OperationDriver") } },
@@ -274,7 +348,7 @@ TEST_CASE("targeted end phase, automatic play and card zone changes", "[card_ope
     execution.start(library, board);
     auto random = [&] { ++log.rng; return std::uint32_t{ 0 }; };
     while(execution.advance(library, board, random) != execution_state::finished) {}
-    CHECK(log.rng == (log.op == operation::random_targets ? 1 : 0));
+    CHECK(log.rng == (log.op == operation::random_targets ? 3 : 0));
     switch(log.op)
     {
     case operation::trigger:
@@ -288,7 +362,7 @@ TEST_CASE("targeted end phase, automatic play and card zone changes", "[card_ope
         CHECK(moved.state().count == 17);
         CHECK(moved.state().cost.dice_requirement.any == 6);
         CHECK_FALSE(moved.state().effect_cancelled);
-        CHECK_FALSE(moved.state().tuning_target);
+        CHECK(moved.state().tuning_target == tuning_target::active_character);
         CHECK(moved.statuses().begin() == moved.statuses().end());
         break;
     }
@@ -302,7 +376,11 @@ TEST_CASE("targeted end phase, automatic play and card zone changes", "[card_ope
         CHECK(log.events == "DO");
         CHECK(board[opponent].hand_card_count() == 0);
         break;
-    case operation::invalid:
+    case operation::removed:
+        CHECK(log.events == "D");
+        CHECK(board[owner].hand_card_count() == 0);
+        break;
+    case operation::no_handler:
         CHECK(log.events == "D");
         CHECK(board[owner].hand_card_count() == 1);
         break;
@@ -313,7 +391,9 @@ TEST_CASE("targeted end phase, automatic play and card zone changes", "[card_ope
     default:
         CHECK(log.events == "DWEP");
         CHECK(board[owner].hand_card_count() == 0);
+        if(log.op == operation::fixed || log.op == operation::no_targets) CHECK(log.targets == action_targets{});
         if(log.op == operation::explicit_targets) CHECK(log.targets == action_targets{ first, second });
+        if(log.op == operation::repeated_target) CHECK(log.targets == action_targets{ first, first });
         if(log.op == operation::random_targets) CHECK(log.targets == action_targets{ second, first });
         break;
     }

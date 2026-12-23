@@ -20,9 +20,11 @@ struct play_card
 
 固定指定 `definition` 时，选择 `player` 一方首张匹配的有效手牌。没有匹配时跳过。省略 `definition` 时使用[动态输入 `play_card_input`](../command_inputs/play_card_input.md)。
 
-执行时检查手牌是否仍在原位、是否定义了 [`this_card_play`](../events/this_card_play.md) 响应，并通过 [`card_target_validation`](../queries/card_target_validation.md) 逐步验证目标。条件不满足时跳过，不移除手牌，也不通知打出。
+执行时检查手牌是否仍然有效、是否定义了 [`this_card_play`](../events/this_card_play.md) 响应。条件不满足时跳过，不移除手牌，也不通知打出。
 
-固定输入或动态输入省略目标时，从空目标开始，依次尝试每个允许的下一目标，最多两层。每层按玩家 0、玩家 1 的顺序，在各方按角色、支援、召唤物的顺序遍历。仅对合法完整组合抽样。第一个组合直接保留，第 `n` 个组合在 `(std::uint64_t(random()) * n >> 32) == 0` 时替换当前结果。只有一个合法组合时不取随机数。
+固定模式无目标。动态模式直接使用 `targets`，省略时也无目标。命令不调用 [`card_target_validation`](../queries/card_target_validation.md)，也不取随机数选目标。定义需自行决定传入哪些目标。需要随机选择时，可在响应中调用 [`context.random_targets`](../../executor/handle_context/random_targets.md)，成功后将结果作为动态输入提交。
+
+动态输入中的实体 ID 须属于当前牌桌。Debug 构建会检查 ID 范围，允许目标引用已经移除的实体。
 
 牌离手后立即广播 [`card_will_be_played`](../events/card_will_be_played.md)。行动速度和效果取消标记取自牌本身。未取消时执行这张牌的 [`this_card_play`](../events/this_card_play.md) 响应及其结算。两种情况都会在外层登记 [`card_played`](../events/card_played.md)，不改变外层行动速度或行动权。
 

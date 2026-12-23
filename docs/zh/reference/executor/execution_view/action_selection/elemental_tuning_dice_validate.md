@@ -8,7 +8,7 @@
 constexpr elemental_tuning_dice_validation elemental_tuning_dice_validate(const table& card_table, std::size_t card_index, elemental_dice from) const noexcept(/* Release 为 true，Debug 为 false */);
 ```
 
-检查一枚指定元素的骰子能否用于元素调和。目标元素优先采用所选手牌的 `state().tuning_target`，未指定时采用出战角色自身元素。
+检查一枚指定元素的骰子能否用于元素调和。按所选手牌的 [`state().tuning_target`](../../../enums/tuning_target.md) 确定目标。`active_character` 表示采用出战角色的自身元素。
 
 ## 参数
 
@@ -26,7 +26,7 @@ constexpr elemental_tuning_dice_validation elemental_tuning_dice_validate(const 
 | --- | --- |
 | `invalid_element` | 传入值不属于 `elemental_dice` 的有效枚举项。 |
 | `omni_not_allowed` | 选择的是万能骰。 |
-| `missing_character_element` | 未指定调和目标且出战角色的自身元素为 `element::none`。 |
+| `missing_character_element` | 调和目标为 `tuning_target::active_character` 且出战角色的自身元素为 `element::none`。 |
 | `same_element` | 选择的骰子与调和目标元素相同。 |
 | `insufficient_dice` | 当前玩家没有这种元素骰。 |
 | `valid` | 所有检查通过。 |

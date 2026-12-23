@@ -10,7 +10,7 @@ struct card_state
     action_cost_requirement cost{ .speed = action_speed::fast };
     bool elemental_tuning_allowed = true;
     bool effect_cancelled = false;
-    std::optional<elemental_dice> tuning_target{};
+    givm::tuning_target tuning_target = givm::tuning_target::active_character;
     std::uint32_t count{};
 };
 ```
@@ -24,7 +24,7 @@ struct card_state
 | `cost` | [`action_cost_requirement`](action_cost_requirement.md) | 卡牌自身的费用与行动速度，默认零骰子、零充能的快速行动 |
 | `elemental_tuning_allowed` | `bool` | 是否允许将这张牌用于元素调和，默认 `true` |
 | `effect_cancelled` | `bool` | 打出时 [`card_will_be_played`](../definition/events/card_will_be_played.md) 的取消标记初值 |
-| `tuning_target` | `std::optional<elemental_dice>` | 元素调和的目标元素。未指定时采用出战角色的元素，指定后同时影响选骰和转换 |
+| `tuning_target` | [`givm::tuning_target`](../enums/tuning_target.md) | 元素调和的目标，默认 `active_character` 表示采用出战角色的自身元素。目标同时影响选骰和转换 |
 | `count` | `std::uint32_t` | 这张牌自身的计数，可用 [`set_card_count`](../definition/commands/set_card_count.md) 设置。重算附属状态时保留，对手的隐藏手牌视图不公开此值 |
 
 ## 注意

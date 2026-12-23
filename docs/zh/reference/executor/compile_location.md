@@ -15,12 +15,10 @@ struct compile_location;
 | 名称 | 类型 | 说明 |
 | --- | --- | --- |
 | `stage` | [`compile_stage`](compile_stage.md) | 编译阶段 |
-| `source` | `std::optional<definition_name>` | 当前定义源的类别及名称 |
-| `program` | `std::optional<program_kind>` | 初始化程序、回合程序或定义源登记的效果 |
-| `program_index` | `std::optional<std::size_t>` | 效果在当前定义源内的登记编号，从零开始。初始化和回合程序各自使用编号 0 |
-| `command_index` | `std::optional<std::size_t>` | 程序内命令的下标，从零开始 |
-
-[`definition_name`](../definition/definition_name.md)、[`program_kind`](program_kind.md)
+| `program` | [`program_kind`](program_kind.md) | 初始化程序、回合程序或定义源登记的效果，没有关联程序时为 `program_kind::null` |
+| `source` | [`definition_name`](../definition/definition_name.md) | 当前定义源的类别及名称，没有关联源时为空 |
+| `program_index` | [`optional_index`](../utils/optional_index.md) | 效果在当前定义源内的登记编号，从零开始。初始化和回合程序各自使用编号 0 |
+| `command_index` | [`optional_index`](../utils/optional_index.md) | 程序内命令的下标，从零开始 |
 
 ## 注意
 

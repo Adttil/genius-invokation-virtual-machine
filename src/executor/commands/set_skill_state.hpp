@@ -39,7 +39,7 @@ namespace givm::detail
             const bool has_skill = found != skills.end();
 #ifndef NDEBUG
             if(not has_skill)
-                throw command_input_error{ "set_skill_state", missing_entity_argument{ "skill", command_entity_id{ *character }, command.definition.get<definition_category::skill>().value() } };
+                throw command_input_error{ "set_skill_state", missing_entity_argument{ "skill", *character, command.definition } };
 #endif
             GIVM_ASSERT(has_skill);
             [[assume(has_skill)]];

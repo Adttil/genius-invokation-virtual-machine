@@ -9,6 +9,7 @@ namespace givm
 {
     enum class execution_state : std::uint8_t
     {
+        unavailable = 0,
         finished = 0x03,
         initialized = 0x07,
 
@@ -56,7 +57,7 @@ namespace givm
                 && ((static_cast<unsigned>(State) & 2u) != 0
                     || (static_cast<unsigned>(State) & 1u) == role_player<Role>)));
 
-        inline constexpr execution_state continue_execution = static_cast<execution_state>(0);
+        inline constexpr execution_state continue_execution = execution_state::unavailable;
     }
 }
 

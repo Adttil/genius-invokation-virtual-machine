@@ -3,7 +3,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <string>
 
 #include "../../table.hpp"
@@ -44,7 +43,7 @@ namespace givm
     struct play_card_input
     {
         hand_card_id card;
-        std::optional<action_targets> targets{};
+        action_targets targets{};
     };
 
     struct play_card

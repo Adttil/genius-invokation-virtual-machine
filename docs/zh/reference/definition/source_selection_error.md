@@ -15,4 +15,4 @@ struct source_selection_error;
 | 名称 | 类型 | 说明 |
 | --- | --- | --- |
 | `definition` | [`definition_name`](definition_name.md) | 找不到的定义类别及名称 |
-| `required_by` | `std::optional<definition_name>` | 需要该定义的源；直接选中的根定义不存在时为空 |
+| `required_by` | [`definition_name`](definition_name.md) | 需要该定义的源，直接选中的根定义不存在时为空 |

@@ -14,8 +14,8 @@ class effect_input_error;
 
 | 名称 | 类型 | 说明 |
 | --- | --- | --- |
-| `source` | `const std::optional<definition_name>` | 入口所属定义的类别与名称；不能确定入口时为空 |
-| `effect_index` | `const std::optional<std::size_t>` | 该定义登记效果的顺序编号，从零开始，不能确定入口时为空 |
+| `source` | [`const definition_name`](../definition/definition_name.md) | 入口所属定义的类别与名称，不能确定入口时为空 |
+| `effect_index` | [`const optional_index`](../utils/optional_index.md) | 该定义登记效果的顺序编号，从零开始，不能确定入口时为空 |
 | `reason` | `const effect_input_error_reason` | [入口或输入协议的具体错误](effect_input_error_reason.md) |
 
 ## 成员函数
@@ -28,7 +28,7 @@ class effect_input_error;
 
 ```cpp
 effect_input_error(effect_input_error_reason cause,
-    std::optional<definition_name> definition = {}, std::optional<std::size_t> index = {});
+    definition_name definition = {}, optional_index index = {});
 ```
 
 以具体原因及可用的定义、效果位置构造异常。

@@ -22,6 +22,7 @@
 | [`relative_player`](definition/commands/relative_player.md) | 当前效果的本方或对方 |
 | [`weapon_type`](enums/weapon_type.md) | 武器类别 |
 | [`elemental_dice`](enums/elemental_dice.md) | 元素骰的种类，包括七种元素和万能元素 |
+| [`tuning_target`](enums/tuning_target.md) | 手牌用于元素调和时的目标元素规则 |
 
 ## 类
 

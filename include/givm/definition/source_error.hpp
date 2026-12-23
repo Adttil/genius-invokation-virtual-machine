@@ -2,19 +2,21 @@
 #define GIVM_DEFINITION_SOURCE_ERROR_HPP
 
 #include <cstddef>
-#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
 
 #include "../enums/definition_category.hpp"
+#include "../utils/optional_index.hpp"
 
 namespace givm
 {
     struct definition_name
     {
-        definition_category category;
+        definition_category category = definition_category::null;
         std::string name;
+
+        constexpr explicit operator bool() const noexcept { return category != definition_category::null; }
     };
 
     struct source_conflict
@@ -23,8 +25,8 @@ namespace givm
 
         definition_name definition;
         reason cause;
-        std::optional<std::size_t> first_input_index;
-        std::optional<std::size_t> second_input_index;
+        optional_index first_input_index;
+        optional_index second_input_index;
     };
 
     struct source_missing_dependency
@@ -39,7 +41,7 @@ namespace givm
     struct source_selection_error
     {
         definition_name definition;
-        std::optional<definition_name> required_by;
+        definition_name required_by;
     };
 
     using source_preparation_error = std::variant<source_conflict, source_missing_dependency, source_selection_error>;

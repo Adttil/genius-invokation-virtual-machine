@@ -60,8 +60,8 @@ namespace
         {
             const auto self = context.find_definition<givm::definition_category::card>(source_name);
             REQUIRE(self);
-            CHECK(self->has_query<givm::card_initial_state>());
-            CHECK(self->has_query<givm::card_target_validation>());
+            CHECK(self.has_query<givm::card_initial_state>());
+            CHECK(self.has_query<givm::card_target_validation>());
             return { counts, static_cast<std::uint8_t>(base_cost + 1), minimum_remaining_cards,
                 elemental_tuning_allowed };
         }
@@ -102,9 +102,9 @@ namespace
             const auto capability_checks = counts->capability_checks;
             const auto self = context.find_definition<givm::definition_category::card>(source_name);
             REQUIRE(self);
-            CHECK(self->has_query<givm::card_initial_state>() == initial_state_enabled);
-            CHECK(self->has_query<givm::card_target_validation>() == target_validation_enabled);
-            CHECK(self->has_query<givm::card_equipment_target_validation>() == equipment_target_validation_enabled);
+            CHECK(self.has_query<givm::card_initial_state>() == initial_state_enabled);
+            CHECK(self.has_query<givm::card_target_validation>() == target_validation_enabled);
+            CHECK(self.has_query<givm::card_equipment_target_validation>() == equipment_target_validation_enabled);
             CHECK(counts->capability_checks == capability_checks);
             return { counts, static_cast<std::uint8_t>(base_cost + 1), minimum_remaining_cards,
                 elemental_tuning_allowed };
@@ -161,7 +161,7 @@ namespace
         {
             const auto self = context.find_definition<givm::definition_category::card_status>("ModifyingStatus");
             REQUIRE(self);
-            CHECK(self->has_query<givm::card_state_modification>());
+            CHECK(self.has_query<givm::card_state_modification>());
             return { calls, cost_per_count };
         }
 
@@ -189,7 +189,7 @@ namespace
             const auto previous_capability_checks = *capability_checks;
             const auto self = context.find_definition<givm::definition_category::card_status>(source_name);
             REQUIRE(self);
-            CHECK(self->has_query<givm::card_state_modification>() == enabled);
+            CHECK(self.has_query<givm::card_state_modification>() == enabled);
             CHECK(*capability_checks == previous_capability_checks);
             return { calls, cost_per_count };
         }

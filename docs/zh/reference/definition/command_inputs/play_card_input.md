@@ -8,8 +8,8 @@
 struct play_card_input
 {
     hand_card_id card;
-    std::optional<action_targets> targets{};
+    action_targets targets{};
 };
 ```
 
-[`play_card`](../commands/play_card.md) 的动态输入。用 `card` 指定手牌实体。省略 `targets` 表示自动选取合法组合，显式传入 `action_targets{}` 表示仅尝试无目标打出。指定的组合无效时跳过，不随机改选。
+[`play_card`](../commands/play_card.md) 的动态输入。用 `card` 指定手牌实体，用 [`targets`](../events/action_target_id.md) 指定本次打出的目标。省略时按无目标打出。命令不校验目标组合，也不随机选取目标。需要随机选取时见 [`handle_context::random_targets`](../../executor/handle_context/random_targets.md)。

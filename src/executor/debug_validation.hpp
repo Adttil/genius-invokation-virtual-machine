@@ -70,7 +70,7 @@ namespace givm::detail
         }();
         if(not std::ranges::any_of(entities, [&](const auto entity) { return entity.definition_id() == definition; }))
             throw command_input_error{ command, missing_entity_argument{
-                std::string{ field }, command_entity_id{ player }, definition.value() } };
+                std::string{ field }, player, definition } };
     }
 
     template<class TTable>
@@ -79,7 +79,7 @@ namespace givm::detail
         debug_validate_entity(table, player, command, "player");
         const auto active = table[player].state().active_character;
         if(not active)
-            throw command_input_error{ command, missing_entity_argument{ "active_character", command_entity_id{ player } } };
+            throw command_input_error{ command, missing_entity_argument{ "active_character", player } };
         debug_validate_entity(table, *active, command, "active_character");
     }
 }
