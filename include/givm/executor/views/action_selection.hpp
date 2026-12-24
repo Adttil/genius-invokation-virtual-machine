@@ -18,6 +18,7 @@
 #include <variant>
 
 #include "../executor.hpp"
+#include "../responder_collector.hpp"
 #include "../execution_view_error.hpp"
 #include "../command_input_error.hpp"
 
@@ -98,24 +99,6 @@ namespace givm
 
 namespace givm::detail
 {
-    template<class TEvent>
-    using handler_id = decltype([]<std::size_t... I>(std::index_sequence<I...>)
-    {
-        using views = type_list_cat<detail::definition_views<detail::definition_categories[I]>...>;
-        return []<class... TView>(type_list<TView...>)
-        {
-            using ids = type_list_cat<
-                std::conditional_t<
-                    requires { subscribed_events<std::remove_cvref_t<TView>::category>::template index_of<TEvent>(); },
-                    type_list<decltype(std::declval<TView>().id())>,
-                    type_list<>
-                >...
-            >;
-            return []<class... TId>(type_list<TId...>)
-            { return variant_entity_id<TId::category...>{}; }(ids{});
-        }(views{});
-    }(std::make_index_sequence<detail::definition_categories.size()>{}));
-
     using switch_handler_id = handler_id<cost_of_switch>;
     using card_cost_handler_id = handler_id<cost_of_card>;
     using skill_cost_handler_id = handler_id<cost_of_skill>;

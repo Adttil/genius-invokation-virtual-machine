@@ -26,13 +26,19 @@
 
 以 `event.type[damage_type::pyro]` 或 `event.reaction[elemental_reaction::melt]` 判断集合成员。同一反应槽位出现多次也只占一位。需要逐次处理反应时，订阅 [`after_elemental_reaction`](after_elemental_reaction.md)。
 
+## 成员函数
+
+| 名称 | 说明 |
+| --- | --- |
+| [`with_defeated`](after_damage/with_defeated.md) | 保留汇总和逐击记录，生成带有指定击倒结果的通知 |
+
 ## 汇总范围和击倒
 
 [`official_settlement`](../../executor/settlement_fn.md) 每段对每个受伤角色通知一次。[`settle`](../commands/settle.md) 的 `damage` 决定同一角色在不同段中的通知是否共享汇总。另两种内置规则逐击通知，每条通知的 `hits` 都只有一项。独立结算域的命中互相隔离。
 
 即使共享汇总，只有确认击倒的那一段才报告 `defeated`。逐击模式下，只有导致这次击倒的命中报告 `defeated`。后续复苏不改变已经确认的结果。判断本次通知能否触发击倒效果，应直接检查 `event.defeated`，因为共享的 `hits` 中可能包含另一段的击倒。
 
-默认规则在处理击倒通知时先确定伤害响应者及顺序，再逐个清理角色附属并发送 [`this_character_defeated`](this_character_defeated.md) 及离场通知，最后更新伤害历史并通知仍然有效的响应者。清理期间新增的实体不会收到本次通知。
+三种内置规则在处理击倒通知时都先确定伤害响应者及顺序，再逐个清理角色附属并发送 [`this_character_defeated`](this_character_defeated.md) 及离场通知，最后更新伤害历史并通知仍然有效的响应者。清理期间新增的实体不会收到本次通知。
 
 ## 示例
 

@@ -23,7 +23,7 @@ namespace givm::detail
     {
         const auto window = get<0>(context.stack().top<selection_window>());
         context.stack().pop<selection_window>();
-        const auto offset = get<0>(context.stack().top<settlement_progress>()).current;
+        const auto offset = current_settlement(context).current;
         const auto record = read_record<selection_record>(context, offset);
         const auto call = window.options(context)[window.selection];
         return queued_single_response<this_routine_call, player_id, false>::start(library, table, context, random,
@@ -34,7 +34,7 @@ namespace givm::detail
     inline std::optional<execution_state> request_selection(const definition_library&, unrestricted_table&,
         execution_context& context, random_fn&)
     {
-        const auto offset = get<0>(context.stack().top<settlement_progress>()).current;
+        const auto offset = current_settlement(context).current;
         const auto record = read_record<selection_record>(context, offset);
         context.stack().push(selection_window{ offset + sizeof(selection_record), record.count });
         context.stack().push(notification_continuation{ accept_selection, context.position() });

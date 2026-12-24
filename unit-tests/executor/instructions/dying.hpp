@@ -304,22 +304,51 @@ TEST_CASE("dying response inputs survive suspension and independent executor cop
 TEST_CASE("defeat can collect responders before or after cleanup and resume with the original hits", "[dying][defeat][copy]")
 {
     const bool observed = GENERATE(false, true);
-    const bool separate = GENERATE(false, true);
-    const givm::settlement_fn cleanup_first = [](givm::settlement_view input, givm::settlement_writer& output)
+    constexpr givm::settlement_fn cleanup_first = [](givm::settlement_view input, givm::settlement_writer& output)
     {
         for(auto record : input.records())
         {
             if(not record.holds<givm::damage_hit>()) output.forward(record);
-            else if(record.get<givm::damage_hit>().defeated)
+            else
             {
-                const auto damage = output.summarize_damage(record);
-                output.clear_defeated_attachments(damage);
-                output.broadcast(damage, true);
-                output.check_active_characters();
+                const auto damage = output.make_after_damage(record);
+                if(damage.defeated)
+                {
+                    output.clear_defeated_attachments(damage);
+                    output.check_active_characters();
+                }
+                output.broadcast(damage);
             }
-            else output.broadcast(output.summarize_damage(record));
         }
     };
+    constexpr givm::settlement_fn collect_first = [](givm::settlement_view input, givm::settlement_writer& output)
+    {
+        for(auto record : input.records())
+        {
+            if(not record.holds<givm::damage_hit>()) output.forward(record);
+            else
+            {
+                const auto damage = output.make_after_damage(record);
+                if(!damage.defeated) output.broadcast(damage);
+                else
+                {
+                    output.dispatch(damage, [&](auto& pending)
+                    {
+                        output.clear_defeated_attachments(damage);
+                        pending.record_history();
+                    }, [](givm::responder_collector<givm::after_damage>& collect)
+                    {
+                        REQUIRE(collect.event().hits.size() == 1);
+                        CHECK(collect.event().hits.front().defeated);
+                        CHECK_FALSE(collect.table()[collect.event().target].attachments().empty());
+                        collect.add_default();
+                    });
+                    output.check_active_characters();
+                }
+            }
+        }
+    };
+    const auto settlement = GENERATE_COPY(&givm::official_settlement, cleanup_first, collect_first);
     dying_log log{ .pause_defeat = true };
     const revival_attachment attachment{ &log };
     const auto observer = givm::test::with_passive_skill(dying_observer{ &log });
@@ -331,7 +360,7 @@ TEST_CASE("defeat can collect responders before or after cleanup and resume with
         .value = 1, .type = givm::damage_type::pyro } };
     const auto [library, ids] = givm::test::compile_definitions_with_program(
         { .mode = observed ? givm::compile_mode::observed : givm::compile_mode::normal,
-          .settlement = separate ? cleanup_first : givm::official_settlement },
+          .settlement = settlement },
         std::tuple{ givm::start_round{}, givm::settle{}, damages[0], givm::settle{},
             givm::deal_damage{ .target = { givm::relative_player::self, 0 }, .value = 1, .type = givm::damage_type::physical },
             givm::settle{}, givm::end_game{ givm::game_result::both_loss } }, std::tuple{},
@@ -375,7 +404,7 @@ TEST_CASE("defeat can collect responders before or after cleanup and resume with
         }
         REQUIRE(next == givm::execution_state::finished);
         CHECK(branch_table[victim.player_id()].state().active_character == givm::character_id{ victim.player_id(), 1 });
-        CHECK(log.status_hits == (separate ? std::vector{ victim, attacker } : std::vector{ attacker }));
+        CHECK(log.status_hits == (settlement == cleanup_first ? std::vector{ victim, attacker } : std::vector{ attacker }));
         log.status_hits.clear();
     };
     resume(executor, table);

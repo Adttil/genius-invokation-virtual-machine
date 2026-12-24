@@ -10,11 +10,11 @@
 | --- | --- |
 | `broadcast` | 普通全场广播 |
 | `single` | 指定实体的单播，包括通过 [`defer_routine`](../definition/commands/defer_routine.md) 登记的例程调用 |
-| `removal` | 先执行自身离场响应，再分发离场通知 |
+| `removal` | [原样转发](settlement_writer/forward.md)时先选定广播响应者，再执行自身离场或舍弃效果，最后更新历史并发送广播 |
 | `deferred_effect` | 已准备入口及输入的[延迟效果](../definition/commands/defer_effect.md) |
 | `selection` | 请求玩家[挑选](../definition/commands/select.md)，随后执行所选例程 |
 | `hand_entry` | [`hand_card_added`](../definition/events/hand_card_added.md) 或 [`card_drawn`](../definition/events/card_drawn.md) |
-| `damage` | 一次 [`damage_hit`](../definition/events/damage_hit.md)，需先构造伤害汇总 |
+| `damage` | 一次 [`damage_hit`](../definition/events/damage_hit.md)，可用于构造 [`after_damage`](settlement_writer/make_after_damage.md) 通知 |
 | `finish_skill` | 清除使用技能的一方仍为 `consumed` 的下落攻击状态 |
 | `finish_round` | 将双方的下落攻击状态清为 `none` |
 

@@ -30,6 +30,11 @@ namespace givm::detail
         bool check_active;
     };
 
+    inline auto& current_settlement(execution_context& context) noexcept
+    {
+        return get<0>(context.event_queue().top<settlement_progress, substack_t>());
+    }
+
     inline auto& current_domain(execution_context& context) noexcept
     {
         return get<0>(context.event_queue().top<event_domain, substack_t>());
@@ -44,7 +49,7 @@ namespace givm::detail
         std::size_t offset, bool pending_dying = false)
     {
         const auto frame = context.event_queue().top<event_domain, substack_t>();
-        get<1>(frame).push(raw_record{ &descriptor, offset, get<0>(frame).segment_count, true, pending_dying });
+        get<1>(frame).push(raw_record{ &descriptor, offset, get<0>(frame).segment_count, false, pending_dying });
     }
 
     template<class T>
@@ -86,7 +91,7 @@ namespace givm::detail
 
     inline void clear_current_domain(execution_context& context)
     {
-        context.event_queue().pop<substack_t>();
+        context.event_queue().pop<settlement_progress, substack_t>();
         end_response<true>(context);
         begin_response<true>(context);
     }

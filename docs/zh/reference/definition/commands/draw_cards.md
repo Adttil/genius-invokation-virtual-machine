@@ -70,7 +70,7 @@ struct draw_cards_error;
 
 按指定顺序依次加入手牌，保留未抽取牌的相对顺序。超过所属玩家的手牌上限时，仍建立手牌 ID 后立即标记无效，并保存 overflow 入手事实。这不属于舍弃，不触发舍弃效果或舍弃通知。
 
-本命令完成所有抽牌并登记入手记录，不自动分段或结算。段收尾保留 overflow 或仍在接收方手中的记录；结算点按保留顺序逐张处理 [`card_drawn`](../events/card_drawn.md)。每张牌的通知及其响应效果全部结束后，才开始下一张。
+本命令完成所有抽牌并登记入手记录，不自动分段或结算。默认规则在结算点依次为爆牌和段末仍在接收方手中的牌发送 [`card_drawn`](../events/card_drawn.md)。[`chronological_settlement`](../../executor/settlement_fn.md#内置函数) 也通知同段已转移或移除的牌。每张牌的通知及其响应效果全部结束后，才开始下一张。
 
 抽牌不额外广播 [`hand_card_added`](../events/hand_card_added.md)。响应任意方式加入手牌的定义，通过响应 `card_drawn` 参与同一次抽牌通知，与仅响应抽牌的定义按广播顺序共同结算。
 

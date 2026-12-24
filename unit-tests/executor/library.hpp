@@ -19,7 +19,9 @@ TEST_CASE("compile rejects invalid options before building a library", "[executo
     auto sources = givm_test::make_source_library();
     const auto result = givm::compile(sources, givm_test::basic_sources, std::tuple{}, std::tuple{},
         { .mode = static_cast<givm::compile_mode>(255),
-          .reaction_owner = static_cast<givm::reaction_ownership>(255), .settlement = nullptr });
+          .reaction_owner = static_cast<givm::reaction_ownership>(255), .settlement = nullptr,
+          .simultaneous_defeat = static_cast<givm::simultaneous_defeat_rule>(255),
+          .dying = static_cast<givm::dying_order>(255) });
     REQUIRE_FALSE(result);
     std::vector<reason> causes;
     for(const auto& error : result.error())
@@ -29,7 +31,8 @@ TEST_CASE("compile rejects invalid options before building a library", "[executo
         causes.push_back(std::get<givm::invalid_compile_option>(error.reason).cause);
         CHECK_FALSE(givm::error_string(error).empty());
     }
-    CHECK(causes == std::vector{ reason::invalid_mode, reason::invalid_reaction_owner, reason::null_settlement });
+    CHECK(causes == std::vector{ reason::invalid_mode, reason::invalid_reaction_owner, reason::null_settlement,
+        reason::invalid_simultaneous_defeat, reason::invalid_dying_order });
 }
 
 TEST_CASE("initialization and round programs accept tuple-like and range forms", "[executor][library]")

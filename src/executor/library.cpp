@@ -168,6 +168,7 @@ namespace givm
     definition_library::definition_library(
         const issued_id_map& id_map, const reaction_definition_names& basics, const compile_options& options)
     : program_(sizeof(detail::execute_fn), 0), settlement_{ options.settlement }, reaction_owner_{ options.reaction_owner },
+      simultaneous_defeat_{ options.simultaneous_defeat }, dying_{ options.dying },
       tag_names_(id_map.tag_names().begin(), id_map.tag_names().end()),
       public_tag_count_(id_map.public_tag_count()),
       default_reactions_{}
@@ -487,6 +488,11 @@ namespace givm
             errors.push_back({ { compile_stage::options }, invalid_compile_option{ reason::invalid_reaction_owner } });
         if(!options.settlement)
             errors.push_back({ { compile_stage::options }, invalid_compile_option{ reason::null_settlement } });
+        if(options.simultaneous_defeat != simultaneous_defeat_rule::both_loss
+            && options.simultaneous_defeat != simultaneous_defeat_rule::first_defeated_loses)
+            errors.push_back({ { compile_stage::options }, invalid_compile_option{ reason::invalid_simultaneous_defeat } });
+        if(options.dying != dying_order::first_hit && options.dying != dying_order::lethal_hit)
+            errors.push_back({ { compile_stage::options }, invalid_compile_option{ reason::invalid_dying_order } });
         for(auto& error : preparation_errors)
             std::visit([&](auto&& reason) { errors.push_back({ { compile_stage::source_selection }, std::move(reason) }); }, error);
         if(not errors.empty()) return result_type{ std::unexpected{ std::move(errors) } };

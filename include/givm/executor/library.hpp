@@ -178,6 +178,7 @@ namespace givm
     public:
         definition_library(const definition_library& other)
         : program_{ other.program_ }, settlement_{ other.settlement_ }, reaction_owner_{ other.reaction_owner_ },
+          simultaneous_defeat_{ other.simultaneous_defeat_ }, dying_{ other.dying_ },
 #ifndef NDEBUG
           input_markers_{ other.input_markers_ }, debug_effects_{ other.debug_effects_ }, debug_library_identity_{ other.debug_library_identity_ },
 #endif
@@ -212,6 +213,8 @@ namespace givm
 
         settlement_fn settlement() const noexcept { return settlement_; }
         reaction_ownership reaction_owner() const noexcept { return reaction_owner_; }
+        simultaneous_defeat_rule simultaneous_defeat() const noexcept { return simultaneous_defeat_; }
+        dying_order dying() const noexcept { return dying_; }
 
         template<definition_category T>
         std::size_t definition_count() const noexcept { return bucket_for<T>().data.size(); }
@@ -720,6 +723,8 @@ namespace givm
         detail::program_bytes program_;
         settlement_fn settlement_;
         reaction_ownership reaction_owner_;
+        simultaneous_defeat_rule simultaneous_defeat_;
+        dying_order dying_;
 #ifndef NDEBUG
         std::vector<detail::debug_input_requirement> input_markers_;
         std::vector<detail::debug_effect_info> debug_effects_;

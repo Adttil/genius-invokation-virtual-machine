@@ -11,7 +11,7 @@
 
 #include <givm/definition.hpp>
 #include <givm/executor/executor.hpp>
-#include <givm/executor/views/action_selection.hpp>
+#include <givm/executor/responder_collector.hpp>
 #include "event_queues.hpp"
 
 namespace givm::detail
@@ -21,105 +21,6 @@ namespace givm::detail
 
     template<class TEvent>
     inline constexpr std::size_t response_extent = response_instruction_count<TEvent> * sizeof(execute_fn);
-
-    // A response keeps the definition that subscribed, even if a nested effect replaces it.
-    template<class TEvent>
-    struct response_target
-    {
-        handler_id<TEvent> entity;
-        std::uint64_t definition_index;
-    };
-
-    template<class TEvent>
-    using broadcast_target = std::conditional_t<TEvent::category == event_category::preview,
-        handler_id<TEvent>, response_target<TEvent>>;
-
-    template<class TEvent, class TEntity>
-    void append_broadcast_target(
-        const definition_library& library, TEntity entity, std::vector<broadcast_target<TEvent>>& targets
-    )
-    {
-        if constexpr(requires { subscribed_events<TEntity::category>::template index_of<TEvent>(); })
-        {
-            if(not entity) return;
-            const auto definition = entity.definition_id();
-            if(not library[definition].template can_handle<TEvent, TEntity::category>()) return;
-            if constexpr(TEvent::category == event_category::preview)
-                targets.push_back(entity.id());
-            else
-                targets.push_back({ entity.id(), definition.value() });
-        }
-    }
-
-    template<class TEvent>
-    std::vector<broadcast_target<TEvent>> collect_all_broadcast_targets(
-        const definition_library& library, const unrestricted_table& table
-    )
-    {
-        std::vector<broadcast_target<TEvent>> targets;
-
-        const auto append_character = [&](auto character)
-        {
-            if(not character || not character.state().alive) return;
-            for(auto skill : character.skills())
-                append_broadcast_target<TEvent>(library, skill, targets);
-            for(auto attachment : character.attachments())
-                append_broadcast_target<TEvent>(library, attachment, targets);
-        };
-
-        // Each broadcast snapshots the acting player and relative character order here.
-        const auto active_player = table.state().active_player;
-        for(const auto player_id : { active_player, other_player(active_player) })
-        {
-            const auto player = table[player_id];
-            const auto characters = player.template characters<false>();
-            const auto active_character = player.state().active_character;
-            if(active_character) append_character(table[*active_character]);
-            for(auto combat_status : player.combat_statuses())
-            {
-                append_broadcast_target<TEvent>(library, combat_status, targets);
-            }
-            if(active_character)
-            {
-                auto index = table[*active_character].state().position;
-                for(std::size_t offset = 1; offset < characters.size(); ++offset)
-                {
-                    if(++index == characters.size()) index = 0;
-                    append_character(characters[index]);
-                }
-            }
-            else
-            {
-                for(auto character : characters) append_character(character);
-            }
-            for(auto summon : player.summons())
-            {
-                append_broadcast_target<TEvent>(library, summon, targets);
-            }
-            for(auto support : player.supports())
-            {
-                append_broadcast_target<TEvent>(library, support, targets);
-            }
-            for(auto card : player.hand_cards())
-            {
-                append_broadcast_target<TEvent>(library, card, targets);
-                for(auto status : card.statuses())
-                {
-                    append_broadcast_target<TEvent>(library, status, targets);
-                }
-            }
-            for(auto card : player.deck_cards())
-            {
-                append_broadcast_target<TEvent>(library, card, targets);
-                for(auto status : card.statuses())
-                {
-                    append_broadcast_target<TEvent>(library, status, targets);
-                }
-            }
-        }
-
-        return targets;
-    }
 
     struct broadcast_progress
     {
@@ -147,11 +48,6 @@ namespace givm::detail
         const auto targets = collect_all_broadcast_targets<TEvent>(library, table);
         prepare_broadcast<TEvent>(targets, event, table, stack, return_position);
     }
-
-    // Both damage notifications borrow the current executor's hit storage only while handling.
-    template<class TEvent>
-    using response_payload = std::conditional_t<std::same_as<TEvent, after_damage>
-        || std::same_as<TEvent, this_character_defeated>, damage_notice, TEvent>;
 
     template<class TEvent>
     decltype(auto) response_event(response_payload<TEvent>& value, const execution_context& context)

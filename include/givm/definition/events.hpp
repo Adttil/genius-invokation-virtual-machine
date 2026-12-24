@@ -1,6 +1,7 @@
 #ifndef GIVM_DEFINITION_EVENTS_HPP
 #define GIVM_DEFINITION_EVENTS_HPP
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -10,6 +11,7 @@
 #include <memory>
 
 #include "../table.hpp"
+#include "../utils/stack.hpp"
 #include "../enums/action_speed.hpp"
 #include "../enums/event_category.hpp"
 #include "../enums/damage_flags.hpp"
@@ -398,29 +400,62 @@ namespace givm
         bool defeated = false;
     };
 
-    namespace detail { struct damage_notice; }
+    namespace detail
+    {
+        struct damage_notice;
+
+        struct damage_total
+        {
+            std::size_t first;
+            std::size_t count = 1;
+            std::size_t offsets = 0;
+            std::uint32_t value = 0;
+            damage_type_mask type;
+            damage_flags flags;
+            elemental_reaction_mask reaction;
+
+            void add(const damage_hit& hit) noexcept
+            {
+                value += std::min(hit.value, std::numeric_limits<std::uint32_t>::max() - value);
+                type |= hit.type;
+                flags |= hit.flags;
+                if(hit.reaction) reaction |= hit.reaction.get().slot();
+            }
+        };
+    }
 
     class damage_hits_view
     {
         friend struct detail::damage_notice;
+        friend class settlement_writer;
 
-        const unsigned char* records_ = nullptr;
-        const std::size_t* offsets_ = nullptr;
-        std::size_t count_ = 0;
+        // A settlement callback may grow the record stack between uses of this view.
+        const frame_stack* records_ = nullptr;
+        std::size_t total_ = 0;
 
-        damage_hits_view(const unsigned char* records, const std::size_t* offsets, std::size_t count) noexcept
-        : records_{ records }, offsets_{ offsets }, count_{ count }
+        damage_hits_view(const frame_stack& records, std::size_t total) noexcept
+        : records_{ &records }, total_{ total }
         {}
+
+        const detail::damage_total& data() const noexcept
+        {
+            return *std::launder(reinterpret_cast<const detail::damage_total*>(records_->data() + total_));
+        }
+
+        std::size_t offsets() const noexcept
+        {
+            return data().count == 1 ? total_ + offsetof(detail::damage_total, first) : data().offsets;
+        }
 
     public:
         class iterator
         {
             friend class damage_hits_view;
 
-            const unsigned char* records_ = nullptr;
-            const std::size_t* offset_ = nullptr;
+            const frame_stack* records_ = nullptr;
+            std::size_t offset_ = 0;
 
-            iterator(const unsigned char* records, const std::size_t* offset) noexcept
+            iterator(const frame_stack* records, std::size_t offset) noexcept
             : records_{ records }, offset_{ offset }
             {}
 
@@ -433,22 +468,27 @@ namespace givm
 
             const damage_hit& operator*() const noexcept
             {
-                return *std::launder(reinterpret_cast<const damage_hit*>(records_ + *offset_));
+                const auto base = records_->data();
+                const auto offset = *std::launder(reinterpret_cast<const std::size_t*>(base + offset_));
+                return *std::launder(reinterpret_cast<const damage_hit*>(base + offset));
             }
 
             const damage_hit* operator->() const noexcept { return &**this; }
-            iterator& operator++() noexcept { ++offset_; return *this; }
+            iterator& operator++() noexcept { offset_ += sizeof(std::size_t); return *this; }
             iterator operator++(int) noexcept { auto old = *this; ++*this; return old; }
             friend bool operator==(iterator, iterator) noexcept = default;
         };
 
         damage_hits_view() noexcept = default;
-        std::size_t size() const noexcept { return count_; }
-        bool empty() const noexcept { return count_ == 0; }
-        const damage_hit& operator[](std::size_t index) const noexcept { return *iterator{ records_, offsets_ + index }; }
+        std::size_t size() const noexcept { return records_ ? data().count : 0; }
+        bool empty() const noexcept { return records_ == nullptr; }
+        const damage_hit& operator[](std::size_t index) const noexcept
+        {
+            return *iterator{ records_, offsets() + index * sizeof(std::size_t) };
+        }
         const damage_hit& front() const noexcept { return (*this)[0]; }
-        iterator begin() const noexcept { return { records_, offsets_ }; }
-        iterator end() const noexcept { return { records_, offsets_ + count_ }; }
+        iterator begin() const noexcept { return { records_, records_ ? offsets() : 0 }; }
+        iterator end() const noexcept { return { records_, records_ ? offsets() + data().count * sizeof(std::size_t) : 0 }; }
     };
 
     struct after_damage
@@ -463,6 +503,12 @@ namespace givm
         const bool defeated = false;
         const damage_flags first_flags{};
         const damage_hits_view hits{};
+
+        after_damage with_defeated(bool result) const noexcept
+        {
+            return { source, target, value, type, flags, reaction, result, first_flags, hits };
+        }
+
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(after_damage);
     };
 

@@ -32,12 +32,48 @@ namespace
     static_assert(!dice_recipient<givm::skill_view> && !record_recipient<givm::skill_view>);
     static_assert(!dice_recipient<givm::player_id>);
 
-    enum class scenario { multiple, checkpoints, nested_pause, root_inline, forbid_segment, forbid_settle, reuse, truncate };
+    enum class scenario { multiple, checkpoints, nested_pause, root_inline, forbid_segment, forbid_settle, reuse, truncate, dispatch };
+    struct dice_response
+    {
+        std::uint32_t amount;
+        givm::player_id responder;
+        std::uint32_t history;
+        bool operator==(const dice_response&) const = default;
+    };
+
     struct log_state
     {
         std::vector<std::uint32_t> responses;
         std::vector<std::uint32_t> energy;
         std::vector<std::uint32_t> at_response;
+        givm::history_value_key<std::uint32_t> dice_history;
+        std::vector<dice_response> dice_responses;
+    };
+
+    struct dice_history_source
+    {
+        static constexpr auto category = givm::definition_category::history_summary;
+        struct definition_type { givm::history_field_key<std::uint32_t> digits; };
+        std::string_view name() const { return "SettlementDiceHistory"; }
+        auto layout(const givm::definition_compile_context&) const
+        {
+            return givm::history_summary_layout{ givm::history_field<std::uint32_t>("digits") };
+        }
+        definition_type compile(givm::definition_compile_context& context) const
+        {
+            return { context.history_field<std::uint32_t>("digits") };
+        }
+        static void handle(const definition_type& data, givm::history_summary_state state,
+            const givm::history_summary_initialization&, const givm::table&, const givm::definition_library&)
+        {
+            state[data.digits] = 0;
+        }
+        static void handle(const definition_type& data, givm::history_summary_state state,
+            const givm::dice_added& event, const givm::table&, const givm::definition_library&)
+        {
+            auto& digits = state[data.digits];
+            digits = digits * 10 + event.dice.total();
+        }
     };
 
     struct skill_source
@@ -70,6 +106,9 @@ namespace
             immediate_effect immediate;
             switch(kind)
             {
+            case scenario::dispatch:
+                main = context.add_normal_effect(replace_cards{ .player = own.player_id() });
+                break;
             case scenario::checkpoints:
                 main = context.add_normal_effect(modify_energy{}, defer_effect{}, end_segment{}, modify_energy{},
                     settle{}, observe, modify_energy{}, defer_effect{ fixed_defer_invoke(leaf, modify_energy_input{ own_targets, 16 }) },
@@ -150,7 +189,14 @@ namespace
         static givm::normal_effect handle(const definition_type& data, givm::dice_added& event,
             givm::handle_context<givm::skill_view>& context, std::uint32_t = 0)
         {
-            if(event.player == own.player_id()) data.log->energy.push_back(context.table()[own].state().energy);
+            if(data.kind == scenario::dispatch)
+            {
+                data.log->dice_responses.push_back({ event.dice.total(), context.entity().id().player_id(),
+                    context.table()[data.log->dice_history] });
+                if(event.dice.total() == 2 && context.entity().id().player_id() == opponent.player_id())
+                    return context.invoke(data.main);
+            }
+            else if(event.player == own.player_id()) data.log->energy.push_back(context.table()[own].state().energy);
             return {};
         }
 
@@ -250,6 +296,73 @@ TEST_CASE("a custom settlement can emit on empty input, grow both stacks and dis
     CHECK(log.energy.front() == 0);
     CHECK(std::ranges::count(log.energy, 2u) == 128);
     CHECK(log.energy.back() == 3);
+}
+
+TEST_CASE("nested dispatch preserves responder order and history across a copied pause", "[settlement][history_summary][copy]")
+{
+    using namespace givm;
+    const auto arrange = [](settlement_view input, settlement_writer& output)
+    {
+        if(input.records().empty()) return;
+        const auto event = [](std::uint8_t amount)
+        {
+            dice_counts dice;
+            dice[elemental_dice::omni] = amount;
+            return dice_added{ own.player_id(), dice };
+        };
+        const auto none = [](responder_collector<dice_added>&) {};
+        output.dispatch(event(1), [&](auto& outer)
+        {
+            output.dispatch(event(2), [&](auto& inner)
+            {
+                output.record_history(event(3));
+                inner.record_history();
+            }, [](responder_collector<dice_added>& collect)
+            {
+                CHECK(collect.event().dice.total() == 2);
+                const auto skill = collect.table()[skill_id{ own, 0 }];
+                CHECK((collect.library()[skill.definition_id()].name() == "SettlementSkill"));
+                collect.add(skill_id{ opponent, 0 });
+                collect.add(skill);
+            });
+            output.broadcast(event(4), none);
+            output.send(skill_id{ own, 0 }, event(5));
+            outer.record_history();
+        }, [](responder_collector<dice_added>& collect) { collect.add_default(collect.event().player); });
+        output.dispatch(event(6), [](auto&) {}, [](responder_collector<dice_added>& collect) { collect.add_default(); });
+        output.dispatch(event(7), [](auto& pending) { pending.record_history(); }, none);
+        output.broadcast(event(8), [](responder_collector<dice_added>& collect) { collect.add_default(opponent.player_id()); });
+    };
+    log_state log;
+    const dice_history_source history;
+    const auto [library, ids] = givm::test::compile_definitions_with_program(
+        { .mode = compile_mode::normal, .settlement = arrange },
+        std::tuple{ set_energy{ .target = { relative_player::self, 0 }, .value = 1 }, settle{},
+            end_game{ game_result::both_loss } }, std::tuple{},
+        skill_source{ scenario::dispatch, &log }, character_source{}, history);
+    log.dice_history = library.history_field<std::uint32_t>(ids.get_id<definition_category::history_summary>(history.name()), "digits");
+    const auto id = ids.get_id<definition_category::character>("SettlementCharacter");
+    givm::table table{ { .self_player = own.player_id() }, { .active_character = own }, { .active_character = opponent } };
+    load_deck(table, library, { .characters = { id } }, { .characters = { id } });
+    givm::executor execution;
+    REQUIRE(execution.start(library, table).resume(library, table, givm_test::zero_random) == execution_state::card_selection0);
+    CHECK(log.dice_responses == std::vector<dice_response>{ { 2, opponent.player_id(), 32 } });
+    auto copy = execution;
+    auto copy_table = table;
+    const auto resume = [&](givm::executor& branch, givm::table& state)
+    {
+        log.dice_responses.clear();
+        CHECK(state[log.dice_history] == 32);
+        REQUIRE(branch.view_in<execution_state::card_selection0>().select(library, state, givm_test::zero_random, {})
+            == execution_state::finished);
+        CHECK(log.dice_responses == std::vector<dice_response>{
+            { 2, own.player_id(), 32 }, { 5, own.player_id(), 324 }, { 1, own.player_id(), 3241 },
+            { 6, own.player_id(), 3241 }, { 6, opponent.player_id(), 3241 },
+            { 8, opponent.player_id(), 324178 } });
+        CHECK(state[log.dice_history] == 324178);
+    };
+    resume(execution, table);
+    resume(copy, copy_table);
 }
 
 TEST_CASE("invalid damage summary scopes are diagnosed when compiling a settlement", "[settlement][compile]")

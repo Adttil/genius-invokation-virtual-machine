@@ -25,7 +25,7 @@
 
 例如，某张手牌在准备广播时使用定义 A，轮到它之前已[换成定义 B](commands/set_card_definition.md)。本次广播仍调用 A 的响应函数，包括按返回编号继续响应的各次调用。响应函数读取的是当前事件和牌桌，因此 `context.entity().definition_id()` 返回 B。此时发起的另一场广播也按 B 判断该牌能否响应。
 
-结算点处理通知时，先更新订阅本通知的[历史摘要](history_summary.md)，再调用普通响应。普通响应读取的摘要已包含当前通知的更新。
+内置整理函数安排广播时，先更新订阅本通知的[历史摘要](history_summary.md)，再调用普通响应。普通响应读取的摘要已包含当前通知的更新。自定义规则可通过 [`dispatch`](../executor/settlement_writer/dispatch.md) 选择响应者、调整摘要更新时间并在选定响应者后插入其他工作。
 
 具体命令也可以只通知单个实体，或采用其他范围。单实体响应通常在调用开始时确定定义，按返回编号继续响应时沿用该定义。[`this_skill_use`](events/this_skill_use.md) 沿用本次使用技能时确定的定义。订阅能力见 [`subscribed_events`](subscribed_events.md)；具有响应能力不表示一定会参与每次广播。
 

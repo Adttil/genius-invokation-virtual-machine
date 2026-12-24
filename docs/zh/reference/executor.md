@@ -53,7 +53,8 @@
 | --- | --- |
 | [`settlement_view`](executor/settlement_view.md) | 结算开始时可供整理的记录 |
 | [`settlement_record`](executor/settlement_record.md) | 一次命中、一次通知或一项待办工作 |
-| [`damage_summary`](executor/damage_summary.md) | 整理函数选定的一组命中的汇总 |
+| [`responder_collector`](executor/responder_collector.md) | 选定某次广播的响应者及先后顺序 |
+| [`pending_broadcast`](executor/pending_broadcast.md) | 在通知响应者前安排本次广播的历史更新 |
 | [`settlement_writer`](executor/settlement_writer.md) | 为本次结算安排后续工作 |
 
 ## 类型别名
@@ -61,6 +62,7 @@
 | | |
 | --- | --- |
 | [`settlement_fn`](executor/settlement_fn.md) | 选择事件的通知顺序和伤害汇总方式 |
+| [`collect_fn`](executor/collect_fn.md) | 在广播开始时决定响应者范围和顺序 |
 | [`compile_error_reason`](executor/compile_error_reason.md) | 全部具体编译错误的 variant |
 | [`definition_selection`](executor/definition_selection.md) | 按类别指定的定义名称集合 |
 | [`effect_input_error_reason`](executor/effect_input_error_reason.md) | 效果提交协议错误的 variant |
@@ -88,6 +90,8 @@
 | --- | --- |
 | [`settlement_record_kind`](executor/settlement_record_kind.md) | 结算记录类别 |
 | [`reaction_ownership`](executor/reaction_ownership.md) | 确定使用哪一方的反应定义 |
+| [`dying_order`](executor/dying_order.md) | 段收尾时多名角色的濒死广播顺序 |
+| [`simultaneous_defeat_rule`](executor/simultaneous_defeat_rule.md) | 同段双方全员被击倒时的胜负规则 |
 | [`compile_mode`](executor/compile_mode.md) | 编译时选择普通推进或额外观察 |
 | [`compile_stage`](executor/compile_stage.md) | 编译诊断的发生阶段 |
 | [`program_kind`](executor/program_kind.md) | 编译诊断中的程序类别 |

@@ -19,7 +19,9 @@ struct card_drawn;
 
 ## 注意
 
-入手时先取得手牌 ID，爆牌立即标记失效，`overflow` 保留该事实。段收尾时保留爆牌记录以及仍在接收方手牌中的记录，内置规则不会因后续通知中的转移或移除再次筛选。事件中的牌 ID 因此可能已经失效；读取前不能假定它仍在手牌中。
+入手时先取得手牌 ID。爆牌立即使此 ID 失效，`overflow` 记录入手时是否爆牌。另有[段末是否仍在手中](../../executor/settlement_record/in_hand_at_segment_end.md)的记录。
+
+[内置整理函数](../../executor/settlement_fn.md#内置函数)中，`official_settlement` 和 `unmerged_settlement` 通知爆牌和段末仍在接收方手中的牌。`chronological_settlement` 通知每次入手。段末之后的转移或移除不影响筛选结果。响应时请留意手牌 ID 可能已失效。
 
 抽牌也为爆牌保留本通知，不额外发送 [`hand_card_added`](hand_card_added.md)。需要响应任意方式加入手牌的定义，应同时响应这两种事件；由抽牌触发时只在本次 `card_drawn` 广播中响应一次。
 

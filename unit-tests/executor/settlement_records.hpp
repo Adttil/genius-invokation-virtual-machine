@@ -493,7 +493,7 @@ TEST_CASE("damage summaries retain the first recorded source for each target unt
                     {
                         return record.holds<damage_hit>() && record.get<damage_hit>().source.holds<skill_id>();
                     });
-                    output.broadcast(output.summarize_damage(hits));
+                    output.broadcast(output.make_after_damage(hits));
                 });
             REQUIRE(log.hits[0].size() == 2);
             CHECK(log.hits[0][0].value == 1);
@@ -517,6 +517,35 @@ TEST_CASE("damage summaries retain the first recorded source for each target unt
             REQUIRE(hits.size() == 2);
             CHECK_FALSE(hits[0].defeated);
             CHECK(hits[1].defeated);
+        }
+    }
+    SECTION("custom defeat attribution leaves the original hits intact")
+    {
+        const after_damage summary{ first_source, target(0), 4, damage_type::physical, {} };
+        check({ summary, summary.with_defeated(true) }, 4, [](settlement_view input, settlement_writer& output)
+        {
+            const auto records = input.records();
+            if(records.empty() || !records.front().holds<damage_hit>()) return official_settlement(input, output);
+            REQUIRE(records.size() == 2);
+            CHECK_FALSE(output.make_after_damage(records.front()).defeated);
+            CHECK(output.make_after_damage(records.back()).defeated);
+            const auto automatic = output.make_after_damage(records);
+            CHECK(automatic.defeated);
+            const auto shared = output.make_after_damage_without_defeat(records);
+            CHECK_FALSE(shared.defeated);
+            const auto lethal = shared.with_defeated(true);
+            CHECK_FALSE(shared.defeated);
+            output.send(skill_id{ source, 0 }, shared);
+            output.clear_defeated_attachments(lethal);
+            output.broadcast(lethal);
+            output.check_active_characters();
+        });
+        for(const auto& hits : log.hits)
+        {
+            REQUIRE(hits.size() == 2);
+            CHECK_FALSE(hits.front().defeated);
+            CHECK(hits.back().defeated);
+            CHECK(hits.back().source == later_source);
         }
     }
     SECTION("each segment orders both players' targets by first hit with defeated targets last")
@@ -798,9 +827,27 @@ TEST_CASE("revival bypasses healing modifiers and preserves the segment defeat f
     CHECK(table[player_id{ 1 }].state().active_character == target(0));
 }
 
-TEST_CASE("hand entry retention freezes at segment sealing under every notification order", "[settlement][hand]")
+TEST_CASE("hand entry notifications can include removed cards or filter by segment-end presence", "[settlement][hand]")
 {
-    const auto settlement = GENERATE(&official_settlement, &unmerged_settlement, &chronological_settlement);
+    constexpr settlement_fn present_only = [](settlement_view input, settlement_writer& output)
+    {
+        for(const auto record : input.records())
+        {
+            if(record.kind() == settlement_record_kind::hand_entry && !record.in_hand_at_segment_end()) continue;
+            if(record.holds<damage_hit>()) output.broadcast(output.make_after_damage(record));
+            else if(record.holds<hand_card_discarded>())
+            {
+                const auto event = record.get<hand_card_discarded>();
+                output.dispatch(event, [&](auto& pending)
+                {
+                    output.send_removed(event.card, this_hand_card_discard{});
+                    pending.record_history();
+                });
+            }
+            else output.forward(record);
+        }
+    };
+    const auto settlement = GENERATE_COPY(&official_settlement, &unmerged_settlement, &chronological_settlement, present_only);
     hand_log log;
     const auto observer = givm::test::with_passive_skill(hand_observer_source{ &log });
     const auto [library, ids] = givm::test::compile_definitions_with_program({ .mode = compile_mode::normal, .settlement = settlement },
@@ -812,13 +859,28 @@ TEST_CASE("hand entry retention freezes at segment sealing under every notificat
     executor_driver execution;
     execution.start(library, table);
     finish(execution, library, table);
-    CHECK(log.definitions == std::vector{ ids.get_id<givm::definition_category::card>("Retained"), ids.get_id<givm::definition_category::card>("Overflow") });
-    CHECK(log.overflow == std::vector<bool>{ false, true });
-    CHECK(log.valid == std::vector<bool>{ false, false });
+    const auto gate = ids.get_id<definition_category::card>("Gate");
+    const auto retained = ids.get_id<definition_category::card>("Retained");
+    const auto overflow = ids.get_id<definition_category::card>("Overflow");
     if(settlement == chronological_settlement)
-        CHECK(log.order == std::vector<char>{ 'G', 'D', 'D', 'X', 'A', 'O', 'H' });
+    {
+        CHECK(log.definitions == std::vector{ gate, retained, overflow });
+        CHECK(log.overflow == std::vector<bool>{ false, false, true });
+        CHECK(log.order == std::vector<char>{ 'A', 'G', 'D', 'D', 'X', 'A', 'O', 'H' });
+    }
+    else if(settlement == present_only)
+    {
+        CHECK(log.definitions == std::vector{ retained });
+        CHECK(log.overflow == std::vector<bool>{ false });
+        CHECK(log.order == std::vector<char>{ 'G', 'D', 'D', 'X', 'A', 'H' });
+    }
     else
+    {
+        CHECK(log.definitions == std::vector{ retained, overflow });
+        CHECK(log.overflow == std::vector<bool>{ false, true });
         CHECK(log.order == std::vector<char>{ 'G', 'D', 'D', 'H', 'A', 'O', 'X' });
+    }
+    CHECK(log.valid == std::vector<bool>(log.definitions.size(), false));
     CHECK(table[player_id{ 0 }].hand_card_count() == 0);
 }
 }

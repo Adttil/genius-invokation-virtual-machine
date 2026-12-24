@@ -25,7 +25,7 @@ namespace givm
 
     struct invalid_compile_option
     {
-        enum class reason { invalid_mode, invalid_reaction_owner, null_settlement };
+        enum class reason { invalid_mode, invalid_reaction_owner, null_settlement, invalid_simultaneous_defeat, invalid_dying_order };
         reason cause;
     };
 
@@ -121,6 +121,8 @@ namespace givm
         case reason::invalid_mode: return "mode must be normal or observed";
         case reason::invalid_reaction_owner: return "reaction_owner must be opponent_of_target or source";
         case reason::null_settlement: return "settlement must not be null";
+        case reason::invalid_simultaneous_defeat: return "simultaneous_defeat must be both_loss or first_defeated_loses";
+        case reason::invalid_dying_order: return "dying must be first_hit or lethal_hit";
         }
         return {};
     }

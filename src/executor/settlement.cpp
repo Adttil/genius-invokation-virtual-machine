@@ -3,10 +3,7 @@
 
 namespace givm::detail
 {
-    const record_execute_fn damage_dispatch::normal = settlement_driver::process_damage<true, false, false>;
-    const record_execute_fn damage_dispatch::defeated = settlement_driver::process_damage<true, false, true>;
-    const record_execute_fn damage_dispatch::cleanup = settlement_driver::process_damage<false, true, true>;
-    const record_execute_fn damage_dispatch::combined = settlement_driver::process_damage<true, true, true>;
+    const record_execute_fn cleanup_defeated = settlement_driver::process_cleanup;
 
     // Generate dispatch addresses once. Custom code can issue any supported notification
     // without including the executor implementation or repeating its subscriber list.
@@ -14,13 +11,24 @@ namespace givm::detail
     consteval notification_routes make_routes()
     {
         notification_routes routes{};
-        if constexpr(not std::same_as<TEvent, this_routine_call>)
+        if constexpr(broadcast_event<TEvent>)
+        {
             routes.broadcast = settlement_driver::process_event<TEvent>;
+            routes.custom_broadcast = settlement_driver::process_event<TEvent, true>;
+            routes.collect = settlement_driver::process_event<TEvent, false, true>;
+            routes.custom_collect = settlement_driver::process_event<TEvent, true, true>;
+            routes.dispatch = settlement_driver::dispatch<TEvent>;
+            routes.history = settlement_driver::record_history<TEvent>;
+        }
         entity_ids::each([&]<class TId>
         {
-            if constexpr(requires { subscribed_events<TId::category>::template index_of<TEvent>(); })
+            if constexpr(recipient_for<TId, TEvent>)
+            {
                 routes.single[static_cast<std::size_t>(TId::category)] =
                     settlement_driver::process_single_event<TEvent, TId>;
+                if constexpr(removal_event<TEvent>)
+                    routes.removed = settlement_driver::process_single_event<TEvent, TId, true>;
+            }
         });
         return routes;
     }
@@ -30,19 +38,23 @@ namespace givm::detail
 
     using kind = settlement_record_kind;
 
-    void notify_damage(settlement_writer& output, damage_summary summary, bool defeated)
+    void notify_damage(settlement_writer& output, const after_damage& event)
     {
-        if(defeated)
+        if(event.defeated)
         {
-            output.broadcast_with_defeat_cleanup(summary);
+            output.dispatch(event, [&](auto& pending)
+            {
+                output.clear_defeated_attachments(event);
+                pending.record_history();
+            });
             output.check_active_characters();
         }
-        else output.broadcast(summary);
+        else output.broadcast(event);
     }
 
     void notify_hit(settlement_writer& output, settlement_record record)
     {
-        notify_damage(output, output.summarize_damage(record), record.get<damage_hit>().defeated);
+        notify_damage(output, output.make_after_damage(record));
     }
 
     template<class Range>
@@ -52,7 +64,12 @@ namespace givm::detail
             if(record.kind() != kind::hand_entry && record.kind() != kind::damage)
                 output.forward(record);
         for(auto record : segment)
-            if(record.kind() == kind::hand_entry && record.retained()) output.forward(record);
+        {
+            if(record.kind() != kind::hand_entry) continue;
+            if(record.in_hand_at_segment_end() || (record.template holds<card_drawn>()
+                ? record.template get<card_drawn>().overflow : record.template get<hand_card_added>().overflow))
+                output.forward(record);
+        }
     }
 
     // The same slot array serves all segments. Each target's hits occupy a contiguous
@@ -139,7 +156,7 @@ namespace givm::detail
                 {
                     auto& group = slots[entry.ordered_target];
                     if(group.defeated != defeated) continue;
-                    notify_damage(output, damage_summary{ *group.summary }, defeated);
+                    notify_damage(output, damage_notice{ *group.summary, defeated }.event(output.records_));
                     if(scope == damage_summary_scope::segment) group.summary = {};
                     group.in_segment = false;
                 }
@@ -199,7 +216,7 @@ namespace givm
         for(auto record : input.records())
         {
             if(record.kind() == settlement_record_kind::damage) detail::notify_hit(output, record);
-            else if(record.retained()) output.forward(record);
+            else output.forward(record);
         }
     }
 }

@@ -40,6 +40,50 @@ namespace
         bool dead_at_continuation = false;
     };
 
+    struct rescue_source
+    {
+        static constexpr auto category = definition_category::character;
+        struct definition_type
+        {
+            std::vector<character_id>* dying;
+            std::vector<bool>* defeated;
+            immediate_effect rescue;
+        };
+        std::vector<character_id>* dying;
+        std::vector<bool>* defeated;
+        bool rescue;
+        std::string_view name() const { return "RescueObserver"; }
+        auto character_dependencies() const { return std::array{ std::string_view{ "Fragile" } }; }
+        definition_type compile(definition_compile_context& context) const
+        {
+            if(not rescue) return { dying, defeated, {} };
+            return { dying, defeated, context.add_immediate_effect(
+                heal{ .target = { relative_player::opponent, 0 }, .value = 1, .kind = healing_kind::prevent_defeat },
+                heal{ .target = { relative_player::opponent, 1 }, .value = 1, .kind = healing_kind::prevent_defeat },
+                enter_character{ player_id{ 1 }, context.resolve_id<definition_category::character>("Fragile") },
+                deal_damage{ .target = { relative_player::opponent, 0 }, .value = 1, .type = damage_type::physical },
+                deal_damage{ .target = { relative_player::opponent, 1 }, .value = 1, .type = damage_type::physical },
+                deal_damage{ .target = { relative_player::opponent, 4 }, .value = 2, .type = damage_type::physical }) };
+        }
+        static character_state query(const definition_type&, const character_initial_state&)
+        {
+            return { .max_health = 10, .health = 10 };
+        }
+        static immediate_effect handle(const definition_type& data, character_will_be_defeated& event,
+            handle_context<skill_view, event_category::immediate>& context, std::uint32_t = 0)
+        {
+            data.dying->push_back(event.target);
+            if(data.dying->size() == 1 && data.rescue) return context.invoke(data.rescue);
+            return {};
+        }
+        static normal_effect handle(const definition_type& data, after_damage& event,
+            handle_context<skill_view>&, std::uint32_t = 0)
+        {
+            data.defeated->push_back(event.defeated);
+            return {};
+        }
+    };
+
     struct observer_source
     {
         static constexpr auto category = givm::definition_category::character;
@@ -363,6 +407,43 @@ TEST_CASE("both defeated active choices are collected before switches and acting
         static_cast<int>(3 - first), static_cast<int>(5 - first) });
 }
 
+TEST_CASE("dying order follows first hits or the latest lethal hits including rescues during broadcast", "[settlement][dying]")
+{
+    const auto mode = GENERATE(compile_mode::normal, compile_mode::observed);
+    const auto order = GENERATE(dying_order::first_hit, dying_order::lethal_hit);
+    const bool rescue = GENERATE(false, true);
+    std::vector<character_id> dying;
+    std::vector<bool> defeated;
+    const auto observer = givm::test::with_passive_skill(rescue_source{ &dying, &defeated, rescue });
+    const givm::test::initialized_character_source fragile{ "Fragile", { .max_health = 10, .health = 2 } };
+    const auto [library, ids] = givm::test::compile_definitions_with_program(
+        { .mode = mode, .settlement = chronological_settlement, .dying = order }, std::tuple{
+            deal_damage{ .target = { relative_player::opponent, 0 }, .value = 1, .type = damage_type::physical },
+            deal_damage{ .target = { relative_player::opponent, 1 }, .value = 2, .type = damage_type::physical },
+            deal_damage{ .target = { relative_player::opponent, 0 }, .value = 1, .type = damage_type::physical },
+            deal_damage{ .target = { relative_player::opponent, 2 }, .value = 2, .type = damage_type::physical },
+            settle{}, end_game{ game_result::both_loss } }, std::tuple{}, observer, fragile);
+    const auto a = character(1, 0), b = character(1, 1), c = character(1, 2), entered = character(1, 4);
+    givm::table table{ { .self_player = player_id{ 0 } }, { .active_character = character(0, 0) }, { .active_character = a } };
+    const auto id = ids.get_id<definition_category::character>(fragile.name());
+    load_deck(table, library, { .characters = { ids.get_id<definition_category::character>(observer.name()) } },
+        { .characters = { id, id, id, id } });
+    executor_driver execution;
+    execution.start(library, table);
+    CHECK(finish(execution, library, table) == 1);
+    if(rescue)
+    {
+        // The first response saves both the current and a queued target, then hits both and a new character.
+        CHECK(dying == (order == dying_order::first_hit ? std::vector{ a, b, c, entered, a } : std::vector{ b, c, a, b, entered }));
+        CHECK(defeated == std::vector<bool>{ false, false, false, true, true, true, true });
+    }
+    else
+    {
+        CHECK(dying == (order == dying_order::first_hit ? std::vector{ a, b, c } : std::vector{ b, a, c }));
+        CHECK(defeated == std::vector<bool>{ false, true, true, true });
+    }
+}
+
 TEST_CASE("the entire segment resolves dying before a simultaneous team defeat ends the game", "[settlement][dying][both-loss]")
 {
     const auto mode = GENERATE(compile_mode::normal, compile_mode::observed);
@@ -381,6 +462,34 @@ TEST_CASE("the entire segment resolves dying before a simultaneous team defeat e
     CHECK(execution.view_in<execution_state::finished>().result() == game_result::both_loss);
     CHECK_FALSE(table[character(0, 0)].state().alive);
     CHECK_FALSE(table[character(1, 0)].state().alive);
+}
+
+TEST_CASE("simultaneous defeat compares each team's last fatal hit independently of dying order", "[settlement][dying][both-loss]")
+{
+    const auto mode = GENERATE(compile_mode::normal, compile_mode::observed);
+    const auto order = GENERATE(dying_order::first_hit, dying_order::lethal_hit);
+    const auto self = GENERATE(0u, 1u);
+    const givm::test::initialized_character_source fragile{ "Fragile", { .max_health = 10, .health = 2 } };
+    const auto [library, ids] = givm::test::compile_definitions_with_program(
+        { .mode = mode, .simultaneous_defeat = simultaneous_defeat_rule::first_defeated_loses, .dying = order }, std::tuple{
+            deal_damage{ .target = { relative_player::self, 0 }, .value = 1, .type = damage_type::physical },
+            deal_damage{ .target = { relative_player::self, 1 }, .value = 2, .type = damage_type::physical },
+            deal_damage{ .target = { relative_player::opponent, 1 }, .value = 2, .type = damage_type::physical },
+            deal_damage{ .target = { relative_player::opponent, 0 }, .value = 2, .type = damage_type::physical },
+            deal_damage{ .target = { relative_player::self, 0 }, .value = 1, .type = damage_type::physical },
+            end_segment{}, end_game{ game_result::both_loss } }, std::tuple{}, fragile);
+    const auto copy = library;
+    CHECK(copy.dying() == order);
+    CHECK(copy.simultaneous_defeat() == simultaneous_defeat_rule::first_defeated_loses);
+    givm::table table{ { .self_player = player_id{ self } }, { .active_character = character(0, 0) },
+        { .active_character = character(1, 0) } };
+    const auto id = ids.get_id<definition_category::character>(fragile.name());
+    load_deck(table, copy, { .characters = { id, id } }, { .characters = { id, id } });
+    executor_driver execution;
+    execution.start(copy, table);
+    CHECK(finish(execution, copy, table) == 0);
+    CHECK(execution.view_in<execution_state::finished>().result() ==
+        (self == 0 ? game_result::player_0_win : game_result::player_1_win));
 }
 
 TEST_CASE("segment boundaries keep dead active positions until an explicit settlement completes", "[settlement][damage-target][checkpoint]")

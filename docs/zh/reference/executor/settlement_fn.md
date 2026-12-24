@@ -18,15 +18,17 @@ void chronological_settlement(settlement_view input, settlement_writer& output);
 
 | 函数 | 每段处理顺序 | 伤害通知 |
 | --- | --- | --- |
-| `official_settlement`（默认） | 普通记录、保留的入手、未击倒目标、击倒目标 | 每段对每个受伤目标各一次，同组按本段首次受伤顺序 |
+| `official_settlement`（默认） | 普通记录、保留的入手、未击倒目标、击倒目标 | 每段对每个受伤目标各一次，同组按本段首次命中顺序 |
 | `unmerged_settlement` | 普通记录、保留的入手、伤害 | 按登记顺序逐击通知，击倒不后置 |
-| `chronological_settlement` | 普通记录、保留的入手和伤害按原登记顺序处理 | 每次命中各通知一次 |
+| `chronological_settlement` | 所有记录按登记顺序处理，通知每次入手 | 每次命中各通知一次 |
 
-普通记录包括广播、单播、离场、挑选与延迟调用等。在前两种规则中，普通记录之间和入手记录之间分别保持登记顺序。三种规则都先完成当前响应产生的独立结算，再继续下一项。按登记顺序处理也只改变后续工作的顺序，响应读取的仍是通知时的牌桌。
+普通记录包括广播、单播、离场、挑选与延迟调用等。在前两种规则中，普通记录之间和入手记录之间分别保持登记顺序。三种规则都先完成当前响应产生的独立结算，再继续下一项。即使按登记顺序处理，响应读取的仍是通知时的牌桌。
 
-例如同一段先对甲造成伤害，接着抽牌，再治疗乙，最后又对甲造成伤害。默认依次通知治疗、抽牌、甲的合并伤害。第二种规则依次通知治疗、抽牌、甲的第一击、甲的第二击。第三种则依次通知甲的第一击、抽牌、治疗、甲的第二击。
+例如同一段先对甲造成伤害，接着抽牌，再治疗乙，最后又对甲造成伤害。假设没有其他通知，抽到的牌留在手中。默认依次通知治疗、抽牌、甲的合并伤害。第二种规则依次通知治疗、抽牌、甲的第一击、甲的第二击。第三种则依次通知甲的第一击、抽牌、治疗、甲的第二击。
 
-`official_settlement` 按当前 [`settle`](../definition/commands/settle.md) 选择的范围合并对同一目标的命中。另两种内置函数忽略汇总范围。三者都使用段收尾确认的入手保留结果和击倒结果。详见 [`after_damage`](../definition/events/after_damage.md)。
+`official_settlement` 按当前 [`settle`](../definition/commands/settle.md) 选择的范围合并对同一目标的命中。另两种内置函数忽略汇总范围。三者都使用段收尾确认的击倒结果。详见 [`after_damage`](../definition/events/after_damage.md)。
+
+入手包括[抽牌](../definition/events/card_drawn.md)和[其他入手](../definition/events/hand_card_added.md)。前两种规则通知爆牌和[段末仍在手中](settlement_record/in_hand_at_segment_end.md)的牌。若抽到一张牌后在同段舍弃，只有 `chronological_settlement` 会发送抽牌通知。若到下一段才舍弃，即使两段共用结算点，三种规则都会发送抽牌通知。
 
 ## 自定义整理
 
@@ -36,7 +38,7 @@ void chronological_settlement(settlement_view input, settlement_writer& output);
 
 ## 示例
 
-以下规则按登记顺序逐击通知，并且让清理附属时新产生的实体也能响应这次伤害。若希望保持清理前的候选名单，可在击倒分支改用 [`broadcast_with_defeat_cleanup`](settlement_writer/broadcast_with_defeat_cleanup.md)，省去单独的清理和广播。示例的根流程故意连续结算两次，以展示空输入时的行为。
+以下规则按登记顺序逐击通知。伤害先通知受伤方，再通知另一方。对击倒的目标，先选定响应者，再清理附属、更新历史，最后通知原先选中的实体。其他记录一律转发，包括同段移除的手牌。根流程连续结算两次，展示空输入时整理函数也会被调用。
 
 ```cpp
 #include <cstdint>
@@ -44,28 +46,35 @@ void chronological_settlement(settlement_view input, settlement_writer& output);
 #include <tuple>
 #include <givm/givm.hpp>
 
+void target_side_first(givm::responder_collector<givm::after_damage>& responders)
+{
+    auto player = responders.event().target.player_id();
+    responders.add_default(player);
+    responders.add_default(givm::other_player(player));
+}
+
 void resolve(givm::settlement_view input, givm::settlement_writer& output)
 {
-    using kind = givm::settlement_record_kind;
-    bool check_active = false;
     std::println("进入结算");
     for (auto record : input.records())
     {
-        if (record.kind() == kind::damage)
+        if (record.kind() != givm::settlement_record_kind::damage)
         {
-            auto summary = output.summarize_damage(record);
-            bool defeated = record.get<givm::damage_hit>().defeated;
-            if (defeated)
-            {
-                output.clear_defeated_attachments(summary);
-                check_active = true;
-            }
-            output.broadcast(summary, defeated);
-        }
-        else if (record.kind() != kind::hand_entry || record.retained())
             output.forward(record);
+            continue;
+        }
+        auto event = output.make_after_damage(record);
+        if (event.defeated)
+        {
+            output.dispatch(event, [&](auto& pending) {
+                output.clear_defeated_attachments(event);
+                pending.record_history();
+            }, target_side_first);
+            output.check_active_characters();
+        }
+        else
+            output.broadcast(event, target_side_first);
     }
-    if (check_active) output.check_active_characters();
 }
 
 int main()

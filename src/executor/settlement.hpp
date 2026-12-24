@@ -88,10 +88,7 @@ namespace givm::detail
             execute_fn next, execution_position response_position)
         {
             context.stack().push(notification_continuation{ next, context.position() });
-            if constexpr(std::same_as<TEvent, this_character_defeated>)
-                context.stack().push(single_response_progress<TId>{ handler, table[handler].definition_id(), 0, true }, event,
-                    response_return{ table.state().self_player, response_position - sizeof(execute_fn) });
-            else prepare_single_response(event, handler, table, context,
+            prepare_single_response(event, handler, table, context,
                 response_position - sizeof(execute_fn), AllowRemoved);
             return resume(library, table, context, random);
         }
@@ -150,7 +147,6 @@ namespace givm::detail
         character_id ordered_target;
         optional_index lethal_hit;
         bool seen = false;
-        bool pending = false;
     };
 
     struct segment_seal_progress
@@ -160,7 +156,8 @@ namespace givm::detail
         std::size_t scanned;
         std::size_t count = 0;
         std::size_t cursor = 0;
-        bool defeated = false;
+        optional_index current_hit;
+        optional_index last_defeat;
     };
 
     struct defeated_attachment_progress
@@ -187,14 +184,13 @@ namespace givm::detail
         {
             for(;;)
             {
-                auto& progress = get<0>(context.stack().top<settlement_progress>());
+                auto& progress = current_settlement(context);
                 const auto end = records_end(context.event_queue());
                 if(progress.cursor == end)
                 {
                     const auto resume = progress.resume;
                     const auto check_active = progress.check_active;
                     clear_current_domain(context);
-                    context.stack().pop<settlement_progress>();
                     if(not check_active) return context.jump(resume);
                     for(std::uint8_t index = 0; index != 2; ++index)
                     {
@@ -219,29 +215,59 @@ namespace givm::detail
             }
         }
 
-        template<class TEvent>
+        template<class TEvent, bool Custom = false, bool Split = false>
         static std::optional<execution_state> process_event(const definition_library& library, unrestricted_table& table,
             execution_context& context, random_fn& random)
         {
-            const auto progress = get<0>(context.stack().top<settlement_progress>());
-            const auto event = read_record<TEvent>(context, progress.current);
-            const auto targets = collect_all_broadcast_targets<TEvent>(library, table);
-            if(targets.empty())
+            const auto offset = current_settlement(context).current;
+            auto payload = read_record<response_payload<TEvent>>(context, offset);
+            auto&& event = response_event<TEvent>(payload, context);
+            std::vector<broadcast_target<TEvent>> targets;
+            if constexpr(Custom)
+            {
+                responder_collector<TEvent> collector{ library, std::as_const(table), event, targets };
+                record_at<custom_notification<TEvent>>(context.event_records(), offset).collect(collector);
+            }
+            else append_default_targets<TEvent>(library, std::as_const(table), targets);
+
+            if constexpr(not Split)
             {
                 library.record_history(event, table);
-                return std::nullopt;
+                if(targets.empty()) return std::nullopt;
             }
-            return queued_broadcast<TEvent>::start(library, table, context, random, event, targets,
-                continue_records, context.position() + sizeof(execute_fn));
+
+            // A split notification keeps this frame under all intervening work. The
+            // queue owns the cursor, so nested dispatches need no stack search.
+            context.stack().push(notification_continuation{ continue_records, context.position() });
+            context.stack().push(dynamic_array<broadcast_target<TEvent>>(targets), broadcast_progress{}, payload,
+                response_return{ table.state().self_player, context.position() });
+            if constexpr(Split) return std::nullopt;
+            else return queued_broadcast<TEvent>::resume(library, table, context, random);
         }
 
-        template<class TEvent, class TId>
+        template<class TEvent>
+        static std::optional<execution_state> dispatch(const definition_library& library, unrestricted_table& table,
+            execution_context& context, random_fn& random)
+        {
+            return queued_broadcast<TEvent>::resume(library, table, context, random);
+        }
+
+        template<class TEvent>
+        static std::optional<execution_state> record_history(const definition_library& library, unrestricted_table& table,
+            execution_context& context, random_fn&)
+        {
+            auto payload = read_record<response_payload<TEvent>>(context, current_settlement(context).current);
+            library.record_history(response_event<TEvent>(payload, context), table);
+            return std::nullopt;
+        }
+
+        template<class TEvent, class TId, bool AllowRemoved = false>
         static std::optional<execution_state> process_single_event(const definition_library& library,
             unrestricted_table& table, execution_context& context, random_fn& random)
         {
-            const auto progress = get<0>(context.stack().top<settlement_progress>());
-            const auto record = read_record<directed_event<TEvent, TId>>(context, progress.current);
-            return queued_single_response<TEvent, TId, false>::start(library, table, context, random,
+            const auto offset = current_settlement(context).current;
+            const auto record = read_record<directed_event<response_payload<TEvent>, TId>>(context, offset);
+            return queued_single_response<TEvent, TId, AllowRemoved>::start(library, table, context, random,
                 record.event, record.entity, continue_records, context.position() + sizeof(execute_fn));
         }
 
@@ -249,7 +275,7 @@ namespace givm::detail
         static std::optional<execution_state> process_removal(const definition_library& library, unrestricted_table& table,
             execution_context& context, random_fn& random)
         {
-            const auto progress = get<0>(context.stack().top<settlement_progress>());
+            const auto progress = current_settlement(context);
             const auto record = read_record<directed_event<TEvent, TId>>(context, progress.current);
             return queued_removal<TSelfEvent, TEvent, TId>::start(library, table, context, random,
                 record.entity, record.event, continue_records, context.position() + sizeof(execute_fn));
@@ -258,7 +284,7 @@ namespace givm::detail
         static std::optional<execution_state> process_deferred(const definition_library&, unrestricted_table& table,
             execution_context& context, random_fn&)
         {
-            const auto progress = get<0>(context.stack().top<settlement_progress>());
+            const auto progress = current_settlement(context);
             const auto record = read_record<deferred_record>(context, progress.current);
             context.stack().push(notification_continuation{ continue_records, context.position() },
                 queued_response_completion{ complete_deferred },
@@ -297,10 +323,10 @@ namespace givm::detail
                 {
                     auto& item = record_at<raw_record>(queue, offset);
                     if(item.descriptor->kind != settlement_record_kind::hand_entry) continue;
-                    const auto retain = [&](const auto& entry) { return entry.overflow || static_cast<bool>(table[entry.card]); };
-                    item.retained = item.descriptor->type == &record_type<hand_card_added>
-                        ? retain(read_record<hand_card_added>(context, item.offset))
-                        : retain(read_record<card_drawn>(context, item.offset));
+                    const auto card = item.descriptor->type == &record_type<hand_card_added>
+                        ? read_record<hand_card_added>(context, item.offset).card
+                        : read_record<card_drawn>(context, item.offset).card;
+                    item.in_hand_at_segment_end = static_cast<bool>(table[card]);
                 }
                 domain.segment_begin = end - begin;
                 ++domain.segment_count;
@@ -311,6 +337,7 @@ namespace givm::detail
 
         // Only lethal segments need a target index. Immediate dying responses can append
         // more hits, including hits on characters that entered during that response.
+        template<dying_order Order>
         static auto scan_hits(execution_context& context)
         {
             const auto frame = context.stack().top<segment_seal_progress, substack_t>();
@@ -327,76 +354,99 @@ namespace givm::detail
             for(; progress.scanned != records_end(queue); progress.scanned += sizeof(raw_record))
             {
                 const auto& item = record_at<raw_record>(queue, progress.scanned);
-                if(item.descriptor->kind != settlement_record_kind::damage) continue;
+                if constexpr(Order == dying_order::first_hit)
+                {
+                    if(item.descriptor->kind != settlement_record_kind::damage) continue;
+                }
+                else if(not item.pending_dying) continue;
                 const auto id = read_record<damage_hit>(context, item.offset).target;
                 auto& target = slot(damage_index(id));
-                if(not target.seen)
+                if constexpr(Order == dying_order::first_hit)
                 {
-                    target.seen = true;
-                    slot(progress.count++).ordered_target = id;
+                    if(not target.seen)
+                    {
+                        target.seen = true;
+                        slot(progress.count++).ordered_target = id;
+                    }
                 }
-                if(item.pending_dying)
-                {
-                    target.lethal_hit = item.offset;
-                    target.pending = true;
-                }
+                if(item.pending_dying) target.lethal_hit = item.offset;
             }
             return slot;
         }
 
-        static execution_state finish_dying(const definition_library& library, unrestricted_table& table,
-            execution_context& context, random_fn& random)
+        static void finish_dying(unrestricted_table& table, execution_context& context,
+            segment_seal_progress& progress, const auto& slot)
         {
-            const auto slot = scan_hits(context);
-            auto& progress = get<0>(context.stack().top<segment_seal_progress, substack_t>());
-            const auto id = slot(progress.cursor - 1).ordered_target;
-            const auto target = table[id];
+            auto& hit = record_at<damage_hit>(context.event_records(), *progress.current_hit);
+            // A rescue followed by another lethal hit requires a fresh notification.
+            if(slot(damage_index(hit.target)).lethal_hit) return;
+            const auto target = table[hit.target];
             if(target && target.state().alive && target.state().health == 0)
             {
                 auto& state = target.state();
                 state.alive = false;
                 state.energy = 0;
                 state.aura = element_aura::none;
-                const auto offset = *slot(damage_index(id)).lethal_hit;
-                record_at<damage_hit>(context.event_records(), offset).defeated = true;
-                progress.defeated = true;
+                hit.defeated = true;
+                if(not progress.last_defeat || *progress.last_defeat < *progress.current_hit)
+                    progress.last_defeat = progress.current_hit;
             }
-            return continue_seal(library, table, context, random);
         }
 
+        template<dying_order Order>
         static execution_state continue_seal(const definition_library& library, unrestricted_table& table,
             execution_context& context, random_fn& random)
         {
-            const auto slot = scan_hits(context);
+            const auto slot = scan_hits<Order>(context);
             auto& progress = get<0>(context.stack().top<segment_seal_progress, substack_t>());
+            if(progress.current_hit) finish_dying(table, context, progress, slot);
             for(;;)
             {
-                while(progress.cursor != progress.count)
+                character_id id;
+                if constexpr(Order == dying_order::first_hit)
                 {
-                    const auto id = slot(progress.cursor++).ordered_target;
-                    auto& target_slot = slot(damage_index(id));
-                    if(not target_slot.pending) continue;
-                    target_slot.pending = false;
-                    const auto target = table[id];
-                    if(not target || not target.state().alive || target.state().health != 0) continue;
-                    const auto event = character_will_be_defeated{ id };
-                    const auto targets = collect_all_broadcast_targets<character_will_be_defeated>(library, table);
-                    return queued_broadcast<character_will_be_defeated>::start(library, table, context, random,
-                        event, targets, finish_dying, progress.response_completion);
+                    if(progress.cursor == progress.count)
+                    {
+                        for(std::size_t i = 0; i != progress.count; ++i)
+                            if(slot(damage_index(slot(i).ordered_target)).lethal_hit) { progress.cursor = i; break; }
+                        if(progress.cursor == progress.count) break;
+                    }
+                    id = slot(progress.cursor++).ordered_target;
+                    if(not slot(damage_index(id)).lethal_hit) continue;
                 }
-                for(std::size_t i = 0; i != progress.count; ++i)
-                    if(slot(damage_index(slot(i).ordered_target)).pending) { progress.cursor = i; break; }
-                if(progress.cursor == progress.count) break;
+                else
+                {
+                    if(progress.cursor == progress.scanned) break;
+                    const auto& item = record_at<raw_record>(context.event_queue(), progress.cursor);
+                    progress.cursor += sizeof(raw_record);
+                    if(not item.pending_dying) continue;
+                    id = read_record<damage_hit>(context, item.offset).target;
+                    if(slot(damage_index(id)).lethal_hit != item.offset) continue;
+                }
+                progress.current_hit = std::exchange(slot(damage_index(id)).lethal_hit, {});
+                const auto target = table[id];
+                if(not target || not target.state().alive || target.state().health != 0) continue;
+                const auto event = character_will_be_defeated{ id };
+                const auto targets = collect_all_broadcast_targets<character_will_be_defeated>(library, table);
+                return queued_broadcast<character_will_be_defeated>::start(library, table, context, random,
+                    event, targets, continue_seal<Order>, progress.response_completion);
             }
             const auto resume = progress.resume;
-            const auto defeated = progress.defeated;
+            const auto last_defeat = progress.last_defeat;
             context.stack().pop<segment_seal_progress, substack_t>();
-            if(defeated)
+            if(last_defeat)
             {
                 const auto player0 = all_defeated(table, player_id{ 0 });
                 const auto player1 = all_defeated(table, player_id{ 1 });
-                if(player0 || player1) return context.end_game(table, player0 && player1 ? game_result::both_loss
-                    : player0 ? game_result::player_1_win : game_result::player_0_win);
+                if(player0 && player1)
+                {
+                    if(library.simultaneous_defeat() == simultaneous_defeat_rule::both_loss)
+                        return context.end_game(table, game_result::both_loss);
+                    // Record offsets follow hit order even when notifications run in a different order.
+                    const auto last = read_record<damage_hit>(context, *last_defeat).target.player_id();
+                    return context.end_game(table, last == player_id{ 0 } ? game_result::player_0_win : game_result::player_1_win);
+                }
+                if(player0 || player1) return context.end_game(table, player0 ? game_result::player_1_win : game_result::player_0_win);
             }
             return finish_segment(table, context, resume);
         }
@@ -406,15 +456,22 @@ namespace givm::detail
         {
             const auto& domain = current_domain(context);
             if(not domain.pending_dying) return finish_segment(table, context, resume);
-            context.stack().push(segment_seal_progress{ resume, completion,
-                raw_begin(context.event_queue()) + domain.segment_begin }, substack());
-            return continue_seal(library, table, context, random);
+            const auto begin = raw_begin(context.event_queue()) + domain.segment_begin;
+            segment_seal_progress progress{ resume, completion, begin };
+            if(library.dying() == dying_order::lethal_hit)
+            {
+                progress.cursor = begin;
+                context.stack().push(progress, substack());
+                return continue_seal<dying_order::lethal_hit>(library, table, context, random);
+            }
+            context.stack().push(progress, substack());
+            return continue_seal<dying_order::first_hit>(library, table, context, random);
         }
 
         static std::optional<execution_state> finish_skill(const definition_library&, unrestricted_table& table,
             execution_context& context, random_fn&)
         {
-            const auto offset = get<0>(context.stack().top<settlement_progress>()).current;
+            const auto offset = current_settlement(context).current;
             const auto player = read_record<skill_used>(context, offset).skill.character_id().player_id();
             auto& status = table[player].state().plunging;
             if(status == plunging_status::consumed) status = plunging_status::none;
@@ -429,35 +486,15 @@ namespace givm::detail
             return std::nullopt;
         }
 
-        template<bool Broadcast, bool Cleanup, bool Defeated>
-        static std::optional<execution_state> process_damage(const definition_library& library, unrestricted_table& table,
+        static std::optional<execution_state> process_cleanup(const definition_library& library, unrestricted_table& table,
             execution_context& context, random_fn& random)
         {
-            const damage_notice notice{ get<0>(context.stack().top<settlement_progress>()).current, Defeated };
-            if constexpr(Broadcast)
-            {
-                const auto targets = collect_all_broadcast_targets<after_damage>(library, table);
-                if constexpr(not Cleanup)
-                {
-                    library.record_history(notice.event(context.event_records()), table);
-                    if(targets.empty()) return std::nullopt;
-                }
-                context.stack().push(notification_continuation{ continue_records, context.position() });
-                context.stack().push(dynamic_array<broadcast_target<after_damage>>(targets), broadcast_progress{}, notice,
-                    response_return{ table.state().self_player, context.position() });
-            }
-            if constexpr(Cleanup)
-            {
-                if constexpr(not Broadcast)
-                    context.stack().push(notification_continuation{ continue_records, context.position() });
-                const auto target = notice.event(context.event_records()).target;
-                context.stack().push(defeated_attachment_progress{ target, notice });
-                return clear_defeated_attachments<Broadcast>(library, table, context, random);
-            }
-            else return queued_broadcast<after_damage>::resume(library, table, context, random);
+            const damage_notice notice{ current_settlement(context).current, true };
+            context.stack().push(notification_continuation{ continue_records, context.position() });
+            context.stack().push(defeated_attachment_progress{ notice.event(context.event_records()).target, notice });
+            return clear_defeated_attachments(library, table, context, random);
         }
 
-        template<bool Broadcast>
         static execution_state clear_defeated_attachments(const definition_library& library, unrestricted_table& table,
             execution_context& context, random_fn& random)
         {
@@ -473,18 +510,15 @@ namespace givm::detail
                 const auto position = context.position() + sizeof(execute_fn);
                 if(not library[attachment.definition_id()].can_handle<this_character_defeated, entity_category::attachment>())
                     return removal::start(library, table, context, random, id, attachment_removed{ id },
-                        clear_defeated_attachments<Broadcast>, position);
+                        clear_defeated_attachments, position);
 
                 const auto notice = progress.damage;
-                removal::prepare(library, table, context, id, attachment_removed{ id }, clear_defeated_attachments<Broadcast>, position);
+                removal::prepare(library, table, context, id, attachment_removed{ id }, clear_defeated_attachments, position);
                 return queued_single_response<this_character_defeated, attachment_id>::start(library, table, context,
                     random, notice, id, queued_single_response<this_attachment_remove, attachment_id>::resume, position);
             }
-            const auto notice = progress.damage;
             context.stack().pop<defeated_attachment_progress>();
-            if constexpr(not Broadcast) return context.jump(get<0>(context.stack().top<notification_continuation>()).resume);
-            library.record_history(notice.event(context.event_records()), table);
-            return queued_broadcast<after_damage>::resume(library, table, context, random);
+            return context.jump(get<0>(context.stack().top<notification_continuation>()).resume);
         }
 
         static execution_state start_records(execution_context& context, execution_position resume,
@@ -497,8 +531,8 @@ namespace givm::detail
                 clear_current_domain(context);
                 return context.jump(resume);
             }
-            context.stack().push(settlement_progress{ records_end(queue) - size, 0, resume, check_active },
-                notification_continuation{ continue_records, loop });
+            current_settlement(context) = { records_end(queue) - size, 0, resume, check_active };
+            context.stack().push(notification_continuation{ continue_records, loop });
             return context.jump(loop);
         }
 
@@ -521,7 +555,7 @@ namespace givm::detail
                 begin, count, current_domain(context).segment_count, current_domain(context).damage_slots, Scope };
             // Output has its own substack. The frozen input remains accessible by offset
             // even when a custom arranger emits more work than the original record count.
-            queue.push(substack());
+            queue.push(settlement_progress{}, substack());
             settlement_writer output{ storage, queue, context.stack() };
             library.settlement()(input, output);
             return start_records(context, context.position() + 5 * sizeof(execute_fn),
@@ -561,7 +595,7 @@ namespace givm::detail
                 const auto previous = state.active_character;
                 state.active_character = selected;
                 state.plunging = plunging_status::eligible;
-                context.event_queue().push(substack());
+                context.event_queue().push(settlement_progress{}, substack());
                 settlement_writer output{ context.event_records(), context.event_queue(), context.stack() };
                 output.broadcast(active_character_changed{ selected, previous });
                 return start_records(context, context.position(), progress.loop, false);

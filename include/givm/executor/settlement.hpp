@@ -1,11 +1,9 @@
 #ifndef GIVM_EXECUTOR_SETTLEMENT_HPP
 #define GIVM_EXECUTOR_SETTLEMENT_HPP
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <optional>
 #include <ranges>
 #include <stdexcept>
@@ -14,6 +12,7 @@
 #include "../utils/stack.hpp"
 #include "compile_options.hpp"
 #include "execution_state.hpp"
+#include "responder_collector.hpp"
 
 namespace givm
 {
@@ -30,10 +29,7 @@ namespace givm::detail
     using record_execute_fn = std::optional<execution_state> (*)(
         const definition_library&, unrestricted_table&, execution_context&, random_fn&);
 
-    struct damage_dispatch
-    {
-        static const record_execute_fn normal, defeated, cleanup, combined;
-    };
+    extern const record_execute_fn cleanup_defeated;
 
     struct alignas(max_alignment) queued_work
     {
@@ -57,7 +53,7 @@ namespace givm::detail
         const record_descriptor* descriptor;
         std::size_t offset;
         std::size_t segment;
-        bool retained = true;
+        bool in_hand_at_segment_end = false;
         bool pending_dying = false;
     };
 
@@ -97,6 +93,12 @@ namespace givm::detail
     struct notification_routes
     {
         record_execute_fn broadcast;
+        record_execute_fn custom_broadcast;
+        record_execute_fn collect;
+        record_execute_fn custom_collect;
+        record_execute_fn dispatch;
+        record_execute_fn history;
+        record_execute_fn removed;
         std::array<record_execute_fn, static_cast<std::size_t>(entity_category::null)> single;
     };
 
@@ -106,7 +108,7 @@ namespace givm::detail
     {
         template<class E>
         using with = std::conditional_t<E::category == event_category::normal
-            && !std::same_as<E, after_damage> && !std::same_as<E, this_character_defeated>
+            && !std::same_as<E, this_character_defeated>
             && !(std::same_as<E, T> || ...), event_set<T..., E>, event_set>;
     };
 
@@ -133,24 +135,17 @@ namespace givm::detail
     template<class T>
     concept queued_event = requires { queued_events::template index_of<T>(); };
 
-    struct damage_total
-    {
-        std::size_t first;
-        std::size_t count = 1;
-        std::size_t offsets = 0;
-        std::uint32_t value = 0;
-        damage_type_mask type;
-        damage_flags flags;
-        elemental_reaction_mask reaction;
+    template<class TEvent>
+    concept broadcast_event = queued_event<TEvent> && !std::same_as<TEvent, this_routine_call>;
 
-        void add(const damage_hit& hit) noexcept
-        {
-            value += std::min(hit.value, std::numeric_limits<std::uint32_t>::max() - value);
-            type |= hit.type;
-            flags |= hit.flags;
-            if(hit.reaction) reaction |= hit.reaction.get().slot();
-        }
-    };
+    template<class TEvent>
+    concept removal_event = std::same_as<TEvent, this_attachment_remove> || std::same_as<TEvent, this_combat_status_remove>
+        || std::same_as<TEvent, this_summon_remove> || std::same_as<TEvent, this_support_remove>
+        || std::same_as<TEvent, this_hand_card_discard> || std::same_as<TEvent, this_deck_card_discard>;
+
+    template<class TId, class TEvent>
+    concept recipient_for = std::same_as<TId, entity_id<TId::category>>
+        && requires { subscribed_events<TId::category>::template index_of<TEvent>(); };
 
     // Only relative locations survive suspension. Borrow the current storage for each handler.
     struct damage_notice
@@ -162,11 +157,26 @@ namespace givm::detail
         {
             const auto& data = record_at<damage_total>(records, total);
             const auto& first = record_at<damage_hit>(records, data.first);
-            const auto* offsets = data.count == 1 ? &data.first : &record_at<std::size_t>(records, data.offsets);
             return { first.source, first.target, data.value, data.type, data.flags, data.reaction, defeated,
-                first.flags, damage_hits_view{ records.data(), offsets, data.count } };
+                first.flags, damage_hits_view{ records, total } };
         }
     };
+
+    template<class TEvent>
+    using response_payload = std::conditional_t<std::same_as<TEvent, after_damage>
+        || std::same_as<TEvent, this_character_defeated>, damage_notice, TEvent>;
+
+    template<class TEvent>
+    struct custom_notification
+    {
+        response_payload<TEvent> payload;
+        collect_fn<TEvent> collect;
+    };
+
+    inline void schedule(frame_stack& queue, record_execute_fn execute, std::size_t offset)
+    {
+        get<0>(queue.top<substack_t>()).push(queued_work{ execute, offset });
+    }
 }
 
 namespace givm
@@ -188,7 +198,7 @@ namespace givm
     public:
         std::size_t segment() const noexcept { return item_.segment; }
         settlement_record_kind kind() const noexcept { return item_.descriptor->kind; }
-        bool retained() const noexcept { return item_.retained; }
+        bool in_hand_at_segment_end() const noexcept { return item_.in_hand_at_segment_end; }
 
         template<class T>
         bool holds() const noexcept { return item_.descriptor->type == &detail::record_type<T>; }
@@ -251,13 +261,26 @@ namespace givm
         }
     };
 
-    class damage_summary
+    template<detail::broadcast_event TEvent>
+    class pending_broadcast
     {
         friend class settlement_writer;
-        friend struct detail::settlement_driver;
-        friend struct detail::damage_groups;
-        explicit damage_summary(std::size_t offset) noexcept : offset_{ offset } {}
+
+        frame_stack& queue_;
         std::size_t offset_;
+
+        pending_broadcast(frame_stack& queue, std::size_t offset) noexcept
+        : queue_{ queue }, offset_{ offset }
+        {}
+
+    public:
+        pending_broadcast(const pending_broadcast&) = delete;
+        pending_broadcast& operator=(const pending_broadcast&) = delete;
+
+        void record_history() const
+        {
+            detail::schedule(queue_, detail::event_routes[detail::queued_events::index_of<TEvent>()].history, offset_);
+        }
     };
 
     class settlement_writer
@@ -274,9 +297,33 @@ namespace givm
         : records_{ records }, queue_{ queue }, scratch_{ scratch }
         {}
 
-        void schedule(detail::record_execute_fn execute, std::size_t offset)
+        template<class TEvent>
+        detail::response_payload<TEvent> payload(const TEvent& event) const
         {
-            get<0>(queue_.top<substack_t>()).push(detail::queued_work{ execute, offset });
+            if constexpr(std::same_as<TEvent, after_damage>)
+            {
+#ifndef NDEBUG
+                if(event.hits.records_ != &records_)
+                    throw std::invalid_argument{ "after_damage requires hits in this settlement" };
+#endif
+                return { event.hits.total_, event.defeated };
+            }
+            else return event;
+        }
+
+        template<class TEvent>
+        std::size_t schedule_notification(const TEvent& event, collect_fn<TEvent> collect,
+            detail::record_execute_fn standard, detail::record_execute_fn custom)
+        {
+            if(collect)
+            {
+                const auto offset = detail::store_record(records_, detail::custom_notification<TEvent>{ payload(event), collect });
+                detail::schedule(queue_, custom, offset);
+                return offset;
+            }
+            const auto offset = detail::store_record(records_, payload(event));
+            detail::schedule(queue_, standard, offset);
+            return offset;
         }
 
         void validate_hit(settlement_record record, character_id target) const
@@ -285,6 +332,42 @@ namespace givm
             if(record.records_ != &records_ || record.get<damage_hit>().target != target)
                 throw std::invalid_argument{ "damage summary requires hits on the same target in this settlement" };
 #endif
+        }
+
+        template<bool IncludeDefeat>
+        after_damage merge_damage(settlement_record record)
+        {
+            const auto hit = record.get<damage_hit>();
+            validate_hit(record, hit.target);
+            detail::damage_total total{ record.item_.offset };
+            total.add(hit);
+            return detail::damage_notice{ detail::store_record(records_, total), IncludeDefeat && hit.defeated }.event(records_);
+        }
+
+        template<bool IncludeDefeat, std::ranges::forward_range Range>
+        after_damage merge_damage(Range&& hits)
+        {
+            const auto count = static_cast<std::size_t>(std::ranges::distance(hits));
+#ifndef NDEBUG
+            if(count == 0) throw std::invalid_argument{ "empty damage summary" };
+#endif
+            const auto first = *std::ranges::begin(hits);
+            if(count == 1) return merge_damage<IncludeDefeat>(first);
+            const auto target = first.template get<damage_hit>().target;
+            const auto offsets = detail::records_end(records_);
+            const auto indices = get<0>(get<0>(records_.top<substack_t>()).push(dynamic_array<std::size_t>(count)));
+            detail::damage_total total{ first.item_.offset, count, offsets };
+            bool defeated = false;
+            std::size_t i = 0;
+            for(const auto record : hits)
+            {
+                validate_hit(record, target);
+                indices[i++] = record.item_.offset;
+                const auto hit = record.template get<damage_hit>();
+                total.add(hit);
+                if constexpr(IncludeDefeat) defeated |= hit.defeated;
+            }
+            return detail::damage_notice{ detail::store_record(records_, total), defeated }.event(records_);
         }
 
     public:
@@ -297,71 +380,64 @@ namespace givm
             if(record.records_ != &records_ || record.kind() == settlement_record_kind::damage)
                 throw std::invalid_argument{ "forward requires a non-damage record in this settlement" };
 #endif
-            schedule(record.item_.descriptor->execute, record.item_.offset);
+            detail::schedule(queue_, record.item_.descriptor->execute, record.item_.offset);
         }
 
-        template<detail::queued_event TEvent>
-        requires (!std::same_as<TEvent, this_routine_call>)
-        void broadcast(const TEvent& event)
+        template<detail::broadcast_event TEvent>
+        void broadcast(const TEvent& event, std::type_identity_t<collect_fn<TEvent>> collect = nullptr)
         {
-            schedule(detail::event_routes[detail::queued_events::index_of<TEvent>()].broadcast, detail::store_record(records_, event));
+            const auto& routes = detail::event_routes[detail::queued_events::index_of<TEvent>()];
+            schedule_notification(event, collect, routes.broadcast, routes.custom_broadcast);
         }
 
-        template<class TId, detail::queued_event TEvent>
-        requires (std::same_as<TId, entity_id<TId::category>>
-            && requires { subscribed_events<TId::category>::template index_of<TEvent>(); })
+        template<detail::broadcast_event TEvent, class Between>
+        requires std::invocable<Between, pending_broadcast<TEvent>&>
+        void dispatch(const TEvent& event, Between&& between, std::type_identity_t<collect_fn<TEvent>> collect = nullptr)
+        {
+            const auto& routes = detail::event_routes[detail::queued_events::index_of<TEvent>()];
+            const auto offset = schedule_notification(event, collect, routes.collect, routes.custom_collect);
+            pending_broadcast<TEvent> pending{ queue_, offset };
+            std::forward<Between>(between)(pending);
+            detail::schedule(queue_, routes.dispatch, offset);
+        }
+
+        template<detail::broadcast_event TEvent>
+        void record_history(const TEvent& event)
+        {
+            detail::schedule(queue_, detail::event_routes[detail::queued_events::index_of<TEvent>()].history,
+                detail::store_record(records_, payload(event)));
+        }
+
+        template<class TId, detail::queued_event TEvent> requires detail::recipient_for<TId, TEvent>
         void send(TId id, const TEvent& event)
         {
-            schedule(detail::event_routes[detail::queued_events::index_of<TEvent>()].single[static_cast<std::size_t>(TId::category)],
-                detail::store_record(records_, detail::directed_event<TEvent, TId>{ event, id }));
+            const auto& routes = detail::event_routes[detail::queued_events::index_of<TEvent>()];
+            using record = detail::directed_event<detail::response_payload<TEvent>, TId>;
+            detail::schedule(queue_, routes.single[static_cast<std::size_t>(TId::category)],
+                detail::store_record(records_, record{ payload(event), id }));
         }
 
-        damage_summary summarize_damage(settlement_record record)
+        template<class TId, detail::removal_event TEvent> requires detail::recipient_for<TId, TEvent>
+        void send_removed(TId id, const TEvent& event)
         {
-            const auto hit = record.get<damage_hit>();
-            validate_hit(record, hit.target);
-            detail::damage_total total{ record.item_.offset };
-            total.add(hit);
-            return damage_summary{ detail::store_record(records_, total) };
+            const auto& routes = detail::event_routes[detail::queued_events::index_of<TEvent>()];
+            detail::schedule(queue_, routes.removed, detail::store_record(records_, detail::directed_event<TEvent, TId>{ event, id }));
         }
+
+        after_damage make_after_damage(settlement_record hit) { return merge_damage<true>(hit); }
+        after_damage make_after_damage_without_defeat(settlement_record hit) { return merge_damage<false>(hit); }
 
         template<std::ranges::forward_range Range>
         requires std::same_as<std::ranges::range_value_t<Range>, settlement_record>
-        damage_summary summarize_damage(Range&& hits)
-        {
-            const auto count = static_cast<std::size_t>(std::ranges::distance(hits));
-#ifndef NDEBUG
-            if(count == 0) throw std::invalid_argument{ "empty damage summary" };
-#endif
-            const auto first = *std::ranges::begin(hits);
-            if(count == 1) return summarize_damage(first);
-            const auto target = first.template get<damage_hit>().target;
-            const auto offsets = detail::records_end(records_);
-            const auto indices = get<0>(get<0>(records_.top<substack_t>()).push(dynamic_array<std::size_t>(count)));
-            detail::damage_total total{ first.item_.offset, count, offsets };
-            std::size_t i = 0;
-            for(const auto hit : hits)
-            {
-                validate_hit(hit, target);
-                indices[i++] = hit.item_.offset;
-                total.add(hit.template get<damage_hit>());
-            }
-            return damage_summary{ detail::store_record(records_, total) };
-        }
+        after_damage make_after_damage(Range&& hits) { return merge_damage<true>(hits); }
 
-        void broadcast(damage_summary summary, bool defeated = false)
-        {
-            schedule(defeated ? detail::damage_dispatch::defeated : detail::damage_dispatch::normal, summary.offset_);
-        }
+        template<std::ranges::forward_range Range>
+        requires std::same_as<std::ranges::range_value_t<Range>, settlement_record>
+        after_damage make_after_damage_without_defeat(Range&& hits) { return merge_damage<false>(hits); }
 
-        void clear_defeated_attachments(damage_summary summary)
+        void clear_defeated_attachments(const after_damage& event)
         {
-            schedule(detail::damage_dispatch::cleanup, summary.offset_);
-        }
-
-        void broadcast_with_defeat_cleanup(damage_summary summary)
-        {
-            schedule(detail::damage_dispatch::combined, summary.offset_);
+            detail::schedule(queue_, detail::cleanup_defeated, payload(event).total);
         }
 
         void check_active_characters() noexcept { check_active_ = true; }

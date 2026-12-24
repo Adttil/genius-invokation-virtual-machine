@@ -6,7 +6,9 @@
 
 记录须出自本次整理，且不能是原始命中。Debug 构建中传入原始命中会抛出 `std::invalid_argument`。
 
-原始命中需先使用 [`summarize_damage`](summarize_damage.md) 合并或准备逐击通知。转发入手记录前，若希望沿用内置规则，请检查 [`record.retained()`](../settlement_record/retained.md)。
+原始命中需先使用 [`make_after_damage`](make_after_damage.md) 合并或准备逐击通知。转发入手记录时不检查爆牌、段末状态或当前手牌。若希望沿用默认规则，只有在 `overflow` 为真或 [`record.in_hand_at_segment_end()`](../settlement_record/in_hand_at_segment_end.md) 为真时才转发。
+
+[离场记录](../settlement_record_kind.md)的转发保留原有时序。若希望调整自身离场效果与全场通知的先后，可分开使用 [`send_removed`](send_removed.md) 和 [`broadcast`](broadcast.md)，或用 [`dispatch`](dispatch.md) 在选定响应者后再安排自身效果。
 
 ```cpp
 void forward(settlement_record record);

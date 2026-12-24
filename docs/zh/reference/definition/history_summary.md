@@ -78,7 +78,9 @@ static void handle(const D& definition, givm::history_summary_state state, const
 
 ## 更新与读取
 
-通知处理开始时先更新订阅它的摘要，再调用普通响应，因此普通响应读取的历史包含当前通知。通知暂停和继续不会重复记录。离场通知先完成自身效果，再更新普通离场历史。
+内置整理函数安排广播时先更新订阅它的摘要，再调用普通响应，因此普通响应读取的历史包含当前通知。通知暂停和继续不会重复记录。离场通知先完成自身效果，再更新普通离场历史。
+
+自定义整理函数使用 [`broadcast`](../executor/settlement_writer/broadcast.md) 时也会在普通响应前更新摘要。使用 [`dispatch`](../executor/settlement_writer/dispatch.md) 时可通过 `pending.record_history()` 指定更新时机，还可用 [`settlement_writer::record_history`](../executor/settlement_writer/record_history.md) 单独安排摘要更新。
 
 内置[整理函数](../executor/settlement_fn.md)生成的 [`after_damage`](events/after_damage.md) 按 `defeated` 统计击倒次数。默认规则下，同一目标在每个受伤段各通知一次，这些通知共享当前结算点的伤害汇总和逐击记录，直接累加 `value` 或逐条累计 `hits` 都会重复计入跨段伤害。逐击通知模式下，每次通知仅含一次命中。统计反应次数可订阅 [`after_elemental_reaction`](events/after_elemental_reaction.md)。
 
