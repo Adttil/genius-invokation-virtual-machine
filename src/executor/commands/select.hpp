@@ -11,7 +11,6 @@ namespace givm::detail
 {
     struct selection_record
     {
-        mixed_record_header header;
         player_id player;
         effect_source_id source;
         action_targets targets;
@@ -37,7 +36,7 @@ namespace givm::detail
     {
         const auto offset = get<0>(context.stack().top<settlement_progress>()).current;
         const auto record = read_record<selection_record>(context, offset);
-        context.stack().push(selection_window{ offset + record_extent(sizeof(selection_record)), record.count });
+        context.stack().push(selection_window{ offset + sizeof(selection_record), record.count });
         context.stack().push(notification_continuation{ accept_selection, context.position() });
         return context.yield(record.player == player_id{ 0 } ? execution_state::selection0 : execution_state::selection1);
     }
@@ -54,8 +53,8 @@ namespace givm::detail
 #endif
         if(not options.empty())
         {
-            const auto extent = record_extent(sizeof(selection_record)) + record_extent(options.size_bytes());
-            append_record(context, selection_record{ { request_selection, extent }, player, source, targets, options.size() },
+            static constexpr record_descriptor descriptor{ request_selection, nullptr, settlement_record_kind::selection };
+            append_variable_record(context, descriptor, selection_record{ player, source, targets, options.size() },
                 { reinterpret_cast<const unsigned char*>(options.data()), options.size_bytes() });
             // The next record is reached only after the selected routine has completely settled.
             append_event_record(context, selected{ player });

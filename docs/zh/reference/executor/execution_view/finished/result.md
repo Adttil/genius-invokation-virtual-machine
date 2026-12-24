@@ -36,7 +36,7 @@ int main()
     sources.add(givm::genshin_impact::reaction_sources_3_3_0());
     auto library_result = compile(
         sources, basics,
-        std::tuple{}, std::tuple{}, givm::compile_mode::normal);
+        std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal });
     if(not library_result)
     {
         std::println("{}", error_string(library_result.error()));

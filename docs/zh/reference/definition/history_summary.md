@@ -80,7 +80,7 @@ static void handle(const D& definition, givm::history_summary_state state, const
 
 通知处理开始时先更新订阅它的摘要，再调用普通响应，因此普通响应读取的历史包含当前通知。通知暂停和继续不会重复记录。离场通知先完成自身效果，再更新普通离场历史。
 
-[`after_damage`](events/after_damage.md) 每段对每个受伤目标通知一次。统计击倒次数时检查每条通知的 `defeated`。同一结算点内同一目标的各段通知共享伤害汇总，直接累加各次通知的 `value` 会重复计算跨段的伤害。统计反应次数可订阅 [`after_elemental_reaction`](events/after_elemental_reaction.md)。
+内置[整理函数](../executor/settlement_fn.md)生成的 [`after_damage`](events/after_damage.md) 按 `defeated` 统计击倒次数。默认规则下，同一目标在每个受伤段各通知一次，这些通知共享当前结算点的伤害汇总和逐击记录，直接累加 `value` 或逐条累计 `hits` 都会重复计入跨段伤害。逐击通知模式下，每次通知仅含一次命中。统计反应次数可订阅 [`after_elemental_reaction`](events/after_elemental_reaction.md)。
 
 不同摘要不应依赖彼此对同一事件的更新先后；需要联合更新的数据应放在同一摘要中。
 
@@ -177,7 +177,7 @@ int main()
     givm::definition_source_library sources{};
     sources.add(givm::genshin_impact::reaction_sources_3_3_0());
     if(not sources.add(summary)) return 1;
-    auto library_result = compile(sources, basics, std::tuple{}, std::tuple{}, givm::compile_mode::normal);
+    auto library_result = compile(sources, basics, std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal });
     if(not library_result)
     {
         std::println("{}", error_string(library_result.error()));

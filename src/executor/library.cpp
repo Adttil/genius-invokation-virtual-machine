@@ -165,8 +165,10 @@ namespace givm::detail
 
 namespace givm
 {
-    definition_library::definition_library(const issued_id_map& id_map, const reaction_definition_names& basics)
-    : program_(sizeof(detail::execute_fn), 0), tag_names_(id_map.tag_names().begin(), id_map.tag_names().end()),
+    definition_library::definition_library(
+        const issued_id_map& id_map, const reaction_definition_names& basics, const compile_options& options)
+    : program_(sizeof(detail::execute_fn), 0), settlement_{ options.settlement }, reaction_owner_{ options.reaction_owner },
+      tag_names_(id_map.tag_names().begin(), id_map.tag_names().end()),
       public_tag_count_(id_map.public_tag_count()),
       default_reactions_{}
     {
@@ -451,39 +453,45 @@ namespace givm
 
     std::expected<definition_compile_result, std::vector<compile_error>> definition_library::compile(
         const definition_source_library& sources, const reaction_definition_names& basics,
-        std::span<const any_command> initialization_program, std::span<const any_command> round_program, compile_mode mode,
-        std::span<const std::string_view> public_tags)
+        std::span<const any_command> initialization_program, std::span<const any_command> round_program, const compile_options& options)
     {
         std::vector<source_preparation_error> preparation_errors;
         sources.resolve_selection({}, basics, preparation_errors);
         return compile_prepared(sources, basics,
-            sources.make_issued_id_map(sources.make_full_selection(), public_tags),
-            initialization_program, round_program, mode, std::move(preparation_errors));
+            sources.make_issued_id_map(sources.make_full_selection(), options.public_tags),
+            initialization_program, round_program, options, std::move(preparation_errors));
     }
 
     std::expected<definition_compile_result, std::vector<compile_error>> definition_library::compile(
         const definition_source_library& sources, const reaction_definition_names& basics,
         const definition_selection& selection, std::span<const any_command> initialization_program,
-        std::span<const any_command> round_program, compile_mode mode,
-        std::span<const std::string_view> public_tags)
+        std::span<const any_command> round_program, const compile_options& options)
     {
         std::vector<source_preparation_error> preparation_errors;
-        auto ids = sources.make_issued_id_map(sources.resolve_selection(selection, basics, preparation_errors), public_tags);
+        auto ids = sources.make_issued_id_map(sources.resolve_selection(selection, basics, preparation_errors), options.public_tags);
         return compile_prepared(sources, basics, std::move(ids),
-            initialization_program, round_program, mode, std::move(preparation_errors));
+            initialization_program, round_program, options, std::move(preparation_errors));
     }
 
     std::expected<definition_compile_result, std::vector<compile_error>> definition_library::compile_prepared(
         const definition_source_library& sources, const reaction_definition_names& basics,
         issued_id_map id_map, std::span<const any_command> initialization_program, std::span<const any_command> round_program,
-        compile_mode mode, std::vector<source_preparation_error> preparation_errors)
+        const compile_options& options, std::vector<source_preparation_error> preparation_errors)
     {
         using result_type = std::expected<definition_compile_result, std::vector<compile_error>>;
         std::vector<compile_error> errors;
+        using reason = invalid_compile_option::reason;
+        if(options.mode != compile_mode::normal && options.mode != compile_mode::observed)
+            errors.push_back({ { compile_stage::options }, invalid_compile_option{ reason::invalid_mode } });
+        if(options.reaction_owner != reaction_ownership::opponent_of_target && options.reaction_owner != reaction_ownership::source)
+            errors.push_back({ { compile_stage::options }, invalid_compile_option{ reason::invalid_reaction_owner } });
+        if(!options.settlement)
+            errors.push_back({ { compile_stage::options }, invalid_compile_option{ reason::null_settlement } });
         for(auto& error : preparation_errors)
             std::visit([&](auto&& reason) { errors.push_back({ { compile_stage::source_selection }, std::move(reason) }); }, error);
         if(not errors.empty()) return result_type{ std::unexpected{ std::move(errors) } };
-        definition_library library{ id_map, basics };
+        definition_library library{ id_map, basics, options };
+        const auto mode = options.mode;
         detail::effect_input_records input_records;
 #ifndef NDEBUG
         input_records.library_identity = library.debug_library_identity_;

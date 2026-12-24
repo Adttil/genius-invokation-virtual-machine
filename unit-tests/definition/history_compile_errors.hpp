@@ -133,7 +133,7 @@ TEST_CASE("history declarations and dynamic keys retain scalar and array types",
     const visited_summary_source summary;
     auto sources = givm_test::make_source_library();
     REQUIRE(sources.add(summary));
-    auto result = compile(sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, givm::compile_mode::normal);
+    auto result = compile(sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal });
     REQUIRE(result);
     const auto id = result->id_map.get_id<givm::definition_category::history_summary>(summary.name());
     givm::table table;
@@ -176,7 +176,7 @@ TEST_CASE("history layout collects independent errors with original declaration 
     } };
     auto sources = givm_test::make_source_library();
     REQUIRE(sources.add(summary));
-    const auto result = compile(sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, givm::compile_mode::normal);
+    const auto result = compile(sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal });
     REQUIRE_FALSE(result);
     REQUIRE(result.error().size() == 4);
     std::size_t duplicates = 0;
@@ -222,7 +222,7 @@ TEST_CASE("history summaries report combined storage overflow without allocating
     const layout_source second{ "SecondHugeHistory", { givm::history_array<std::uint8_t>("bytes", count) } };
     auto sources = givm_test::make_source_library();
     REQUIRE(sources.add(first, second));
-    const auto result = compile(sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, givm::compile_mode::normal);
+    const auto result = compile(sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal });
     REQUIRE_FALSE(result);
     REQUIRE(result.error().size() == 1);
     const auto& error = result.error().front();
@@ -240,7 +240,7 @@ TEST_CASE("history fields cannot be resolved while declaring layouts", "[history
     const premature_access_source summary;
     auto sources = givm_test::make_source_library();
     REQUIRE(sources.add(summary));
-    const auto result = compile(sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, givm::compile_mode::normal);
+    const auto result = compile(sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal });
     REQUIRE_FALSE(result);
     REQUIRE(result.error().size() == 2);
     for(const auto& error : result.error())
@@ -266,7 +266,7 @@ TEST_CASE("invalid history lookups collect errors and allow later definitions to
     } };
     auto sources = givm_test::make_source_library();
     REQUIRE(sources.add(invalid, subsequent, summary));
-    const auto result = compile(sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, givm::compile_mode::normal);
+    const auto result = compile(sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal });
     REQUIRE_FALSE(result);
     REQUIRE(result.error().size() == 4);
     CHECK(bool(completed == std::vector<std::string_view>{ "AInvalidLookup", "ZSubsequentSource" }));

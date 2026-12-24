@@ -118,7 +118,7 @@ TEST_CASE("set_health rejects dynamic root commands, invalid targets and zero", 
     const auto result = givm::compile(givm_test::make_source_library(), givm_test::basic_sources,
         std::tuple{ givm::set_health{}, givm::set_health{
             .target = { static_cast<givm::relative_player>(7), 0, givm::character_selection::all }, .value = 0 } },
-        std::tuple{}, givm::compile_mode::normal);
+        std::tuple{}, { .mode = givm::compile_mode::normal });
     REQUIRE_FALSE(result);
     const auto& errors = result.error();
     REQUIRE(errors.size() == 4);

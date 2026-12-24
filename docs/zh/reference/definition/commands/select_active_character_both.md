@@ -66,7 +66,7 @@ int main()
     auto library_result = compile(
         sources, basics,
         std::tuple{ givm::select_active_character_both{} },
-        std::tuple{}, givm::compile_mode::observed);
+        std::tuple{}, { .mode = givm::compile_mode::observed });
     if(not library_result)
     {
         std::println("{}", error_string(library_result.error()));

@@ -133,7 +133,7 @@ int main()
     if(not sources.add(character)) return 1;
     auto library_result = compile(sources, basics,
         std::tuple{ givm::start_round{}, givm::settle{}, givm::end_game{ .result = givm::game_result::both_loss } },
-        std::tuple{}, givm::compile_mode::normal);
+        std::tuple{}, { .mode = givm::compile_mode::normal });
     if(not library_result)
     {
         std::println("{}", error_string(library_result.error()));

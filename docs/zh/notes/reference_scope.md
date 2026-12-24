@@ -19,7 +19,7 @@
 以下是本轮阅读源码时记录的事项，尚未在本轮修改实现。它们不是新的公开契约。
 
 - `aura_after_reaction` 恒返回无附着，源码保留了附着消耗规则的 TODO；`aura_without_reaction` 也有非反应附着保留规则的 TODO。不能据此宣称完整实现了全部元素附着规则。
-- 超导、感电和扩散的默认派生伤害，以及激化、燃烧、绽放、冻结、结晶的默认实体生成按每次反应处理。默认超载在该次反应的后续效果中尝试切人。伤害按目标跨段汇总，通知时序见[伤害、元素反应与段结算](event_dispatch/damage_and_element_events.md)。
+- 超导、感电和扩散的默认派生伤害，以及激化、燃烧、绽放、冻结、结晶的默认实体生成按每次反应处理。默认超载在该次反应的后续效果中尝试切人。伤害默认按目标跨段汇总，可按段汇总或逐击通知，通知时序见[伤害、元素反应与段结算](event_dispatch/damage_and_element_events.md)。
 - 根流程自动在初始化完成后和每轮回合程序完成后递增回合数、检查 `table_state::max_rounds` 并清空骰子。回合程序依次显式安排 `start_dice_roll_phase` 和 `start_round`，后者仅广播 `round_started`，供冻结等定义响应。同名观察现场由自动推进产生，仍在回合数递增后、检查上限前。时序见[执行观察与输入](execution_observation.md#本次确定的观察边界)。
 - `reaction_between` 对水雷组合返回感电；特定定义可通过 `elemental_reaction_will_occur::replacement_reaction` 选择替代效果，后续事件仍保留原始感电身份。核心不自行根据角色状态改判月感电。
 - `player_data::clean_up()` 压缩角色数据后，没有同步重映射 `player_state::active_character`。这是源码阅读发现的风险，需要结合角色移除和清理场景另行验证。

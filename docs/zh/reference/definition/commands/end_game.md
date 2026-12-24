@@ -71,7 +71,7 @@ int main()
     auto library_result = compile(
         sources, basics,
         std::tuple{ givm::settle{}, givm::end_game{ .result = givm::game_result::player_0_win } },
-        std::tuple{}, givm::compile_mode::normal);
+        std::tuple{}, { .mode = givm::compile_mode::normal });
     if(not library_result)
     {
         std::println("{}", error_string(library_result.error()));
@@ -92,7 +92,7 @@ int main()
     auto observed_library_result = compile(
         sources, basics,
         std::tuple{ givm::settle{}, givm::end_game{ .result = givm::game_result::player_0_win } },
-        std::tuple{}, givm::compile_mode::observed);
+        std::tuple{}, { .mode = givm::compile_mode::observed });
     if(not observed_library_result)
     {
         std::println("{}", error_string(observed_library_result.error()));

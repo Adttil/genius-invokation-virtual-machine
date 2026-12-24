@@ -148,11 +148,25 @@ namespace givm::detail
         prepare_broadcast<TEvent>(targets, event, table, stack, return_position);
     }
 
+    // Both damage notifications borrow the current executor's hit storage only while handling.
+    template<class TEvent>
+    using response_payload = std::conditional_t<std::same_as<TEvent, after_damage>
+        || std::same_as<TEvent, this_character_defeated>, damage_notice, TEvent>;
+
+    template<class TEvent>
+    decltype(auto) response_event(response_payload<TEvent>& value, const execution_context& context)
+    {
+        if constexpr(std::same_as<TEvent, after_damage>) return value.event(context.event_records());
+        else if constexpr(std::same_as<TEvent, this_character_defeated>)
+            return this_character_defeated{ value.event(context.event_records()) };
+        else return (value);
+    }
+
     template<class TEvent, bool Queued = false>
     bool continue_broadcast(const definition_library& library, unrestricted_table& table,
         execution_context& context, random_fn& random, execute_fn completion = nullptr)
     {
-        auto frame = context.stack().top<broadcast_target<TEvent>[], broadcast_progress, TEvent, response_return>();
+        auto frame = context.stack().top<broadcast_target<TEvent>[], broadcast_progress, response_payload<TEvent>, response_return>();
         while(get<1>(frame).cursor < get<0>(frame).size())
         {
             const auto handler = get<0>(frame)[get<1>(frame).cursor];
@@ -162,9 +176,9 @@ namespace givm::detail
             if constexpr(Queued) context.stack().push(queued_response_completion{ completion });
             context.stack().push(response_return{ previous_player, return_position });
             const auto [caller, call] = context.stack().top<
-                givm::frame<broadcast_target<TEvent>[], broadcast_progress, TEvent, response_return>, [] { if constexpr(Queued) return givm::frame<queued_response_completion, response_return>;
+                givm::frame<broadcast_target<TEvent>[], broadcast_progress, response_payload<TEvent>, response_return>, [] { if constexpr(Queued) return givm::frame<queued_response_completion, response_return>;
                     else return givm::frame<response_return>; }()>();
-            auto& event = get<2>(caller);
+            auto&& event = response_event<TEvent>(get<2>(caller), context);
             player_id player{};
             const auto entry = handler.entity.visit([&](auto id) -> effect<TEvent::category>
             {
@@ -185,7 +199,7 @@ namespace givm::detail
             }
             if constexpr(Queued) context.stack().pop<queued_response_completion, response_return>();
             else context.stack().pop<response_return>();
-            frame = context.stack().top<broadcast_target<TEvent>[], broadcast_progress, TEvent, response_return>();
+            frame = context.stack().top<broadcast_target<TEvent>[], broadcast_progress, response_payload<TEvent>, response_return>();
             ++get<1>(frame).cursor;
             get<1>(frame).response_index = 0;
         }
@@ -198,7 +212,7 @@ namespace givm::detail
     {
         const auto result = get<0>(context.stack().top<response_return>()).result;
         context.stack().pop<response_return>();
-        const auto frame = context.stack().top<broadcast_target<TEvent>[], broadcast_progress, TEvent, response_return>();
+        const auto frame = context.stack().top<broadcast_target<TEvent>[], broadcast_progress, response_payload<TEvent>, response_return>();
         auto& progress = get<1>(frame);
         if(result == return_response::null) { ++progress.cursor; progress.response_index = 0; }
         else progress.response_index = result;
@@ -208,7 +222,7 @@ namespace givm::detail
     template<class TEvent>
     void pop_broadcast(execution_context& context)
     {
-        context.stack().pop<broadcast_target<TEvent>[], broadcast_progress, TEvent, response_return>();
+        context.stack().pop<broadcast_target<TEvent>[], broadcast_progress, response_payload<TEvent>, response_return>();
     }
 
     template<class TId>
@@ -225,7 +239,7 @@ namespace givm::detail
     bool continue_single_response(const definition_library& library, unrestricted_table& table,
         execution_context& context, random_fn& random, execute_fn completion = nullptr)
     {
-        const auto frame = context.stack().top<single_response_progress<TId>, TEvent, response_return>();
+        const auto frame = context.stack().top<single_response_progress<TId>, response_payload<TEvent>, response_return>();
         const auto progress = get<0>(frame);
         if(not progress.enabled || progress.response_index == return_response::null) return true;
         const auto entity = std::as_const(table)[progress.handler];
@@ -240,9 +254,9 @@ namespace givm::detail
         if constexpr(Queued) context.stack().push(queued_response_completion{ completion });
         context.stack().push(response_return{ previous_player, return_position });
         const auto [caller, call] = context.stack().top<
-            givm::frame<single_response_progress<TId>, TEvent, response_return>, [] { if constexpr(Queued) return givm::frame<queued_response_completion, response_return>;
+            givm::frame<single_response_progress<TId>, response_payload<TEvent>, response_return>, [] { if constexpr(Queued) return givm::frame<queued_response_completion, response_return>;
                 else return givm::frame<response_return>; }()>();
-        auto& event = get<1>(caller);
+        auto&& event = response_event<TEvent>(get<1>(caller), context);
         auto response = context.make_handle_context<TEvent::category>(library, entity, random);
         const auto entry = definition.template handle<TEvent>(event, response, progress.response_index);
         if(not entry)
@@ -263,7 +277,7 @@ namespace givm::detail
     {
         const auto result = get<0>(context.stack().top<response_return>()).result;
         context.stack().pop<response_return>();
-        const auto frame = context.stack().top<single_response_progress<TId>, TEvent, response_return>();
+        const auto frame = context.stack().top<single_response_progress<TId>, response_payload<TEvent>, response_return>();
         get<0>(frame).response_index = result;
         return context.jump(get<2>(frame).position);
     }
@@ -290,7 +304,7 @@ namespace givm::detail
     template<class TEvent, class TId>
     void pop_single_response(execution_context& context)
     {
-        context.stack().pop<single_response_progress<TId>, TEvent, response_return>();
+        context.stack().pop<single_response_progress<TId>, response_payload<TEvent>, response_return>();
     }
 
 }

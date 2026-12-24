@@ -12,7 +12,7 @@ struct support_added
 };
 ```
 
-支援加入场上后的全场通知。[`add_support`](../commands/add_support.md) 每成功创建一个支援，就在混合队列中登记一次本事件。启用 [`this_support_enter`](this_support_enter.md) 时，自身入场效果产生的记录先于本通知登记。
+支援加入场上后的全场通知。[`add_support`](../commands/add_support.md) 每成功创建一个支援，就在事件队列中登记一次本事件。启用 [`this_support_enter`](this_support_enter.md) 时，自身入场效果产生的记录先于本通知登记。
 
 ## 成员对象
 

@@ -68,7 +68,7 @@ namespace givm_test::definition::tag_mask
         auto sources = givm_test::make_source_library();
         REQUIRE(sources.add(card, other));
         const auto [library, ids] = givm_test::require_success(givm::compile(
-            sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, mode, visible));
+            sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, { .mode = mode, .public_tags = visible }));
         const auto id = ids.get_id<givm::definition_category::card>(card.name());
         REQUIRE(library.public_tag_count() == count);
         std::vector<bool> expected(count);

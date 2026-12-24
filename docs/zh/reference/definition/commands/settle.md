@@ -4,21 +4,35 @@
 
 定义于头文件 `<givm/definition.hpp>`
 
+在这里完成已登记的后续工作，再继续执行命令。同一个效果可以多次结算。连续写入多条 [`end_segment`](end_segment.md) 时，每段各自确认击倒，在本命令处统一安排后续通知。
+
 ```cpp
-struct settle {};
+struct settle
+{
+    using error_type = settle_error;
+    damage_summary_scope damage = damage_summary_scope::settlement;
+};
 ```
 
-完成当前调用已经登记的后续工作，然后继续执行下一条命令。
+## 成员对象
+
+| 名称 | 类型 | 说明 |
+| --- | --- | --- |
+| `damage` | [`damage_summary_scope`](../damage_summary_scope.md) | 本次结算在合并伤害时采用的范围。只影响当前结算点 |
 
 ## 注意
 
-先结束当前段，再按登记顺序执行各段的后续工作。每个延迟效果及其派生工作完整结束后，才继续下一项。延迟效果需要玩家输入时，执行器按相应命令暂停；恢复并完成后，才继续 `settle` 之后的程序。
+先结束当前段，再调用 [`compile_options::settlement`](../../executor/settlement_fn.md) 指定的整理函数，最后依次执行整理结果。任何延迟效果及其派生工作都完整结束后才继续下一项。需要输入时执行器暂停，恢复后继续已有队列。
 
-当前结算域中各段的 [`after_damage`](../events/after_damage.md) 按目标共享本次伤害汇总，击倒结果由各段分别确定。结算完成后，后续命令从空段开始重新累计伤害。
+默认规则让同一目标在本次结算的各段 [`after_damage`](../events/after_damage.md) 共享汇总。使用 `settle{ .damage = damage_summary_scope::segment }` 时，各段只计算本段的命中。结算完成后从新段开始记录。
 
-普通效果（含延迟执行）和实际执行的预览效果在返回前自动完成末段及结算。初始化、回合等根程序需要显式使用本命令。[`end_segment`](end_segment.md) 可单独完成段收尾，已登记的后续工作仍要等到结算点处理。结束对局不会隐式执行尚未处理的延迟效果。
+即使没有原始记录也调用一次整理函数。普通效果（含延迟执行）和实际执行的预览效果在返回前有一个独立的隐式结算点，使用默认汇总范围。若返回前紧邻一条显式 `settle`，两个结算点各自调用一次整理函数。初始化、回合等根程序需显式安排结算。段收尾已经结束对局时，不再整理和执行后续通知。
 
 立即效果共享外层段，不能包含 `end_segment` 或 `settle`。在 Debug 和 Release 的库编译中都返回 `effect_command_not_allowed` 诊断，不进入运行期检查。
+
+## 编译检查
+
+`settle::error_type` 是 `settle_error` 的别名。若 `damage` 超出 [`damage_summary_scope`](../damage_summary_scope.md) 的取值范围，编译返回 `settle_error`，其 `value` 保存传入值。
 
 ## 参阅
 

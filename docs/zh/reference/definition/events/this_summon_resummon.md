@@ -26,6 +26,6 @@ struct this_summon_resummon
 
 响应者通过 `context.entity().state()` 读取原状态。需要刷新时，定义负责修改状态并设置 `event.refreshed = true`。标记本身不会改变状态，执行状态修改命令也不会自动设置标记。即使次数已满，定义仍可将本次请求计作刷新。
 
-本次响应及按编号继续的响应全部结束后，若标记为 `true` 且原召唤物仍在场，[`summon`](../commands/summon.md) 就在调用方的混合队列中登记一次 [`summoned`](summoned.md)，其中 `refreshed` 为 `true`。
+本次响应及按编号继续的响应全部结束后，若标记为 `true` 且原召唤物仍在场，[`summon`](../commands/summon.md) 就在调用方的事件队列中登记一次 [`summoned`](summoned.md)，其中 `refreshed` 为 `true`。
 
 若定义改为通过 [`add_summon`](../commands/add_summon.md) 另建一个实体，保留 `refreshed = false` 即可。新实体的入场和召唤通知由该命令登记。

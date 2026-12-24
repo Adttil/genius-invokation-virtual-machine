@@ -49,7 +49,7 @@ int main()
     auto library_result = compile(
         sources, basics,
         std::tuple{ givm::shuffle_deck{ .player = givm::player_id{ 0 } } },
-        std::tuple{ givm::start_round{}, givm::settle{} }, givm::compile_mode::normal
+        std::tuple{ givm::start_round{}, givm::settle{} }, { .mode = givm::compile_mode::normal }
     );
     if(not library_result)
     {

@@ -262,7 +262,7 @@ TEST_CASE("selected definitions include transitive named dependencies", "[source
     selection[static_cast<std::size_t>(givm::definition_category::card)] = card_roots;
 
     const auto program = std::tuple{ givm::end_game{ givm::game_result::both_loss } };
-    const auto [library, id_map] = givm_test::require_success(compile(sources, givm_test::basic_sources, selection, program, program, givm::compile_mode::normal));
+    const auto [library, id_map] = givm_test::require_success(compile(sources, givm_test::basic_sources, selection, program, program, { .mode = givm::compile_mode::normal }));
     CHECK(id_map.has<givm::definition_category::card>("Root"));
     CHECK(id_map.has<givm::definition_category::support>("Support"));
     CHECK_FALSE(id_map.has<givm::definition_category::card>("Unused"));
@@ -306,7 +306,7 @@ TEST_CASE("soft tag filters query selected definitions without expanding the clo
     selection[static_cast<std::size_t>(givm::definition_category::card)] = card_roots;
 
     const auto [compiled, compiled_ids] = givm_test::require_success(compile(library, givm_test::basic_sources, selection,
-        std::tuple{}, std::tuple{}, givm::compile_mode::normal));
+        std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal }));
     CHECK(compiled_ids.has<givm::definition_category::card>("Root"));
     CHECK(compiled_ids.has<givm::definition_category::card>("Alpha") == (card_roots.size() > 1));
     CHECK(compiled_ids.has<givm::definition_category::card>("Beta") == (card_roots.size() > 1));
@@ -342,7 +342,7 @@ TEST_CASE("issued ids address the definitions produced by compilation", "[source
         REQUIRE((reverse_order ? sources.add(alpha, zulu) : sources.add(zulu, alpha)));
 
         const auto program = std::tuple{ givm::end_game{ givm::game_result::both_loss } };
-        const auto [library, id_map] = givm_test::require_success(compile(sources, givm_test::basic_sources, program, program, givm::compile_mode::normal));
+        const auto [library, id_map] = givm_test::require_success(compile(sources, givm_test::basic_sources, program, program, { .mode = givm::compile_mode::normal }));
         const auto alpha_id = id_map.get_id<givm::definition_category::card>("Alpha");
         const auto zulu_id = id_map.get_id<givm::definition_category::card>("Zulu");
         const auto alpha_tag = id_map.get_tag_id("alpha");
@@ -376,7 +376,7 @@ TEST_CASE("source library merging reuses ordinary shared dependencies and permit
     REQUIRE(base.add(extension));
     REQUIRE(base.add(base));
     REQUIRE(base.add(givm_test::make_source_library()));
-    const auto [library, ids] = givm_test::require_success(compile(base, givm_test::basic_sources, std::tuple{}, std::tuple{}, givm::compile_mode::normal));
+    const auto [library, ids] = givm_test::require_success(compile(base, givm_test::basic_sources, std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal }));
     CHECK(ids.definition_count<givm::definition_category::support>() == 1);
     CHECK(ids.definition_count<givm::definition_category::card>() == 2);
     CHECK(bool(library.name(ids.get_id<givm::definition_category::card>(first.name())) == first.name()));
@@ -399,7 +399,7 @@ TEST_CASE("dynamic source instances can be shared but same-named distinct instan
     REQUIRE(conflicting.add(other_dynamic, summon));
     REQUIRE(sources.add(shared));
     REQUIRE(sources.add(givm_test::make_source_library()));
-    const auto [library, ids] = givm_test::require_success(compile(sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, givm::compile_mode::normal));
+    const auto [library, ids] = givm_test::require_success(compile(sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal }));
     CHECK(ids.definition_count<givm::definition_category::card>() == 1);
     CHECK(bool(library.name(ids.get_id<givm::definition_category::card>(dynamic.name())) == dynamic.name()));
     const auto object_result = sources.add(conflicting);
@@ -734,7 +734,7 @@ TEST_CASE("default reaction names resolve existing sources and survive compiled 
     givm::reaction_definition_names names{ ordinary.name() };
     names[givm::elemental_reaction::bloom] = alternative.name();
     const auto [library, ids] = givm_test::require_success(compile(sources, names,
-        std::tuple{}, std::tuple{}, givm::compile_mode::normal));
+        std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal }));
     for(std::size_t i = 0; i != givm::elemental_reaction_count; ++i)
     {
         const auto slot = static_cast<givm::elemental_reaction>(i + 1);
@@ -755,15 +755,15 @@ TEST_CASE("reaction selection requires registered names and dependency closure",
     const plain_source<givm::definition_category::card> unused{ .source_name = "Unused card" };
     givm::reaction_definition_names names{ reaction.name() };
     givm::definition_source_library missing;
-    REQUIRE_FALSE(compile(missing, names, std::tuple{}, std::tuple{}, givm::compile_mode::normal));
+    REQUIRE_FALSE(compile(missing, names, std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal }));
     CHECK(missing.empty());
     REQUIRE_FALSE(missing.add(reaction));
-    const auto missing_closure = compile(missing, names, std::tuple{}, std::tuple{}, givm::compile_mode::normal);
+    const auto missing_closure = compile(missing, names, std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal });
     REQUIRE_FALSE(missing_closure);
     CHECK(missing_closure.error().front().location.stage == givm::compile_stage::source_selection);
     REQUIRE(missing.add(reaction, support, unused));
     const auto [library, ids] = givm_test::require_success(compile(missing, names, givm::definition_selection{},
-        std::tuple{}, std::tuple{}, givm::compile_mode::normal));
+        std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal }));
     CHECK(ids.has<givm::definition_category::reaction>(reaction.name()));
     CHECK(ids.has<givm::definition_category::support>(support.name()));
     CHECK_FALSE(ids.has<givm::definition_category::card>(unused.name()));
@@ -779,7 +779,7 @@ TEST_CASE("one source collection selects different registered reaction versions"
     {
         givm::reaction_definition_names names{ use_second ? second.name() : first.name() };
         const auto [library, ids] = givm_test::require_success(compile(sources, names, givm::definition_selection{},
-            std::tuple{}, std::tuple{}, givm::compile_mode::normal));
+            std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal }));
         CHECK(bool(library.name(library.default_reaction_id(givm::elemental_reaction::melt)) == names[givm::elemental_reaction::melt]));
         CHECK_FALSE(ids.has<givm::definition_category::reaction>(use_second ? first.name() : second.name()));
     }

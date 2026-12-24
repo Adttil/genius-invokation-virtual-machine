@@ -198,7 +198,7 @@ TEST_CASE("quicken creates and refreshes its field between hits and empowers lat
     commands.emplace_back(givm::settle{});
     commands.emplace_back(givm::end_game{ givm::game_result::both_loss });
     const auto [library, ids] = givm_test::require_success(compile(sources, basics, commands, std::tuple{},
-        observed ? givm::compile_mode::observed : givm::compile_mode::normal));
+        { .mode = observed ? givm::compile_mode::observed : givm::compile_mode::normal }));
     const givm::linked_deck source_deck{ .characters = { ids.get_id<givm::definition_category::character>(source_definition.name()) } };
     const auto target_id = ids.get_id<givm::definition_category::character>(victim.name());
     const givm::linked_deck target_deck{ .characters = { target_id, target_id } };
@@ -267,7 +267,7 @@ TEST_CASE("bloom and burning repeat their official entities within their limits"
     }
     commands.emplace_back(givm::settle{});
     commands.emplace_back(givm::end_game{ givm::game_result::both_loss });
-    const auto [library, ids] = givm_test::require_success(compile(sources, basics, commands, std::tuple{}, givm::compile_mode::normal));
+    const auto [library, ids] = givm_test::require_success(compile(sources, basics, commands, std::tuple{}, { .mode = givm::compile_mode::normal }));
     givm::table table{ { .self_player = givm::player_id{ 0 } },
         { .active_character = givm::character_id{ givm::player_id{ 0 }, 0 } },
         { .active_character = givm::character_id{ givm::player_id{ 1 }, 0 } } };
@@ -317,7 +317,7 @@ TEST_CASE("reaction replacement suppresses default numbers and entities while co
     constexpr givm::character_id target{ givm::player_id{ 1 }, 0 };
     const std::array damages{ givm::deal_damage{ .source = givm::relative_character_target{ givm::relative_player::self, 0 }, .target = givm::relative_character_target{ givm::relative_player::opponent, 0 }, .value = 1, .type = reaction == givm::elemental_reaction::crystallize_cryo ? givm::damage_type::geo : givm::damage_type::dendro } };
     const auto [library, ids] = givm_test::require_success(compile(sources, basics, std::tuple{ damages[0],
-        givm::settle{}, givm::end_game{ givm::game_result::both_loss } }, std::tuple{}, givm::compile_mode::normal));
+        givm::settle{}, givm::end_game{ givm::game_result::both_loss } }, std::tuple{}, { .mode = givm::compile_mode::normal }));
     givm::table table{ { .self_player = givm::player_id{ 0 } },
         { .active_character = givm::character_id{ givm::player_id{ 0 }, 0 } },
         { .active_character = givm::character_id{ givm::player_id{ 1 }, 0 } } };
@@ -347,7 +347,7 @@ TEST_CASE("a self-applied reaction creates its entity for the affected player's 
     const auto [library, ids] = givm_test::require_success(compile(sources, basics, std::tuple{
         givm::apply_element{ .source = givm::relative_character_target{ givm::relative_player::self, 0 }, .target = givm::relative_character_target{ givm::relative_player::self, 0 }, .element = reaction == givm::elemental_reaction::crystallize_cryo ? givm::element::geo : givm::element::dendro },
         givm::settle{}, givm::end_game{ givm::game_result::both_loss }
-    }, std::tuple{}, givm::compile_mode::normal));
+    }, std::tuple{}, { .mode = givm::compile_mode::normal }));
     givm::table table{ { .self_player = givm::player_id{ 0 } },
         { .active_character = givm::character_id{ givm::player_id{ 0 }, 0 } },
         { .active_character = givm::character_id{ givm::player_id{ 1 }, 0 } } };
@@ -383,7 +383,7 @@ TEST_CASE("the first damage completion can use a field produced by a later hit",
     };
     const auto [library, ids] = givm_test::require_success(compile(sources, basics, std::tuple_cat(select_fronts(), std::tuple{
         damages[0], damages[1], givm::settle{}, givm::end_game{ givm::game_result::both_loss }
-    }), std::tuple{}, givm::compile_mode::normal));
+    }), std::tuple{}, { .mode = givm::compile_mode::normal }));
     givm::table table{ { .self_player = givm::player_id{ 0 } },
         { .active_character = givm::character_id{ givm::player_id{ 0 }, 0 } },
         { .active_character = givm::character_id{ givm::player_id{ 1 }, 0 } } };
@@ -419,7 +419,7 @@ TEST_CASE("burning flame finishes its damage before exhausting and broadcasting 
     const auto [library, ids] = givm_test::require_success(compile(sources, basics, std::tuple_cat(select_fronts(), std::tuple{
         givm::apply_element{ .source = givm::relative_character_target{ givm::relative_player::self, 0 }, .target = givm::relative_character_target{ givm::relative_player::opponent, 0 }, .element = givm::element::dendro },
         givm::end_round{}, givm::settle{}, givm::end_game{ givm::game_result::both_loss }
-    }), std::tuple{}, observed ? givm::compile_mode::observed : givm::compile_mode::normal));
+    }), std::tuple{}, { .mode = observed ? givm::compile_mode::observed : givm::compile_mode::normal }));
     givm::table table{ { .self_player = givm::player_id{ 0 } },
         { .active_character = givm::character_id{ givm::player_id{ 0 }, 0 } },
         { .active_character = givm::character_id{ givm::player_id{ 1 }, 0 } } };
@@ -493,7 +493,7 @@ TEST_CASE("reaction regeneration resumes once before the next hit and copied gro
         givm::deal_damage{ .source = givm::relative_character_target{ givm::relative_player::self, 0 }, .target = givm::relative_character_target{ givm::relative_player::opponent, 0 }, .value = 1, .type = givm::damage_type::physical }
     };
     const auto [library, ids] = givm_test::require_success(compile(sources, basics, std::tuple{ damages[0], damages[1], damages[2],
-        givm::settle{}, givm::end_game{ givm::game_result::both_loss } }, std::tuple{}, givm::compile_mode::observed));
+        givm::settle{}, givm::end_game{ givm::game_result::both_loss } }, std::tuple{}, { .mode = givm::compile_mode::observed }));
     const auto target_id = ids.get_id<givm::definition_category::character>(victim.name());
     givm::table table{ { .self_player = givm::player_id{ 0 } },
         { .active_character = givm::character_id{ givm::player_id{ 0 }, 0 } },
@@ -581,7 +581,7 @@ TEST_CASE("crystallize adds damage and stacks a shield that protects only the ac
     commands.emplace_back(givm::settle{});
     commands.emplace_back(givm::end_game{ givm::game_result::both_loss });
     const auto [library, ids] = givm_test::require_success(compile(sources, basics, commands, std::tuple{},
-        observed ? givm::compile_mode::observed : givm::compile_mode::normal));
+        { .mode = observed ? givm::compile_mode::observed : givm::compile_mode::normal }));
     const givm::player_id player{ 0 };
     const givm::character_id front{ player, 0 };
     const givm::character_id back{ player, 1 };
@@ -647,7 +647,7 @@ TEST_CASE("crystallize preserves shield points above its accumulation limit", "[
     const auto basics = givm::genshin_impact::reaction_names_3_3_0;
     const auto [library, ids] = givm_test::require_success(compile(sources, basics,
         std::tuple{ givm::start_battle{}, givm::settle{}, givm::end_game{ givm::game_result::both_loss } },
-        std::tuple{}, givm::compile_mode::normal));
+        std::tuple{}, { .mode = givm::compile_mode::normal }));
     const givm::player_id player{ 0 };
     givm::table table{ { .round_number = 1 },
         { .active_character = givm::character_id{ player, 0 } },

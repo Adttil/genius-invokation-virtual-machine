@@ -10,8 +10,7 @@ std::expected<definition_compile_result, std::vector<compile_error>> compile(
     const reaction_definition_names& basics,
     std::span<const any_command> initialization_program,
     std::span<const any_command> round_program,
-    compile_mode mode,
-    std::span<const std::string_view> public_tags = {}
+    const compile_options& options
 ); // (1)
 
 std::expected<definition_compile_result, std::vector<compile_error>> compile(
@@ -20,8 +19,7 @@ std::expected<definition_compile_result, std::vector<compile_error>> compile(
     const definition_selection& selection,
     std::span<const any_command> initialization_program,
     std::span<const any_command> round_program,
-    compile_mode mode,
-    std::span<const std::string_view> public_tags = {}
+    const compile_options& options
 ); // (2)
 
 template<class TInitializationSequence, class TRoundSequence>
@@ -31,8 +29,7 @@ auto compile(
     const reaction_definition_names& basics,
     TInitializationSequence&& initialization_program,
     TRoundSequence&& round_program,
-    compile_mode mode,
-    std::span<const std::string_view> public_tags = {}
+    const compile_options& options
 ); // (3)
 
 template<class TInitializationSequence, class TRoundSequence>
@@ -43,8 +40,7 @@ auto compile(
     const definition_selection& selection,
     TInitializationSequence&& initialization_program,
     TRoundSequence&& round_program,
-    compile_mode mode,
-    std::span<const std::string_view> public_tags = {}
+    const compile_options& options
 ); // (4)
 ```
 
@@ -72,10 +68,9 @@ auto compile(
 | `selection` | 各类别首先选择的定义名称 |
 | `initialization_program` | 对局开始时依次执行的命令 |
 | `round_program` | 每回合依次执行的命令 |
-| `mode` | [`compile_mode`](compile_mode.md)，决定是否提供额外观察现场 |
-| `public_tags` | 统一指定本定义库中允许公开读取的标签名称，省略时为空 |
+| `options` | [`compile_options`](compile_options.md)，指定观察模式、公开标签、反应归属与结算规则 |
 
-`public_tags` 按名称去重并统一登记，即使本次没有定义使用其中的标签也会保留。所有定义上的同名标签具有相同的公开性；定义仍须通过 `tags()` 声明自己具有该标签。公开标签的 ID 连续位于其他标签之前，可通过 [`definition_library::public_tags`](definition_library/public_tags.md) 读取相应位集前缀。增加或选择其他定义不会改变这份公开配置。
+`options.public_tags` 按名称去重并统一登记，即使本次没有定义使用其中的标签也会保留。所有定义上的同名标签具有相同的公开性；定义仍须通过 `tags()` 声明自己具有该标签。公开标签的 ID 连续位于其他标签之前，可通过 [`definition_library::public_tags`](definition_library/public_tags.md) 读取相应位集前缀。增加或选择其他定义不会改变这份公开配置。
 
 ## 返回值
 
@@ -106,13 +101,13 @@ auto compile(
 
 ## 注意
 
-基础定义不必事先登记到 `sources`，它们及其依赖参与本次编译的选择与 ID 分配。定义源在 `compile(context)` 中通过 [`resolve_id`](definition_compile_context/resolve_id.md) 解析依赖，构造引用其他定义的响应效果；编译成功后，上层使用结果中的 `id_map` 链接牌组等输入。
+`basics` 指定的反应定义及其依赖都要事先登记到 `sources`。定义源在 `compile(context)` 中通过 [`resolve_id`](definition_compile_context/resolve_id.md) 解析依赖，构造引用其他定义的响应效果；编译成功后，上层使用结果中的 `id_map` 链接牌组等输入。
 
 两段流程只能使用[核心给定的命令](../definition/commands.md)，也可用 [`any_command`](../definition/any_command.md) 保存。两段流程中的命令均不得消费响应输入；支持两种方式的命令必须提供固定参数。此限制在所有构建模式下检查，错误通过返回值报告。空回合流程也会自动推进回合，直至超过牌桌配置的上限而结束。
 
-`mode` 必须显式指定。两种模式返回相同的 `definition_library` 类型，并通过同一个 视图的提交或 `resume` 推进；普通模式仍保留输入请求与终局，观察模式额外报告领域观察现场。模式同时应用于初始化、回合流程和定义源登记的所有响应效果。
+`options.mode` 应用于初始化、回合流程和定义源登记的所有响应效果。两种模式共用 [`definition_library`](definition_library.md) 类型。选择 [`options.settlement`](settlement_fn.md) 可以独立改变事件顺序和伤害合并方式。
 
-编译返回后，初始化和回合流程的输入序列及其中的命令对象可以销毁，不影响定义库的使用。`public_tags` 的数组本身也可销毁，但其标签名称的字符存储须在编译产物使用期间保持有效。定义源编译所得配置数据随定义库保持有效；源名称、标签以及配置数据借用的对象仍须由调用方保证存活。
+编译返回后，初始化和回合流程的输入序列及其中的命令对象可以销毁，不影响定义库的使用。`options.public_tags` 的数组本身也可销毁，但其标签名称的字符存储须在编译产物使用期间保持有效。定义源编译所得配置数据随定义库保持有效；源名称、标签以及配置数据借用的对象仍须由调用方保证存活。
 
 ## 示例
 
@@ -134,7 +129,7 @@ int main()
     sources.add(givm::genshin_impact::reaction_sources_3_3_0());
     auto library_result = compile(
         sources, basics,
-        std::tuple{}, std::tuple{}, givm::compile_mode::normal, public_tags
+        std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal, .public_tags = public_tags }
     );
     if(not library_result)
     {

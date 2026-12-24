@@ -65,7 +65,7 @@ TEST_CASE("failed hard resolution permits empty metadata inspection and subseque
     auto sources = givm_test::make_source_library();
     REQUIRE(sources.add(source));
     const auto result = givm::compile(sources, givm_test::basic_sources,
-        std::tuple{}, std::tuple{}, givm::compile_mode::normal);
+        std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal });
     REQUIRE_FALSE(result);
     CHECK(finished);
     CHECK(query_calls == 0);

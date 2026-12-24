@@ -4,7 +4,7 @@
 
 定义于头文件 `<givm/definition.hpp>`
 
-支援收到的自身状态修改通知。[set_support_state](../commands/set_support_state.md) 和 [modify_support_state](../commands/modify_support_state.md) 写入状态后，将通知加入混合队列。结算时仅交给原实体。若它已离场，则跳过通知。若在通知开始前[更换了支援定义](../commands/set_support_definition.md)，按新定义判断和执行响应。
+支援收到的自身状态修改通知。[set_support_state](../commands/set_support_state.md) 和 [modify_support_state](../commands/modify_support_state.md) 写入状态后，将通知加入事件队列。结算时仅交给原实体。若它已离场，则跳过通知。若在通知开始前[更换了支援定义](../commands/set_support_definition.md)，按新定义判断和执行响应。
 
 ```cpp
 struct this_support_state_change

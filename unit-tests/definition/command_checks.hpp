@@ -53,7 +53,7 @@ TEST_CASE("root programs report dynamic input commands in every build mode", "[d
             std::numeric_limits<std::int32_t>::max(), givm::character_selection::all } }
     };
     const auto round = std::tuple{ givm::add_dice{} };
-    const auto result = givm::compile(sources, givm_test::basic_sources, initialization, round, givm::compile_mode::normal);
+    const auto result = givm::compile(sources, givm_test::basic_sources, initialization, round, { .mode = givm::compile_mode::normal });
     REQUIRE_FALSE(result);
     REQUIRE(result.error().size() == 3);
     const auto& errors = result.error();
@@ -93,7 +93,7 @@ TEST_CASE("card and targeted end phase commands validate root input and fixed de
         transfer_hand_card{ .player = static_cast<relative_player>(255), .definition = card_definition_id{ 99 } }
     };
     const auto sources = givm_test::make_source_library();
-    const auto result = givm::compile(sources, givm_test::basic_sources, commands, std::tuple{}, compile_mode::normal);
+    const auto result = givm::compile(sources, givm_test::basic_sources, commands, std::tuple{}, { .mode = compile_mode::normal });
     REQUIRE_FALSE(result);
     const auto& errors = result.error();
     REQUIRE(errors.size() == 14);
@@ -115,7 +115,7 @@ TEST_CASE("definition changes require dynamic inputs and character elements vali
         }
     };
     const auto sources = givm_test::make_source_library();
-    const auto result = givm::compile(sources, givm_test::basic_sources, commands, std::tuple{}, compile_mode::normal);
+    const auto result = givm::compile(sources, givm_test::basic_sources, commands, std::tuple{}, { .mode = compile_mode::normal });
     REQUIRE_FALSE(result);
     const auto& errors = result.error();
     REQUIRE(errors.size() == 8);
@@ -137,7 +137,7 @@ TEST_CASE("variant command programs collect independent parameter errors with th
     const invalid_commands_source source{ &finished };
     auto sources = givm_test::make_source_library();
     REQUIRE(sources.add(source));
-    const auto result = givm::compile(sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, givm::compile_mode::normal);
+    const auto result = givm::compile(sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal });
     REQUIRE_FALSE(result);
     REQUIRE(result.error().size() == 6);
     CHECK(finished);
@@ -187,13 +187,13 @@ TEST_CASE("fixed commands reject definition IDs outside the selected library", "
     auto other_sources = givm_test::make_source_library();
     REQUIRE(other_sources.add(card));
     const auto compiled = givm::compile(other_sources, givm_test::basic_sources,
-        std::tuple{}, std::tuple{}, givm::compile_mode::normal);
+        std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal });
     REQUIRE(compiled);
     const auto card_id = compiled->id_map.get_id<givm::definition_category::card>(card.name());
     auto sources = givm_test::make_source_library();
     const auto result = givm::compile(sources, givm_test::basic_sources,
         std::tuple{ givm::insert_deck_card{ givm::player_id{ 0 }, card_id } },
-        std::tuple{}, givm::compile_mode::normal);
+        std::tuple{}, { .mode = givm::compile_mode::normal });
     REQUIRE_FALSE(result);
     REQUIRE(result.error().size() == 1);
     const auto* error = std::get_if<givm::insert_deck_card::error_type>(&result.error()[0].reason);
@@ -215,7 +215,7 @@ TEST_CASE("fixed relative root commands retain their externally supplied player 
         givm::modify_energy{ .target = { givm::relative_player::opponent, 0, givm::character_selection::all }, .delta = -1 },
         givm::end_game{ givm::game_result::both_loss }
     };
-    const auto result = givm::compile(sources, givm_test::basic_sources, initialization, std::tuple{}, givm::compile_mode::normal);
+    const auto result = givm::compile(sources, givm_test::basic_sources, initialization, std::tuple{}, { .mode = givm::compile_mode::normal });
     REQUIRE(result);
 }
 }

@@ -23,4 +23,4 @@
 | [`table`](reaction_view/table.md) | 返回所属牌桌的 `const table&` |
 | [`is_valid`](reaction_view/is_valid.md)、[`operator bool`](reaction_view/operator_bool.md) | 检查视图是否有效 |
 
-反应发生在某方角色上时，使用其对方玩家的映射；引发来源玩家可从反应事件的 `source_player()` 取得。反应定义可以据此定制效果归属。
+[`reaction_ownership`](../executor/reaction_ownership.md) 决定使用目标对方或引发来源一方的映射。反应事件的 `source_player()` 始终返回实际引发反应的玩家。

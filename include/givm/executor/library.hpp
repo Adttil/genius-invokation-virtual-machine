@@ -21,7 +21,7 @@
 #include <variant>
 #include <vector>
 
-#include "instruction.hpp"
+#include "compile_options.hpp"
 #include "effect_input_error.hpp"
 #include "history_access_error.hpp"
 #include "../definition_common.hpp"
@@ -177,7 +177,7 @@ namespace givm
 
     public:
         definition_library(const definition_library& other)
-        : program_{ other.program_ },
+        : program_{ other.program_ }, settlement_{ other.settlement_ }, reaction_owner_{ other.reaction_owner_ },
 #ifndef NDEBUG
           input_markers_{ other.input_markers_ }, debug_effects_{ other.debug_effects_ }, debug_library_identity_{ other.debug_library_identity_ },
 #endif
@@ -209,6 +209,9 @@ namespace givm
 
         definition_library& operator=(definition_library&&) noexcept = default;
         ~definition_library() = default;
+
+        settlement_fn settlement() const noexcept { return settlement_; }
+        reaction_ownership reaction_owner() const noexcept { return reaction_owner_; }
 
         template<definition_category T>
         std::size_t definition_count() const noexcept { return bucket_for<T>().data.size(); }
@@ -587,7 +590,7 @@ namespace givm
 
     private:
 
-        definition_library(const issued_id_map& id_map, const reaction_definition_names& basics);
+        definition_library(const issued_id_map& id_map, const reaction_definition_names& basics, const compile_options& options);
 
         template<definition_category TDefinitionType>
         static consteval size_t index_of()
@@ -656,25 +659,22 @@ namespace givm
     public:
         static std::expected<definition_compile_result, std::vector<compile_error>> compile(
             const definition_source_library& sources, const reaction_definition_names& basics,
-            std::span<const any_command> initialization_program, std::span<const any_command> round_program, compile_mode mode,
-            std::span<const std::string_view> public_tags = {});
+            std::span<const any_command> initialization_program, std::span<const any_command> round_program, const compile_options& options);
 
         static std::expected<definition_compile_result, std::vector<compile_error>> compile(
             const definition_source_library& sources, const reaction_definition_names& basics,
             const std::array<std::span<const std::string_view>, detail::definition_categories.size()>& selection,
-            std::span<const any_command> initialization_program, std::span<const any_command> round_program, compile_mode mode,
-            std::span<const std::string_view> public_tags = {});
+            std::span<const any_command> initialization_program, std::span<const any_command> round_program, const compile_options& options);
 
         template<detail::command_sequence TInitializationSequence, detail::command_sequence TRoundSequence>
         requires (not std::convertible_to<TInitializationSequence, std::span<const any_command>>
             || not std::convertible_to<TRoundSequence, std::span<const any_command>>)
         static auto compile(const definition_source_library& sources, const reaction_definition_names& basics,
-            TInitializationSequence&& initialization_program, TRoundSequence&& round_program, compile_mode mode,
-            std::span<const std::string_view> public_tags = {})
+            TInitializationSequence&& initialization_program, TRoundSequence&& round_program, const compile_options& options)
         {
             const auto initialization = detail::make_command_sequence(std::forward<TInitializationSequence>(initialization_program));
             const auto round = detail::make_command_sequence(std::forward<TRoundSequence>(round_program));
-            return compile(sources, basics, std::span{ initialization }, std::span{ round }, mode, public_tags);
+            return compile(sources, basics, std::span{ initialization }, std::span{ round }, options);
         }
 
         template<detail::command_sequence TInitializationSequence, detail::command_sequence TRoundSequence>
@@ -683,12 +683,11 @@ namespace givm
         static auto compile(const definition_source_library& sources, const reaction_definition_names& basics,
             const std::array<std::span<const std::string_view>, detail::definition_categories.size()>& selection,
             TInitializationSequence&& initialization_program,
-            TRoundSequence&& round_program, compile_mode mode,
-            std::span<const std::string_view> public_tags = {})
+            TRoundSequence&& round_program, const compile_options& options)
         {
             const auto initialization = detail::make_command_sequence(std::forward<TInitializationSequence>(initialization_program));
             const auto round = detail::make_command_sequence(std::forward<TRoundSequence>(round_program));
-            return compile(sources, basics, selection, std::span{ initialization }, std::span{ round }, mode, public_tags);
+            return compile(sources, basics, selection, std::span{ initialization }, std::span{ round }, options);
         }
 
     private:
@@ -715,10 +714,12 @@ namespace givm
         static std::expected<definition_compile_result, std::vector<compile_error>> compile_prepared(
             const definition_source_library& sources, const reaction_definition_names& basics, issued_id_map id_map,
             std::span<const any_command> initialization_program, std::span<const any_command> round_program,
-            compile_mode mode, std::vector<source_preparation_error> preparation_errors);
+            const compile_options& options, std::vector<source_preparation_error> preparation_errors);
 
     private:
         detail::program_bytes program_;
+        settlement_fn settlement_;
+        reaction_ownership reaction_owner_;
 #ifndef NDEBUG
         std::vector<detail::debug_input_requirement> input_markers_;
         std::vector<detail::debug_effect_info> debug_effects_;

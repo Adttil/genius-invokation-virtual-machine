@@ -193,7 +193,7 @@ TEST_CASE("rerolls continue each player's random dice sequence across partial se
     const auto [library, ids] = givm_test::require_success(compile(sources, givm_test::basic_sources,
         std::tuple{ givm::start_dice_roll_phase{ .count = 6, .reroll_count = { 3, 1 } },
                     givm::end_game{ givm::game_result::both_loss } },
-        std::tuple{}, givm::compile_mode::normal
+        std::tuple{}, { .mode = givm::compile_mode::normal }
     ));
     givm::table table{ { .self_player = givm::player_id{ 0 } } };
     givm_test::executor_driver execution;

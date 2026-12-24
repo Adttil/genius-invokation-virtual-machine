@@ -43,7 +43,8 @@ class definition_library;
 | [`handle`](definition_library/handle.md) | 请求定义响应事件 |
 | [`query`](definition_library/query.md) | 取得定义的规则信息或检查结果 |
 | [`history_field<T>(summary_id, name)`](../definition/history_summary.md#更新与读取) | 取得牌桌历史字段的读取键 |
-
+| [`reaction_owner`](definition_library/reaction_owner.md) | 取得反应映射的选择规则 |
+| [`settlement`](definition_library/settlement.md) | 取得结算点使用的整理函数 |
 | [`default_reaction_id`](definition_library/default_reaction_id.md) | 取得一个槽位的默认反应定义 ID |
 
 ## 注意
@@ -81,7 +82,7 @@ int main()
     if(not sources.add(source)) return 1;
     auto library_result = compile(
         sources, basics,
-        std::tuple{}, std::tuple{ givm::start_round{}, givm::settle{} }, givm::compile_mode::normal
+        std::tuple{}, std::tuple{ givm::start_round{}, givm::settle{} }, { .mode = givm::compile_mode::normal }
     );
     if(not library_result)
     {

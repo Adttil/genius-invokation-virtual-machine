@@ -49,7 +49,7 @@ int main()
     selection[static_cast<std::size_t>(givm::definition_category::card)] = names;
     auto library_result = compile(sources, basics, selection, std::tuple{},
         std::tuple{ givm::settle{}, givm::end_game{ .result = givm::game_result::both_loss } },
-        givm::compile_mode::normal);
+        { .mode = givm::compile_mode::normal });
     if(not library_result)
     {
         std::println("{}", error_string(library_result.error()));

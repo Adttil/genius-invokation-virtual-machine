@@ -82,7 +82,7 @@ static givm::preview_effect handle(
 
 响应可通过 [`context.query(id, parameters)`](../executor/handle_context/query.md) 取得指定定义支持的查询结果。例如，减费圣遗物按需向正在报价的牌查询 [`card_equipment_target_validation`](queries/card_equipment_target_validation.md)，确认能否装备给所属角色；天赋牌用编译时解析的角色硬依赖 ID 判断适用对象。这与 `context.library().query(id, parameters)` 的查询结果相同。
 
-[`handle_context`](../executor/handle_context.md) 由执行器按引用提供，不可复制或移动。输入按命令执行顺序提供，每个动态命令对应一个由其 `input_type` 指定的 [`xxx_input`](command_inputs.md) 对象；使用固定参数的命令不占输入位置。输入类型可以是独立结构体，也可以是字段相符事件的显式别名；是否发送事件仍由命令决定。编译后输入对象的数量、类型和顺序固定，各对象中的数组长度可以在响应时决定。例如一个 [`deal_damage_input`](command_inputs/deal_damage_input.md) 可以包含多条伤害描述，每条可以展开为多个目标。伤害按目标汇总并逐段通知。响应通过 `context.invoke(entry, inputs...)` 提交全部输入；延迟输入直接使用 [`defer_invoke`](defer_invoke.md) 的返回值。Lua 等动态定义源适配器也可使用 [`pack_inputs`](pack_inputs.md)、[`concat_inputs`](concat_inputs.md) 准备 [`effect_inputs`](effect_inputs.md)，再一次提交。
+[`handle_context`](../executor/handle_context.md) 由执行器按引用提供，不可复制或移动。输入按命令执行顺序提供，每个动态命令对应一个由其 `input_type` 指定的 [`xxx_input`](command_inputs.md) 对象；使用固定参数的命令不占输入位置。输入类型可以是独立结构体，也可以是字段相符事件的显式别名；是否发送事件仍由命令决定。编译后输入对象的数量、类型和顺序固定，各对象中的数组长度可以在响应时决定。例如一个 [`deal_damage_input`](command_inputs/deal_damage_input.md) 可以包含多条伤害描述，每条可以展开为多个目标。[整理规则](../executor/settlement_fn.md)决定按目标汇总还是逐击通知。响应通过 `context.invoke(entry, inputs...)` 提交全部输入；延迟输入直接使用 [`defer_invoke`](defer_invoke.md) 的返回值。Lua 等动态定义源适配器也可使用 [`pack_inputs`](pack_inputs.md)、[`concat_inputs`](concat_inputs.md) 准备 [`effect_inputs`](effect_inputs.md)，再一次提交。
 
 一次响应至多调用一次 `invoke`，且必须立即返回其结果。调用可能使当前事件及借用的执行现场引用失效，因此必须先完成全部计算。命令输入中的数组内容在调用时复制，返回后不再借用原数组；原数组须在复制期间保持有效，不能因本次调用扩容而失效。定义源须保证输入数量、具体类型、顺序及所属定义库都与入口匹配。未定义 `NDEBUG` 时，在写入前检查入口、重复提交及输入数量、类型与顺序，数组长度不参与类型匹配。响应返回时还检查返回入口与已提交入口是否一致。未调用 `invoke` 而直接返回的非空入口按零个输入校验。检查失败时抛出 [`effect_input_error`](../executor/effect_input_error.md)。命令的值与执行前提在实际执行时检查，错误以 [`command_input_error`](../executor/command_input_error.md) 报告。发布构建不保留这些检查或对应诊断元数据，违反约定属于未定义行为。脚本适配器可在两种构建模式下使用相同的输入对象接口，不需要脚本自行生成检查信息或处理字节布局。
 
@@ -126,7 +126,7 @@ static Q::result_t query(const definition_type& definition, const Q& parameters)
 
 定义可以把上限为零的字段用于内部计数，通过设置或修改状态命令的 `ignore_limit` 选项写入。上层可约定默认只显示上限非零的字段。此约定不限制 `state()` 的读取。
 
-支援、出战状态与角色附属实体在写入状态后将自身通知加入混合队列，结算时响应。召唤物没有状态修改自身通知。`modify_summon_state` 通过 `remove_at_zero_usages` 标签处理耗尽离场，`set_summon_state` 仅写入状态。
+支援、出战状态与角色附属实体在写入状态后将自身通知加入事件队列，结算时响应。召唤物没有状态修改自身通知。`modify_summon_state` 通过 `remove_at_zero_usages` 标签处理耗尽离场，`set_summon_state` 仅写入状态。
 
 角色初始技能通过有参查询 [`character_initial_skill`](queries/character_initial_skill.md) 按索引逐个取得，首次返回空 ID 时结束。定义源自行决定如何产生和保存这些结果，不要求使用特定容器。
 
@@ -224,7 +224,7 @@ int main()
     if(not sources.add(source)) return 1;
     auto library_result = compile(
         sources, basics,
-        std::tuple{}, std::tuple{ givm::start_round{}, givm::settle{} }, givm::compile_mode::normal
+        std::tuple{}, std::tuple{ givm::start_round{}, givm::settle{} }, { .mode = givm::compile_mode::normal }
     );
     if(not library_result)
     {
@@ -246,4 +246,4 @@ int main()
 
 ## 公开标签
 
-公开标签由调用方通过 [`compile`](../executor/compile.md) 的 `public_tags` 参数统一指定。定义源仅通过 `tags()` 声明自身具有哪些标签，不决定标签的可见性。编译时为公开标签优先发放连续 ID，隐藏手牌仅暴露这个标签前缀。
+公开标签由调用方通过 [`compile_options`](../executor/compile_options.md) 的 `public_tags` 参数统一指定。定义源仅通过 `tags()` 声明自身具有哪些标签，不决定标签的可见性。编译时为公开标签优先发放连续 ID，隐藏手牌仅暴露这个标签前缀。

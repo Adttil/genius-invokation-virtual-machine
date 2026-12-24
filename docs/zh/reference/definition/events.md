@@ -99,7 +99,7 @@
 | [`damage_preparation`](events/damage_preparation.md) | 伤害来源、目标、元素与标志的属性修饰 |
 | [`damage_calculation`](events/damage_calculation.md) | 伤害计算事件 |
 | [`damage_effect`](events/damage_effect.md) | 扣除生命前的伤害结算事件 |
-| [`after_damage`](events/after_damage.md) | 按段发送的伤害后通知，同一结算点各段共享目标的伤害汇总 |
+| [`after_damage`](events/after_damage.md) | 伤害后通知，可查询其汇总的原始命中 |
 | [`healing_preparation`](events/healing_preparation.md) | 修正治疗量前可取消治疗的立即事件 |
 | [`healing`](events/healing.md) | 角色恢复生命前的治疗量修正事件 |
 | [`healed`](events/healed.md) | 角色治疗完成后的通知 |

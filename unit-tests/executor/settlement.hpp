@@ -19,6 +19,19 @@ namespace
     constexpr givm::character_id opponent{ givm::player_id{ 1 }, 0 };
     constexpr std::array own_targets{ own };
 
+    template<class T>
+    concept dice_recipient = requires(givm::settlement_writer& output, T id, givm::dice_added event)
+    {
+        output.send(id, event);
+    };
+
+    template<class T>
+    concept record_recipient = requires(givm::settlement_record record) { record.recipient<T>(); };
+
+    static_assert(dice_recipient<givm::skill_id> && record_recipient<givm::skill_id>);
+    static_assert(!dice_recipient<givm::skill_view> && !record_recipient<givm::skill_view>);
+    static_assert(!dice_recipient<givm::player_id>);
+
     enum class scenario { multiple, checkpoints, nested_pause, root_inline, forbid_segment, forbid_settle, reuse, truncate };
     struct log_state
     {
@@ -180,6 +193,76 @@ namespace
         load_deck(result, library, { .characters = { id } }, {});
         return result;
     }
+}
+
+TEST_CASE("a custom settlement can emit on empty input, grow both stacks and discard a batch", "[settlement]")
+{
+    using namespace givm;
+    static unsigned calls;
+    calls = 0;
+    const auto arrange = [](settlement_view input, settlement_writer& output)
+    {
+        const auto records = input.records();
+        const auto call = ++calls;
+        if(call == 1 || call == 4)
+        {
+            CHECK(input.segment_count() == 0);
+            CHECK(records.empty());
+            CHECK(input.damage_scope() == damage_summary_scope::settlement);
+            output.broadcast(dice_added{ own.player_id(), {} });
+            return;
+        }
+        if(call == 3)
+        {
+            REQUIRE(records.size() == 1);
+            CHECK(records.front().segment() == 0);
+            CHECK(records.front().get<energy_changed>().current == 3);
+            return;
+        }
+        REQUIRE(call == 2);
+        REQUIRE(records.size() == 2);
+        CHECK(input.segment_count() == 2);
+        CHECK(input.damage_scope() == damage_summary_scope::segment);
+        CHECK(input.table()[own].state().energy == 2);
+        const auto first = records.front();
+        for(int n = 0; n < 128; ++n)
+            output.send(skill_id{ own, 0 }, dice_added{ own.player_id(), {} });
+        CHECK(first.get<energy_changed>().current == 1);
+        CHECK(records[1].segment() == 1);
+        CHECK(records[1].get<energy_changed>().current == 2);
+        output.forward(first);
+        output.forward(records[1]);
+    };
+    log_state log;
+    skill_source skill{ scenario::multiple, &log };
+    character_source character;
+    const auto [library, ids] = givm::test::compile_definitions_with_program(
+        { .mode = compile_mode::normal, .settlement = arrange }, std::tuple{
+            settle{}, set_energy{ .target = { relative_player::self, 0 }, .value = 1 }, end_segment{},
+            set_energy{ .target = { relative_player::self, 0 }, .value = 2 }, settle{ .damage = damage_summary_scope::segment },
+            set_energy{ .target = { relative_player::self, 0 }, .value = 3 }, settle{}, settle{},
+            end_game{ game_result::both_loss } }, std::tuple{}, skill, character);
+    auto table = make_table(library, ids);
+    givm::executor execution;
+    REQUIRE(execution.start(library, table).resume(library, table, givm_test::zero_random) == execution_state::finished);
+    CHECK(calls == 4);
+    REQUIRE(log.energy.size() == 130);
+    CHECK(log.energy.front() == 0);
+    CHECK(std::ranges::count(log.energy, 2u) == 128);
+    CHECK(log.energy.back() == 3);
+}
+
+TEST_CASE("invalid damage summary scopes are diagnosed when compiling a settlement", "[settlement][compile]")
+{
+    using namespace givm;
+    const auto invalid = static_cast<damage_summary_scope>(99);
+    const auto result = compile(givm_test::make_source_library(), givm_test::basic_sources,
+        std::tuple{ settle{ .damage = invalid } }, std::tuple{}, { .mode = compile_mode::normal });
+    REQUIRE_FALSE(result);
+    REQUIRE(result.error().size() == 1);
+    const auto* error = std::get_if<settle_error>(&result.error().front().reason);
+    REQUIRE(error);
+    CHECK(error->value == invalid);
 }
 
 TEST_CASE("response continuation waits for deferred effects and ignores their return values", "[settlement]")
@@ -390,7 +473,7 @@ TEST_CASE("immediate effects reject segment ends and settlement during compilati
     skill_source skill{ kind, &log };
     auto sources = givm_test::make_source_library();
     REQUIRE(sources.add(skill));
-    const auto result = givm::compile(sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, mode);
+    const auto result = givm::compile(sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, { .mode = mode });
     REQUIRE_FALSE(result);
     REQUIRE(result.error().size() == 1);
     const auto* error = std::get_if<givm::effect_command_not_allowed>(&result.error().front().reason);

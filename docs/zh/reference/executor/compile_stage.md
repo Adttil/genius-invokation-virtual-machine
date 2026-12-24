@@ -10,7 +10,8 @@ enum class compile_stage
     source_selection,
     history_layout,
     definition,
-    program
+    program,
+    options
 };
 ```
 
@@ -20,7 +21,8 @@ enum class compile_stage
 
 | | |
 | --- | --- |
-| `source_selection` | 合并基础定义、选择定义及准备依赖闭包 |
+| `options` | 检查 [`compile_options`](compile_options.md) 的枚举和整理函数 |
+| `source_selection` | 选择定义及准备依赖闭包 |
 | `history_layout` | 准备历史摘要的字段布局 |
 | `definition` | 执行定义源的编译与静态查询 |
 | `program` | 验证和编译命令序列 |

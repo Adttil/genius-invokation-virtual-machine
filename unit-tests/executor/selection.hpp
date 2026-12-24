@@ -224,7 +224,7 @@ TEST_CASE("dice checks validate available counts and rerolls without changing a 
         std::tuple{
             givm::start_dice_roll_phase{ .count = 4, .reroll_count = { 1, 2 } },
             givm::settle{}, givm::end_game{ givm::game_result::both_loss }
-        }, std::tuple{}, mode
+        }, std::tuple{}, { .mode = mode }
     ));
     givm::table table{ { .self_player = givm::player_id{ 0 } } };
     givm_test::executor_driver execution;

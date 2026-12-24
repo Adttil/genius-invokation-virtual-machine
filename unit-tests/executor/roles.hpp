@@ -66,14 +66,14 @@ namespace givm_test::executor::roles
             {
                 if(static_compile)
                     return givm::definition_library::compile(sources, givm_test::basic_sources,
-                        selection, commands, commands, mode, public_tags);
+                        selection, commands, commands, { .mode = mode, .public_tags = public_tags });
                 return givm::compile(sources, givm_test::basic_sources,
-                    selection, commands, commands, mode, public_tags);
+                    selection, commands, commands, { .mode = mode, .public_tags = public_tags });
             }
             if(static_compile)
                 return givm::definition_library::compile(sources, givm_test::basic_sources,
-                    commands, commands, mode, public_tags);
-            return givm::compile(sources, givm_test::basic_sources, commands, commands, mode, public_tags);
+                    commands, commands, { .mode = mode, .public_tags = public_tags });
+            return givm::compile(sources, givm_test::basic_sources, commands, commands, { .mode = mode, .public_tags = public_tags });
         };
         const auto [library, ids] = givm_test::require_success(span_commands
             ? compile_program(std::span<const givm::any_command>{}) : compile_program(std::tuple{}));
@@ -92,7 +92,7 @@ namespace givm_test::executor::roles
         CHECK_FALSE(library.public_tags(id).has(ids.get_tag_id("unused")));
 
         const auto [private_library, private_ids] = givm_test::require_success(givm::compile(
-            sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, mode));
+            sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, { .mode = mode }));
         const auto private_id = private_ids.get_id<givm::definition_category::card>(card.name());
         CHECK(private_library.public_tag_count() == 0);
         CHECK(private_library.has_tag(private_id, private_ids.get_tag_id("z_public")));
@@ -110,7 +110,7 @@ namespace givm_test::executor::roles
             std::tuple{ givm::draw_cards{ .position = 0 },
                 givm::draw_cards{ .player = givm::relative_player::opponent, .position = 0 },
                 givm::replace_cards_both{}, givm::settle{}, givm::end_game{ givm::game_result::both_loss } },
-            std::tuple{}, givm::compile_mode::normal, public_tags));
+            std::tuple{}, { .mode = givm::compile_mode::normal, .public_tags = public_tags }));
         const auto card_definition = ids.get_id<givm::definition_category::card>(card.name());
         const auto visible_tag = ids.get_tag_id("z_public");
         const auto private_tag = ids.get_tag_id("a_private");

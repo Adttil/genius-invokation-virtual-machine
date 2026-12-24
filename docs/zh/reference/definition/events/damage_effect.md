@@ -2,7 +2,7 @@
 
 # givm::damage_effect
 
-加值和倍率已经处理后的即时减伤、护盾时机。只有 `std::uint32_t value` 可修改。`source`、`target`、`type`、`flags` 和 `optional_reaction_id reaction` 只读。响应结束后以最终值扣血，更新本次结算中该目标的伤害汇总，并将该目标计入本段的 [`after_damage`](after_damage.md) 通知。反应槽位不会根据期间改变的附着重新判定。
+加值和倍率已经处理后的即时减伤、护盾时机。只有 `std::uint32_t value` 可修改。`source`、`target`、`type`、`flags` 和 `optional_reaction_id reaction` 只读。响应结束后以最终值扣血，登记一条 [`damage_hit`](damage_hit.md)。结算点按整理规则生成 [`after_damage`](after_damage.md) 通知。反应槽位不会根据期间改变的附着重新判定。
 
 ## 示例
 

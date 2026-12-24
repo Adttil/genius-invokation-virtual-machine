@@ -107,7 +107,7 @@ TEST_CASE("support transfer validates the root command and fixed target", "[tran
     const auto commands = std::tuple{
         givm::transfer_support{},
         givm::transfer_support{ static_cast<relative_player>(255), support_definition_id{ 99 } } };
-    const auto result = compile(sources, basic_sources, commands, std::tuple{}, compile_mode::normal);
+    const auto result = compile(sources, basic_sources, commands, std::tuple{}, { .mode = compile_mode::normal });
     REQUIRE_FALSE(result);
     const auto& errors = result.error();
     REQUIRE(errors.size() == 3);

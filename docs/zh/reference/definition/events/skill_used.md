@@ -28,7 +28,7 @@ struct skill_used;
 
 [`use_skill`](../commands/use_skill.md) 在技能自身效果结束时将本事件登记到调用者的结算域。后续命令可继续运行，直到显式结算点或普通效果自动结算。天赋牌中的使用后通知会在 [`card_played`](card_played.md) 之前完成。
 
-响应者通过 [`context.library().used_skill_flags(event, context.table())`](../../executor/definition_library/used_skill_flags.md) 读取此刻有效的技能性质。较早的响应若切换出战角色或移除附属，后续响应可能得到不同结果。全部响应完成后，仅清除仍处于 `consumed` 的下落攻击状态。
+响应者通过 [`context.library().used_skill_flags(event, context.table())`](../../executor/definition_library/used_skill_flags.md) 读取此刻有效的技能性质。较早的响应若切换出战角色或移除附属，后续响应可能得到不同结果。技能收尾单独登记。内置规则在全部响应完成后执行收尾，仅清除仍处于 `consumed` 的下落攻击状态。
 
 ## 示例
 

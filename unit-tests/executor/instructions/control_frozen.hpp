@@ -215,7 +215,7 @@ namespace
         REQUIRE(sources.add(character, driver, ordinary, control, immunity, ordinary_attachment, card,
             givm::genshin_impact::frozen_3_3_0));
         return givm_test::require_success(compile(sources, basics, std::tuple{ givm::start_battle{}, givm::settle{} }, round,
-            observed ? givm::compile_mode::observed : givm::compile_mode::normal));
+            { .mode = observed ? givm::compile_mode::observed : givm::compile_mode::normal }));
     }
 
     void load_scenario(givm::table& table, const givm::definition_library& library, const givm::issued_id_map& ids)

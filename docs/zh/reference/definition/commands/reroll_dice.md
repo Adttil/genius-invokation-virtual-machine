@@ -91,7 +91,7 @@ int main()
         std::tuple{
             givm::reroll_dice{ .player = givm::relative_player::self, .reroll_count = 2 },
             givm::settle{}, givm::end_game{ .result = givm::game_result::both_loss }
-        }, std::tuple{}, givm::compile_mode::normal);
+        }, std::tuple{}, { .mode = givm::compile_mode::normal });
     if(not library_result)
     {
         std::println("{}", error_string(library_result.error()));

@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <iterator>
+#include <memory>
 
 #include "../table.hpp"
 #include "../enums/action_speed.hpp"
@@ -385,6 +387,70 @@ namespace givm
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(damage_effect);
     };
 
+    struct damage_hit
+    {
+        damage_source_id source;
+        character_id target;
+        std::uint32_t value;
+        damage_type type;
+        damage_flags flags;
+        optional_reaction_id reaction{};
+        bool defeated = false;
+    };
+
+    namespace detail { struct damage_notice; }
+
+    class damage_hits_view
+    {
+        friend struct detail::damage_notice;
+
+        const unsigned char* records_ = nullptr;
+        const std::size_t* offsets_ = nullptr;
+        std::size_t count_ = 0;
+
+        damage_hits_view(const unsigned char* records, const std::size_t* offsets, std::size_t count) noexcept
+        : records_{ records }, offsets_{ offsets }, count_{ count }
+        {}
+
+    public:
+        class iterator
+        {
+            friend class damage_hits_view;
+
+            const unsigned char* records_ = nullptr;
+            const std::size_t* offset_ = nullptr;
+
+            iterator(const unsigned char* records, const std::size_t* offset) noexcept
+            : records_{ records }, offset_{ offset }
+            {}
+
+        public:
+            using iterator_category = std::forward_iterator_tag;
+            using value_type = damage_hit;
+            using difference_type = std::ptrdiff_t;
+
+            iterator() noexcept = default;
+
+            const damage_hit& operator*() const noexcept
+            {
+                return *std::launder(reinterpret_cast<const damage_hit*>(records_ + *offset_));
+            }
+
+            const damage_hit* operator->() const noexcept { return &**this; }
+            iterator& operator++() noexcept { ++offset_; return *this; }
+            iterator operator++(int) noexcept { auto old = *this; ++*this; return old; }
+            friend bool operator==(iterator, iterator) noexcept = default;
+        };
+
+        damage_hits_view() noexcept = default;
+        std::size_t size() const noexcept { return count_; }
+        bool empty() const noexcept { return count_ == 0; }
+        const damage_hit& operator[](std::size_t index) const noexcept { return *iterator{ records_, offsets_ + index }; }
+        const damage_hit& front() const noexcept { return (*this)[0]; }
+        iterator begin() const noexcept { return { records_, offsets_ }; }
+        iterator end() const noexcept { return { records_, offsets_ + count_ }; }
+    };
+
     struct after_damage
     {
         static constexpr event_category category = event_category::normal;
@@ -395,10 +461,8 @@ namespace givm
         const damage_flags flags;
         const elemental_reaction_mask reaction{};
         const bool defeated = false;
-        const element first_swirlable_element = element::none;
-        const element first_swirled_element = element::none;
-        const element first_swirled_element_by_character_or_summon = element::none;
         const damage_flags first_flags{};
+        const damage_hits_view hits{};
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(after_damage);
     };
 

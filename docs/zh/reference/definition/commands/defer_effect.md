@@ -14,7 +14,7 @@ struct defer_effect
 };
 ```
 
-登记一个延迟效果。执行器在当前结算域的下一个结算点按登记顺序执行它。
+登记一个延迟效果。执行器在当前结算域的下一个结算点按[整理函数](../../executor/settlement_fn.md)安排的位置执行它。
 
 ## 成员类型
 
@@ -110,7 +110,7 @@ int main()
     if(not sources.add(source)) return 1;
     auto result = compile(sources, basics, std::tuple{},
         std::tuple{ givm::start_round{}, givm::settle{}, givm::end_game{ givm::game_result::both_loss } },
-        givm::compile_mode::normal);
+        { .mode = givm::compile_mode::normal });
     if(not result)
     {
         std::println("{}", error_string(result.error()));

@@ -198,7 +198,7 @@ TEST_CASE("an ended player keeps a skip for the next round", "[skip_action][begi
 TEST_CASE("invalid skip action players are rejected during compilation", "[skip_action][command_check]")
 {
     const auto result = givm::compile(make_source_library(), basic_sources,
-        std::tuple{ givm::skip_action{ static_cast<relative_player>(2) } }, std::tuple{}, compile_mode::normal);
+        std::tuple{ givm::skip_action{ static_cast<relative_player>(2) } }, std::tuple{}, { .mode = compile_mode::normal });
     REQUIRE_FALSE(result);
     REQUIRE(result.error().size() == 1);
     CHECK(std::get<skip_action_error>(result.error()[0].reason).cause == skip_action_error::reason::invalid_player);

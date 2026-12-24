@@ -14,6 +14,8 @@ using compile_error_reason = std::variant</* 下表中的全部错误类型 */>;
 
 | | |
 | --- | --- |
+| [`effect_command_not_allowed`](effect_command_not_allowed.md) | 效果使用了事件类别不允许的命令 |
+| [`invalid_compile_option`](invalid_compile_option.md) | 编译选项无效 |
 | [`source_conflict`](../definition/source_conflict.md) | 基础定义与源集合的同名冲突 |
 | [`source_missing_dependency`](../definition/source_missing_dependency.md) | 定义源缺少名称依赖 |
 | [`source_selection_error`](../definition/source_selection_error.md) | 选择的定义或其依赖不存在 |
@@ -31,7 +33,7 @@ using compile_error_reason = std::variant</* 下表中的全部错误类型 */>;
 
 ## 注意
 
-需要编译检查的命令各自提供错误类型；`end_segment`、`settle` 等无参数流程命令不增加错误候选。可以直接用 `std::get_if<givm::set_active_character_error>(&error.reason)` 检查切人命令的错误，也可沿用 `givm::set_active_character::error_type` 别名，不需要先取得一层通用命令错误。
+需要编译检查的命令各自提供错误类型；`end_segment` 等无参数流程命令不增加错误候选。可以直接用 `std::get_if<givm::set_active_character_error>(&error.reason)` 检查切人命令的错误，也可沿用 `givm::set_active_character::error_type` 别名，不需要先取得一层通用命令错误。
 
 `fixed_effect_input_error` 的 `reason` 使用 [`effect_input_error_reason`](effect_input_error_reason.md)，在 Debug 和 Release 编译时检查固定延迟调用的入口、输入数量、类型和嵌套参数。检查直接返回诊断，不依赖运行期异常检查。
 

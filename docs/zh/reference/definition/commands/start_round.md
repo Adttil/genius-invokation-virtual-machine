@@ -54,7 +54,7 @@ int main()
         std::tuple{
             givm::start_dice_roll_phase{ .count = 0, .reroll_count = { 0, 0 } },
             givm::start_round{}, givm::settle{}
-        }, givm::compile_mode::normal);
+        }, { .mode = givm::compile_mode::normal });
     if(not library_result)
     {
         std::println("{}", error_string(library_result.error()));

@@ -23,7 +23,7 @@ struct select
 
 ## 结算
 
-1. 命令在当前段的混合队列中依次登记挑选请求和 [`selected`](../events/selected.md) 通知，继续执行后续命令。候选为空时跳过两项登记。
+1. 命令在当前段的事件队列中依次登记挑选请求和 [`selected`](../events/selected.md) 通知，继续执行后续命令。候选为空时跳过两项登记。
 2. [结算](settle.md)到该请求时，执行器返回 `selection0` 或 `selection1`，等待指定玩家输入。只有一项也需要提交选择。
 3. 调用方通过[挑选视图](../../executor/execution_view/selection.md)查看候选并提交从 0 开始的下标。执行器向所选例程发送 [`this_routine_call`](../events/this_routine_call.md)。多个候选可以使用同一例程并携带不同参数。
 4. 所选例程及其派生效果全部结算后，执行器广播 `selected`。处理完该通知才继续外层队列中的下一项。
@@ -109,7 +109,7 @@ int main()
     if(not sources.add(routine, card)) return 1;
     auto result = compile(sources, givm::genshin_impact::reaction_names_3_3_0,
         std::tuple{}, std::tuple{ givm::start_round{}, givm::settle{},
-            givm::end_game{ givm::game_result::both_loss } }, givm::compile_mode::normal);
+            givm::end_game{ givm::game_result::both_loss } }, { .mode = givm::compile_mode::normal });
     if(not result) return 1;
     const auto [library, ids] = std::move(*result);
     givm::table table{};

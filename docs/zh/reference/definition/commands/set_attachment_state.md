@@ -45,7 +45,7 @@ struct set_attachment_state
 
 例如当前值为 3、定义上限为 2，普通模式设置为 3 或 4 均得到 3，设置为 2 得到 2。需要补足次数且保留原有次数时，定义应提交原值与补足目标中的较大者；直接提交较小的值表示明确降低。
 
-命令立即写入状态，并将 [this_attachment_state_change](../events/this_attachment_state_change.md) 加入混合队列。后续命令可直接读取新状态。结算时由原实体响应，层数或本回合次数归零时是否离场由定义决定。
+命令立即写入状态，并将 [this_attachment_state_change](../events/this_attachment_state_change.md) 加入事件队列。后续命令可直接读取新状态。结算时由原实体响应，层数或本回合次数归零时是否离场由定义决定。
 
 ## 编译检查
 

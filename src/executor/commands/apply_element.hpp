@@ -15,12 +15,15 @@ namespace givm::detail
 
     struct reaction_driver
     {
-        static optional_reaction_id record(execution_context& context, const element_application_source_id& source,
+        static optional_reaction_id record(const definition_library& library, execution_context& context,
+            const element_application_source_id& source,
             character_id target, element incoming, element_aura aura, element_application_cause cause, damage_flags flags)
         {
             const auto slot = reaction_from_aura(aura, incoming);
             if(slot == elemental_reaction::none) return {};
-            const reaction_id reaction{ other_player(target.player_id()), slot };
+            const auto owner = library.reaction_owner() == reaction_ownership::source
+                ? source_player(source) : other_player(target.player_id());
+            const reaction_id reaction{ owner, slot };
             // Reserve the reaction's place before modifiers and nested reactions register their effects.
             append_event_record(context, after_elemental_reaction{ source, target, incoming, aura, reaction, cause, flags });
             return reaction;
@@ -108,7 +111,8 @@ namespace givm::detail
         const auto target = table[input.target];
         if(not target || not target.state().alive) return context.advance(reaction_effect_extent);
         const auto aura = target.state().aura;
-        const auto reaction = reaction_driver::record(context, input.source, input.target, input.element, aura, input.cause, {});
+        const auto reaction = reaction_driver::record(library, context, input.source, input.target,
+            input.element, aura, input.cause, {});
         return reaction_driver::start(library, table, context, random, input.source, input.target,
             input.element, aura, reaction, input.cause, {}, context.position());
     }

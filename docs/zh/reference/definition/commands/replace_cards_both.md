@@ -82,7 +82,7 @@ int main()
     auto library_result = compile(
         sources, basics,
         std::tuple{ givm::draw_cards{ .position = 0, .count = 1 }, givm::draw_cards{ .player = givm::relative_player::opponent, .position = 0, .count = 1 }, givm::replace_cards_both{} },
-        std::tuple{}, givm::compile_mode::normal);
+        std::tuple{}, { .mode = givm::compile_mode::normal });
     if(not library_result)
     {
         std::println("{}", error_string(library_result.error()));

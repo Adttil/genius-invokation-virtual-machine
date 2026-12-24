@@ -204,7 +204,7 @@ TEST_CASE("fixed deferred payload type mismatches are compile diagnostics", "[ef
     auto sources = givm_test::make_source_library();
     REQUIRE(sources.add(source, source.passive));
     const auto result = givm::compile(sources, givm_test::basic_sources,
-        std::tuple{ givm::settle{}, givm::end_game{ givm::game_result::both_loss } }, std::tuple{}, givm::compile_mode::normal);
+        std::tuple{ givm::settle{}, givm::end_game{ givm::game_result::both_loss } }, std::tuple{}, { .mode = givm::compile_mode::normal });
     REQUIRE_FALSE(result);
     bool found = false;
     for(const auto& diagnostic : result.error())
@@ -232,7 +232,7 @@ TEST_CASE("fixed deferred protocol errors return compile diagnostics in every bu
     auto sources = givm_test::make_source_library();
     REQUIRE(sources.add(source));
     const auto result = givm::compile(sources, givm_test::basic_sources,
-        std::tuple{}, std::tuple{}, mode);
+        std::tuple{}, std::tuple{}, { .mode = mode });
     REQUIRE_FALSE(result);
     REQUIRE(result.error().size() == 1);
     const auto& diagnostic = result.error().front();

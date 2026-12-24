@@ -280,7 +280,7 @@ namespace
         REQUIRE(sources.add(observer, character, ordinary, fast, combat, later, immunity, plain,
             givm::genshin_impact::frozen_3_3_0));
         return givm_test::require_success(compile(sources, basics, std::tuple{ givm::start_battle{}, givm::settle{} }, round,
-            observed ? givm::compile_mode::observed : givm::compile_mode::normal));
+            { .mode = observed ? givm::compile_mode::observed : givm::compile_mode::normal }));
     }
 
     givm::table make_table(prepared_log& log, const givm::definition_library& library, const givm::issued_id_map& ids)

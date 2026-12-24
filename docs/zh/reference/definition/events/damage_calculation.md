@@ -2,7 +2,7 @@
 
 # givm::damage_calculation
 
-伤害属性确定后、扣血前的即时计算。`value`、`multiplier_numerator`、`multiplier_denominator` 和 `cancel_reaction_bonus` 可修改，来源、目标、类型、属性、`reaction_id reaction` 和原附着 `reacted_aura` 只读。
+伤害属性确定后、扣血前的即时计算。`value`、`multiplier_numerator`、`multiplier_denominator` 和 `cancel_reaction_bonus` 可修改，来源、目标、类型、属性、`optional_reaction_id reaction` 和原附着 `reacted_aura` 只读。
 
 普通响应一次广播内完成加值和倍率修饰；除非 `cancel_reaction_bonus` 为 true，随后告知所选反应定义完成反应加伤。最后统一应用倍率、向上取整，再进入 `damage_effect`。不会先为后续伤害提前推进附着；每条命令读取当前牌桌。
 

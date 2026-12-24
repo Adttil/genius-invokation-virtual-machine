@@ -4,7 +4,7 @@
 
 定义于头文件 `<givm/definition.hpp>`
 
-每段对每个受伤角色发送一次伤害后通知。同一结算域内，在同一个结算点处理的各段共享该角色的伤害汇总。通知次数和击倒归属按段确定，响应读取通知时的牌桌。
+结算点处理伤害时发送的只读通知。每条通知对应一个受伤角色，`hits` 保留构成这次通知的各次命中。响应读取通知时的牌桌。
 
 ## 成员对象
 
@@ -12,29 +12,38 @@
 
 | 名称 | 类型 | 说明 |
 | --- | --- | --- |
-| `source` | `const damage_source_id` | 本次结算对该目标首次记录的伤害来源 |
+| `source` | `const damage_source_id` | 本次汇总中首次命中的来源 |
 | `target` | `const character_id` | 受伤角色 |
-| `value` | `const std::uint32_t` | 本次结算对该目标的最终伤害值之和，饱和至 `UINT32_MAX` |
+| `value` | `const std::uint32_t` | 本次汇总中各次命中的最终伤害值之和，饱和至 `UINT32_MAX` |
 | `type` | `const damage_type_mask` | 这些伤害的类型集合 |
 | `flags` | `const damage_flags` | 这些伤害的属性按位或 |
-| `first_flags` | `const damage_flags` | `source` 对应的首击属性 |
 | `reaction` | `const elemental_reaction_mask` | 这些伤害触发的反应槽位集合 |
-| `defeated` | `const bool` | 该目标是否在本段收尾时被确认击倒 |
-| `first_swirlable_element` | `const element` | 首次冰、水、火或雷元素伤害的元素 |
-| `first_swirled_element` | `const element` | 首次触发扩散时被扩散的元素 |
-| `first_swirled_element_by_character_or_summon` | `const element` | 首次由角色、技能、造成角色技能伤害的附属或召唤物触发扩散时被扩散的元素 |
+| `defeated` | `const bool` | 本次通知是否承担一次确认击倒 |
+| `first_flags` | `const damage_flags` | `source` 对应的首击属性 |
+| `hits` | [`const damage_hits_view`](damage_hits_view.md) | 按汇总时给定的顺序排列的命中。内置规则保留登记顺序 |
 
-最终伤害为 0 的命中也参与汇总。即使首击伤害为 0，后续命中或击倒也不改变 `source` 和 `first_flags`。判断首击的技能归属可用 [`skill_damage_character(event.source, event.first_flags)`](damage_source_id.md#技能伤害归属)。`flags` 中的 `skill_damage` 可能来自后续命中。[`end_segment`](../commands/end_segment.md) 保留汇总，[`settle`](../commands/settle.md) 完成后重新累计。独立结算域各自汇总。
-
-三个元素字段分别按本次结算中该目标的命中顺序取第一个符合条件的值，跨段共享，没有符合条件的命中时为 `element::none`。判断扩散来源时使用触发该次扩散的命中来源。例如先由卡牌扩散水，随后由召唤物扩散火，则 `first_swirled_element` 为 `element::hydro`，`first_swirled_element_by_character_or_summon` 为 `element::pyro`。
+`source` 和 `first_flags` 取自 `hits.front()`，即使首击伤害为零。判断首击的技能归属可用 [`skill_damage_character(event.source, event.first_flags)`](damage_source_id.md#技能伤害归属)。判断哪次扩散由召唤物引发时，应逐击检查同一条 [`damage_hit`](damage_hit.md) 的 `reaction` 和 `source`。汇总的 `flags` 或 `type` 可能包含其他命中的属性。
 
 以 `event.type[damage_type::pyro]` 或 `event.reaction[elemental_reaction::melt]` 判断集合成员。同一反应槽位出现多次也只占一位。需要逐次处理反应时，订阅 [`after_elemental_reaction`](after_elemental_reaction.md)。
 
-每段先处理混合和入手通知，再依次通知本段未击倒、已击倒的目标。两组内都按本段首次受伤顺序处理。已击倒目标的通知前先完成附属清理，逐个发送 [`this_character_defeated`](this_character_defeated.md) 及离场通知。即使角色在通知前已复苏，本段的 `defeated` 仍为 `true`。
+## 汇总范围和击倒
+
+[`official_settlement`](../../executor/settlement_fn.md) 每段对每个受伤角色通知一次。[`settle`](../commands/settle.md) 的 `damage` 决定同一角色在不同段中的通知是否共享汇总。另两种内置规则逐击通知，每条通知的 `hits` 都只有一项。独立结算域的命中互相隔离。
+
+即使共享汇总，只有确认击倒的那一段才报告 `defeated`。逐击模式下，只有导致这次击倒的命中报告 `defeated`。后续复苏不改变已经确认的结果。判断本次通知能否触发击倒效果，应直接检查 `event.defeated`，因为共享的 `hits` 中可能包含另一段的击倒。
+
+默认规则在处理击倒通知时先确定伤害响应者及顺序，再逐个清理角色附属并发送 [`this_character_defeated`](this_character_defeated.md) 及离场通知，最后更新伤害历史并通知仍然有效的响应者。清理期间新增的实体不会收到本次通知。
 
 ## 示例
 
-假设同一目标剩余 4 点生命，第一段受到 1 点冰伤，第二段受到 3 点火伤（含融化加伤）。两段在同一结算点处理且对局继续。两次 `after_damage` 的 `value` 均为 4，`first_swirlable_element` 均为 `element::cryo`，`reaction` 均含融化，只有第二次的 `defeated` 为 `true`。实际发生的这一次融化只产生一次 `after_elemental_reaction`。
+同一目标剩余 4 点生命，第一段受到 1 点冰伤，第二段受到 3 点火伤（含融化加伤）。两段在同一结算点处理且对局继续。
+
+| 规则 | 第一次通知 | 第二次通知 |
+| --- | --- | --- |
+| 默认跨段汇总 | 4 点，两次命中，包含融化 | 4 点，两次命中，包含融化，击倒 |
+| 按段汇总或逐击通知 | 1 点，一次命中，无反应 | 3 点，一次命中，包含融化，击倒 |
+
+实际发生的这一次融化只登记一次 `after_elemental_reaction`。
 
 ```cpp
 #include <print>

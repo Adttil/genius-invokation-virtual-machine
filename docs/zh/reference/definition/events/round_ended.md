@@ -8,7 +8,7 @@
 struct round_ended;
 ```
 
-本回合结束的通知。响应者可以结算回合结束时生效的效果。由 [`end_round`](../commands/end_round.md) 发起的全场广播完成后，双方的 [`plunging`](../../enums/plunging_status.md) 同时变为 `none`。
+本回合结束的通知。响应者可以结算回合结束时生效的效果。[`end_round`](../commands/end_round.md) 同时登记全场广播与独立收尾工作。内置规则在广播完成后执行收尾，将双方的 [`plunging`](../../enums/plunging_status.md) 设为 `none`。
 
 ## 注意
 
@@ -55,7 +55,7 @@ int main()
     if(not sources.add(source)) return 1;
     auto library_result = compile(
         sources, basics,
-        std::tuple{}, std::tuple{}, givm::compile_mode::normal);
+        std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal });
     if(not library_result)
     {
         std::println("{}", error_string(library_result.error()));

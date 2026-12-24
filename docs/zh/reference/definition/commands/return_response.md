@@ -45,7 +45,7 @@ struct return_response
 
 [`add_effect`](../../executor/definition_compile_context/add_effect.md) 及具名接口只处理到第一条本命令，其后命令不再检查、编译或要求输入。有效序列未显式返回时，自动补上 `return_response{ .index = return_response::null }`。
 
-普通效果和实际执行的预览效果在返回前自动完成末段收尾及后续结算。立即效果返回时保留外层当前段。费用响应只调用一次，执行缓存的预览效果时忽略返回编号。[延迟效果](defer_effect.md) 的返回编号也会被忽略，不延长登记它的父响应链。
+普通效果和实际执行的预览效果在返回前自动完成末段收尾及后续结算。即使紧邻返回写有 [`settle`](settle.md)，此处仍会独立调用一次整理函数。立即效果返回时保留外层当前段。费用响应只调用一次，执行缓存的预览效果时忽略返回编号。[延迟效果](defer_effect.md) 的返回编号也会被忽略，不延长登记它的父响应链。
 
 [`defer_routine`](defer_routine.md) 和 [`select`](select.md) 发起的[例程调用](../events/this_routine_call.md)拥有自己的响应链。普通编号会继续调用该例程，全部响应结束后才恢复外层结算。
 

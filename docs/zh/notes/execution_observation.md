@@ -56,7 +56,7 @@
 
 ## 普通编译与观察编译
 
-最终 `compile` 显式接收 `compile_mode`，编译上下文把模式传给每个 command 的编译函数。`normal` 只保留输入和终局暂停，`observed` 额外保留已约定的领域观察现场。两种模式编译为相同的 `definition_library` 类型，运行时均通过视图的输入提交或 `resume` 推进。
+`compile` 从 `compile_options::mode` 取得 `compile_mode`，编译上下文把模式传给每个 command 的编译函数。`normal` 只保留输入和终局暂停，`observed` 额外保留已约定的领域观察现场。两种模式编译为相同的 `definition_library` 类型，运行时均通过视图的输入提交或 `resume` 推进。
 
 两种模式保留相同的规则、响应顺序与输入语义，但不要求使用相同的指令数量、执行函数、静态参数类型或内部栈布局。观察模式可以添加恢复入口；普通模式可以直接完成对应工作，不必兼容观察专用的恢复位置。
 

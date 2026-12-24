@@ -163,7 +163,7 @@ TEST_CASE("removing dice updates all types before notifying and resumes nested e
     REQUIRE(sources.add(initialization, character));
     const auto [library, ids] = givm_test::require_success(compile(sources, givm_test::basic_sources,
         std::tuple{ givm::start_battle{}, givm::settle{}, givm::start_round{}, givm::settle{}, givm::end_game{ givm::game_result::both_loss } },
-        std::tuple{}, mode));
+        std::tuple{}, { .mode = mode }));
     givm::table table{ { .round_number = 1, .active_player = givm::player_id{ 0 }, .self_player = givm::player_id{ 1 } },
         { .dice = log.expected[0] }, { .dice = log.expected[1] } };
     load_deck(table, library, {}, { .characters = { ids.get_id<givm::definition_category::character>(character.name()) } });
@@ -218,7 +218,7 @@ TEST_CASE("successive end-round collectors choose dice from the updated pool", "
     REQUIRE(sources.add(initialization, character));
     const auto [library, ids] = givm_test::require_success(compile(sources, givm_test::basic_sources,
         std::tuple{ givm::start_battle{}, givm::settle{}, givm::end_round{}, givm::settle{}, givm::end_game{ givm::game_result::both_loss } },
-        std::tuple{}, mode));
+        std::tuple{}, { .mode = mode }));
     givm::dice_counts initial;
     initial[givm::elemental_dice::hydro] = 1;
     initial[givm::elemental_dice::pyro] = 1;

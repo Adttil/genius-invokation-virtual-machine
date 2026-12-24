@@ -867,7 +867,7 @@ TEST_CASE("official burning flame keeps extra usages when summoned again", "[sum
     const auto basics = givm_test::basic_sources;
     const auto program = std::tuple{ givm::start_round{}, givm::settle{}, givm::end_game{ givm::game_result::both_loss } };
     const auto [library, ids] = givm_test::require_success(
-        compile(sources, basics, program, std::tuple{}, givm::compile_mode::normal));
+        compile(sources, basics, program, std::tuple{}, { .mode = givm::compile_mode::normal }));
     constexpr givm::player_id player{ 0 };
     givm::table table{ { .self_player = player }, { .active_character = givm::character_id{ player, 0 } }, {} };
     load_deck(table, library, { .characters = { ids.get_id<givm::definition_category::character>(driver.name()) } }, {});

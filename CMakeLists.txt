@@ -22,6 +22,7 @@ add_library(
     src/definition/source_library.cpp
     src/definition/issued_id_map.cpp
     src/executor/library.cpp
+    src/executor/settlement.cpp
 )
 add_library(givm::givm ALIAS givm)
 target_compile_features(givm PUBLIC cxx_std_23)

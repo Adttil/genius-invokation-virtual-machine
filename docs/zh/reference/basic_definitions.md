@@ -44,7 +44,7 @@
 
 ## 结晶与护盾
 
-`shield_3_3_0_source` 的静态对象为 `shield_3_3_0`。默认结晶反应使触发它的本次伤害增加 1，并在反应目标的对方生成一点护盾。已有同定义护盾时累加一点，通常最多两点。若其他效果已使层数超过两点，重复结晶不会降低已有层数。独立附着引发结晶时仍生成护盾，但不产生伤害或反应加伤。加伤和后续效果可以通过各自的取消标记控制。
+`shield_3_3_0_source` 的静态对象为 `shield_3_3_0`。默认结晶反应使触发它的本次伤害增加 1，并为[反应映射所属一方](executor/reaction_ownership.md)生成一点护盾。已有同定义护盾时累加一点，通常最多两点。若其他效果已使层数超过两点，重复结晶不会降低已有层数。独立附着引发结晶时仍生成护盾，但不产生伤害或反应加伤。加伤和后续效果可以通过各自的取消标记控制。
 
 护盾响应 [`damage_effect`](definition/events/damage_effect.md)，在数值及倍率计算后抵消己方出战角色受到的非穿透伤害，每抵消一点消耗一层。它不抵消对后台角色的伤害或穿透伤害，层数为零时移除并发送 [`combat_status_removed`](definition/events/combat_status_removed.md)。生成时机遵循 [`deal_damage`](definition/commands/deal_damage.md) 的默认反应实体规则，不追溯影响引发它的伤害。
 
@@ -75,7 +75,7 @@ int main()
     givm::definition_source_library sources{};
     sources.add(givm::genshin_impact::reaction_sources_3_3_0());
     auto library_result = compile(
-        sources, basics, std::tuple{}, std::tuple{ givm::start_round{}, givm::settle{} }, givm::compile_mode::normal);
+        sources, basics, std::tuple{}, std::tuple{ givm::start_round{}, givm::settle{} }, { .mode = givm::compile_mode::normal });
     if(not library_result)
     {
         std::println("{}", error_string(library_result.error()));

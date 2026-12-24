@@ -96,16 +96,12 @@ namespace givm
 
 namespace givm::detail
 {
-    inline constexpr std::size_t no_boundary = std::size_t(-1);
-
     struct event_domain
     {
-        std::size_t last_boundary = no_boundary;
-    };
-
-    struct damage_domain
-    {
-        std::size_t segment_target_count = 0;
+        std::size_t segment_begin = 0;
+        std::size_t segment_count = 0;
+        std::size_t damage_slots = 0;
+        bool pending_dying = false;
     };
 
     struct notification_continuation
@@ -125,18 +121,15 @@ namespace givm::detail
 
         constexpr auto& stack(this auto& self) noexcept { return self.stack_; }
 
-        constexpr auto& damage_events(this auto& self) noexcept { return self.damage_events_; }
-        constexpr auto& hand_entry_events(this auto& self) noexcept { return self.hand_entry_events_; }
-        constexpr auto& mixed_events(this auto& self) noexcept { return self.mixed_events_; }
+        constexpr auto& event_records(this auto& self) noexcept { return self.event_records_; }
+        constexpr auto& event_queue(this auto& self) noexcept { return self.event_queue_; }
 
         void reset_event_queues()
         {
-            damage_events_.clear();
-            hand_entry_events_.clear();
-            mixed_events_.clear();
-            damage_events_.push(damage_domain{}, substack());
-            hand_entry_events_.push(substack());
-            mixed_events_.push(event_domain{}, substack());
+            event_records_.clear();
+            event_queue_.clear();
+            event_records_.push(substack());
+            event_queue_.push(event_domain{}, substack());
         }
 
         constexpr execution_position position() const noexcept { return position_; }
@@ -240,9 +233,8 @@ namespace givm::detail
 
         execution_position position_ = null_effect_position;
         frame_stack stack_;
-        frame_stack damage_events_;
-        frame_stack hand_entry_events_;
-        frame_stack mixed_events_;
+        frame_stack event_records_;
+        frame_stack event_queue_;
 #ifndef NDEBUG
         effect_debug_view debug_;
 #endif

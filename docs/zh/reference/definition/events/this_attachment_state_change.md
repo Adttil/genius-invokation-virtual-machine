@@ -4,7 +4,7 @@
 
 定义于头文件 `<givm/definition.hpp>`
 
-角色附属实体收到的自身状态修改通知。[set_attachment_state](../commands/set_attachment_state.md) 和 [modify_attachment_state](../commands/modify_attachment_state.md) 写入状态后，将通知加入混合队列。结算时仅交给原实体。若它已离场，则跳过通知。
+角色附属实体收到的自身状态修改通知。[set_attachment_state](../commands/set_attachment_state.md) 和 [modify_attachment_state](../commands/modify_attachment_state.md) 写入状态后，将通知加入事件队列。结算时仅交给原实体。若它已离场，则跳过通知。
 
 ```cpp
 struct this_attachment_state_change

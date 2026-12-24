@@ -74,7 +74,7 @@ TEST_CASE("a copied damage group resumes after the selected frozen definition's 
         givm::set_active_character{ givm::relative_character_target{ givm::relative_player::self } },
         givm::set_active_character{ givm::relative_character_target{ givm::relative_player::opponent } },
         givm::start_battle{}, givm::settle{}, givm::end_game{ givm::game_result::both_loss }
-    }, std::tuple{}, givm::compile_mode::observed));
+    }, std::tuple{}, { .mode = givm::compile_mode::observed }));
     givm::table table{ { .round_number = 1, .self_player = givm::player_id{ 0 } },
         { .active_character = givm::character_id{ givm::player_id{ 0 }, 0 } },
         { .active_character = givm::character_id{ givm::player_id{ 1 }, 0 } } };

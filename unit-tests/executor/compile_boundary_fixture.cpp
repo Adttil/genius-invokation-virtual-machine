@@ -116,9 +116,9 @@ namespace givm_test::executor::compile_boundary
             selection[static_cast<std::size_t>(givm::definition_category::card)] = card_names;
             const std::array<givm::any_command, 0> initialization{};
             const std::vector<givm::any_command> round_commands(round.begin(), round.end());
-            return givm::compile(*sources, givm_test::basic_sources, selection, initialization, round_commands, mode);
+            return givm::compile(*sources, givm_test::basic_sources, selection, initialization, round_commands, { .mode = mode });
         }
         return givm::compile(*sources, givm_test::basic_sources, std::span<const givm::any_command>{},
-            std::span<const givm::any_command>{ round }, mode);
+            std::span<const givm::any_command>{ round }, { .mode = mode });
     }
 }

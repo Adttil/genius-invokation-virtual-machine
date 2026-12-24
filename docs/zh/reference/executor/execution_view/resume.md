@@ -91,7 +91,7 @@ int main()
             givm::select_active_character_both{},
             givm::set_active_character{ .target = givm::relative_character_target{ givm::relative_player::self, 1 } },
             damages[0], givm::settle{} },
-        std::tuple{}, givm::compile_mode::observed);
+        std::tuple{}, { .mode = givm::compile_mode::observed });
     if(not library_result)
     {
         std::println("{}", error_string(library_result.error()));

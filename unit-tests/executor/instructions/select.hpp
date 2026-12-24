@@ -192,7 +192,7 @@ TEST_CASE("root programs cannot consume select or defer_routine inputs", "[selec
 {
     const auto sources = givm_test::make_source_library();
     const auto result = givm::compile(sources, givm_test::basic_sources,
-        std::tuple{ givm::select{}, givm::defer_routine{} }, std::tuple{}, givm::compile_mode::normal);
+        std::tuple{ givm::select{}, givm::defer_routine{} }, std::tuple{}, { .mode = givm::compile_mode::normal });
     REQUIRE_FALSE(result);
     REQUIRE(result.error().size() == 2);
     CHECK(std::holds_alternative<givm::select_error>(result.error()[0].reason));

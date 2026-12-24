@@ -115,7 +115,7 @@ TEST_CASE("convert_dice rejects dynamic root commands and invalid fixed conversi
     const auto result = givm::compile(givm_test::make_source_library(), givm_test::basic_sources,
         std::tuple{ givm::convert_dice{}, givm::convert_dice{
             static_cast<givm::relative_player>(9), dice, static_cast<givm::elemental_dice>(8) } },
-        std::tuple{}, givm::compile_mode::normal);
+        std::tuple{}, { .mode = givm::compile_mode::normal });
     REQUIRE_FALSE(result);
     const auto& errors = result.error();
     REQUIRE(errors.size() == 4);

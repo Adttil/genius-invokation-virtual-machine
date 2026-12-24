@@ -23,7 +23,7 @@
 
 牌组等每局输入不编入游戏规则程序。上层在对局开始前用 `issued_id_map` 链接名称，再由 `load_deck` 把 `linked_deck` 装入 table 并完成角色状态与技能初始化；随机洗牌、抽牌和出战角色选择等规则步骤由游戏流程命令执行。具体接口见 [牌组链接与装载](deck_initialization.md)。
 
-临时输入与调用现场保存在主执行栈中，待处理记录分别保存在伤害、入手和混合记录栈中。独立结算域的头部与其混合记录放在同一帧，根流程使用同样的布局；通用执行上下文不另存根范围或当前域定位。具体归属见[响应返回、分段与延迟程序](settlement_protocol.md)。随机源由每次执行时传入的随机函数提供，核心不持有生成器；已经取得的预发随机值可以保存在栈中，随 executor 一起复制。
+临时输入与调用现场保存在主执行栈中。原始记录按实际发生顺序登记，段收尾确认待决事实，结算点再按所选规则整理为可执行队列。具体归属见[响应返回、分段与延迟效果](settlement_protocol.md)。每次推进时由调用者提供随机源，已经取得的预发随机值可以保存在栈中，随执行器一起复制。
 
 ## 游戏规则程序
 
@@ -79,7 +79,7 @@ table 中的 `issued_id` 通过 `friend class issued_id_map;` 直接授予 defin
 
 definition 中的 source 适配只传递 `definition_compile_context&`，因此可以使用前置声明。`normal_effect` 的完整类型归 definition，保存程序入口，不绑定外层事件或响应者；索引的生成与解释、完整编译上下文及编译执行实现仍归 executor。公开命令、`any_command` 与事件同样归 definition。定义拓展者通过 `definition_source.hpp` 取得命令、事件、只读定义库和完整的编译、响应上下文，而无需引入 executor 和各个视图。source 适配仅传递 `handle_context<TEntity>&`，因此可以前置声明这个类模板，保持单向依赖。
 
-源库公开登记、名称查找和按类别遍历 source view 的能力。选择、依赖闭包和 ID 分配仍由源库已有私有准备算法完成，`definition_library` 通过原有友元关系访问；不再公开独立的 ID 映射构建入口。executor 中的非成员 `compile(sources, ..., initialization_program, round_program, mode)` 返回完整定义库及同次编译的 `id_map`。`definition_selection` 放在 `executor/compile.hpp`，属于整库编译接口；`source.compile(context)` 仍是单项定义源协议。
+源库公开登记、名称查找和按类别遍历 source view 的能力。选择、依赖闭包和 ID 分配仍由源库已有私有准备算法完成，`definition_library` 通过原有友元关系访问；不再公开独立的 ID 映射构建入口。executor 中的非成员 `compile(sources, ..., initialization_program, round_program, options)` 返回完整定义库及同次编译的 `id_map`。`definition_selection` 放在 `executor/compile.hpp`，属于整库编译接口；`source.compile(context)` 仍是单项定义源协议。
 
 源库的公开模板保留在头文件中，合并冲突检查、依赖解析、定义选择、基础定义补入、ID 映射构建及格式化等较重实现位于 `src/definition/source_library.cpp`。有限定义类别的算法可以在 cpp 中显式实例化，调用方不重复实例化其实现。ID 映射的标签筛选实现位于 `src/definition/issued_id_map.cpp`。`source_view` 的源码模板和原有两指针表示保持不变；源库仍依赖源协议中的 table、事件和查询类型，本阶段不引入独立的注册接口或拆分 table。
 

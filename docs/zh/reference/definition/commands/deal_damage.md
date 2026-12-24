@@ -26,17 +26,17 @@
 
 每个目标依次处理 `damage_preparation`、`damage_calculation`、所选反应定义的加伤、倍率、`damage_effect`，然后扣除生命。加值和倍率修饰使用同一次 `damage_calculation`；全部加值完成后只计算一次倍率，向上取整并饱和至 `UINT32_MAX`。倍率分子和分母可直接修改；叠加倍率时各效果向分子增加相应增量，向分母乘入相应因子。
 
-在 `damage_preparation` 结束后、`damage_calculation` 开始前，根据元素组合确定反应槽位。一旦确定反应，就在当前段登记 [`after_elemental_reaction`](../events/after_elemental_reaction.md)。具体效果由目标对方的反应映射选择。`cancel_reaction_bonus` 取消所选反应的加伤响应。反应将发生时，`elemental_reaction_will_occur` 的 `new_aura` 已预填，可直接修改；`cancel_default_effects` 取消反应定义的后续效果。两个取消标记独立，反应事实仍进入通知。
+在 `damage_preparation` 结束后、`damage_calculation` 开始前，根据元素组合确定反应槽位。一旦确定反应，就在当前段登记 [`after_elemental_reaction`](../events/after_elemental_reaction.md)。[`reaction_ownership`](../../executor/reaction_ownership.md) 决定使用哪一方的反应映射，默认取目标的对方。`cancel_reaction_bonus` 取消所选反应的加伤响应。反应将发生时，`elemental_reaction_will_occur` 的 `new_aura` 已预填，可直接修改；`cancel_default_effects` 取消反应定义的后续效果。两个取消标记独立，反应事实仍进入通知。
 
-扣血后立即执行本次元素附着及反应定义的后续程序，其产生的通知归于当前段。超导、感电与扩散的默认派生伤害带有 `reaction_damage` 标志。若引发反应的命中带有 `skill_damage`，派生伤害来源为[所属角色](../events/damage_source_id.md#技能伤害归属)，其余情况保留原始来源。反应事件始终保留引发反应的具体来源。反应生成实体的归属由目标所在一方决定。后续命令读取已经更新的牌桌。
+扣血后立即执行本次元素附着及反应定义的后续程序，其产生的通知归于当前段。超导、感电与扩散的默认派生伤害带有 `reaction_damage` 标志。若引发反应的命中带有 `skill_damage`，派生伤害来源为[所属角色](../events/damage_source_id.md#技能伤害归属)，其余情况保留原始来源。反应事件始终保留引发反应的具体来源。随库提供的草原核、激化领域、燃烧烈焰和结晶护盾在所选反应表的一方生成。后续命令读取已经更新的牌桌。
 
 ## 段收尾和通知
 
 扣血不会立即广播濒死。段收尾时，对本段仍待处理且生命为零的存活角色广播 `character_will_be_defeated`；免于击倒效果使用 `healing_kind::prevent_defeat` 恢复生命。响应结束后仍为零才确认击倒、清空充能和附着。整段濒死处理完成后统一判断双方终局，支持同时全队击倒。
 
-同一结算域内，同一个结算点处理的各段按目标共享伤害汇总。最终伤害值饱和累加，类型、属性和反应槽位按位或。`source` 和 `first_flags` 保留该目标的首击来源及属性，即使首击最终伤害为 0。只有在本段确认击倒的目标，本段通知的 `defeated` 才为 `true`。
+每次命中登记一条 [`damage_hit`](../events/damage_hit.md)。结算点由[整理函数](../../executor/settlement_fn.md)根据这些记录安排 [`after_damage`](../events/after_damage.md) 通知。默认按段向每个受伤目标通知一次，同一目标在本次结算的多个段之间共享汇总。使用 `settle{ .damage = damage_summary_scope::segment }` 可让各段独立汇总。逐击通知时，每次通知只包含一击。
 
-结算时逐段处理。每段先按创建顺序处理混合通知，再处理保留的入手通知，最后对本段每个受伤目标发送一次 [`after_damage`](../events/after_damage.md)。先通知本段未击倒的目标，再通知本段已击倒的目标，两组内分别按本段首次受伤顺序处理。已击倒目标的通知前逐个清理角色附属，并依次完成 [`this_character_defeated`](../events/this_character_defeated.md)、自身离场和普通离场通知。
+默认规则每段先处理普通记录，再处理保留的入手记录，最后处理伤害通知。先通知本段未击倒的目标，再通知本段已击倒的目标，同组按本段首次受伤顺序处理。对已击倒目标，先确定伤害响应者及顺序，再逐个清理角色附属并依次完成 [`this_character_defeated`](../events/this_character_defeated.md)、自身离场和普通离场通知，最后按预定顺序处理伤害响应。
 
 ## 观察
 
@@ -91,7 +91,7 @@ int main()
     auto library_result = compile(
         sources, basics,
         std::tuple{ givm::select_active_character_both{}, damages[0], damages[1] },
-        std::tuple{}, givm::compile_mode::normal);
+        std::tuple{}, { .mode = givm::compile_mode::normal });
     if(not library_result)
     {
         std::println("{}", error_string(library_result.error()));

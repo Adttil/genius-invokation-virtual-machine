@@ -116,7 +116,7 @@ TEST_CASE("reaction selection reads a prepopulated collection", "[definition][so
     REQUIRE(sources.add(reaction));
     givm::reaction_definition_names names{ reaction.name() };
     const auto [library, ids] = givm_test::require_success(compile(sources, names, givm::definition_selection{},
-        std::tuple{}, std::tuple{}, givm::compile_mode::normal));
+        std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal }));
     CHECK(ids.has<givm::definition_category::reaction>(reaction.name()));
     check_sources<givm::definition_category::reaction>(sources, { reaction.name() });
 }

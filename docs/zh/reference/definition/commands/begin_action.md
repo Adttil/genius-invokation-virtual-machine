@@ -106,7 +106,7 @@ int main()
     auto library_result = compile(
         sources, basics,
         std::tuple{ givm::select_active_character_both{}, givm::draw_cards{ .position = 0, .count = 1 }, givm::begin_action{} },
-        std::tuple{}, givm::compile_mode::normal);
+        std::tuple{}, { .mode = givm::compile_mode::normal });
     if(not library_result)
     {
         std::println("{}", error_string(library_result.error()));

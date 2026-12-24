@@ -165,7 +165,7 @@ TEST_CASE("root programs reject dynamic deck insertions", "[insert_deck_card][co
 {
     auto sources = givm_test::make_source_library();
     const auto result = givm::compile(sources, givm_test::basic_sources, std::tuple{ givm::insert_deck_card{} },
-        std::tuple{}, givm::compile_mode::normal);
+        std::tuple{}, { .mode = givm::compile_mode::normal });
     REQUIRE_FALSE(result);
     REQUIRE(result.error().size() == 1);
     const auto* error = std::get_if<givm::insert_deck_card_error>(&result.error()[0].reason);

@@ -230,7 +230,7 @@ namespace
         REQUIRE(sources.add(initialization, driver));
         return givm_test::require_success(compile(sources, givm_test::basic_sources, std::tuple{
             givm::start_battle{}, givm::settle{}, givm::start_round{}, givm::settle{}, givm::start_round{}, givm::settle{}, givm::end_game{ givm::game_result::both_loss }
-        }, std::tuple{}, mode));
+        }, std::tuple{}, { .mode = mode }));
     }
 
     givm::table make_table(const givm::definition_library& library, const givm::issued_id_map& ids)
@@ -490,7 +490,7 @@ TEST_CASE("fixed attachment state and removal commands retain a zero-health char
     REQUIRE(sources.add(initialization, driver));
     const auto [library, ids] = givm_test::require_success(compile(sources, givm_test::basic_sources, std::tuple{
         givm::start_battle{}, givm::settle{}, givm::start_round{}, givm::settle{}, givm::end_game{ givm::game_result::both_loss }
-    }, std::tuple{}, mode));
+    }, std::tuple{}, { .mode = mode }));
     givm::table table{ { .round_number = 1, .self_player = givm::player_id{ 0 } },
         { .active_character = givm::character_id{ givm::player_id{ 0 }, 0 } }, {} };
     load_deck(table, library, { .characters = { ids.get_id<givm::definition_category::character>(zero_health.name()),

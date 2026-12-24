@@ -4,7 +4,7 @@
 
 定义于头文件 `<givm/definition.hpp>`
 
-出战状态收到的自身状态修改通知。[set_combat_status_state](../commands/set_combat_status_state.md) 和 [modify_combat_status_state](../commands/modify_combat_status_state.md) 写入状态后，将通知加入混合队列。结算时仅交给原实体。若它已离场，则跳过通知。
+出战状态收到的自身状态修改通知。[set_combat_status_state](../commands/set_combat_status_state.md) 和 [modify_combat_status_state](../commands/modify_combat_status_state.md) 写入状态后，将通知加入事件队列。结算时仅交给原实体。若它已离场，则跳过通知。
 
 ```cpp
 struct this_combat_status_state_change

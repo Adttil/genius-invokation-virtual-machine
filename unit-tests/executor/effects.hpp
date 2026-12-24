@@ -73,7 +73,7 @@ TEST_CASE("effect registration preserves categories for spans sequences and indi
         source<Category> definition{ &entries };
         auto sources = givm_test::make_source_library();
         REQUIRE(sources.add(definition));
-        REQUIRE(givm::compile(sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, mode));
+        REQUIRE(givm::compile(sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, { .mode = mode }));
         for(const auto entry : entries) CHECK(entry);
     };
     check.template operator()<givm::event_category::normal>();

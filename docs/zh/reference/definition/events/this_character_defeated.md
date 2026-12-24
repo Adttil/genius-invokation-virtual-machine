@@ -12,7 +12,7 @@ struct this_character_defeated
 };
 ```
 
-`damage` 与稍后广播的 [after_damage](after_damage.md) 具有相同的伤害汇总，`defeated` 为真。以 `damage.reaction.any()` 判断该角色在这次结算中是否受到过引发元素反应的伤害。此判断覆盖同一结算点的所有段。
+`damage` 是这次确认击倒关联的 [`after_damage`](after_damage.md)，`defeated` 为真。内置规则稍后广播同一伤害结果。`damage.reaction.any()` 判断汇总范围内是否发生过反应。默认跨段汇总时，反应可能来自其他段。要检查具体命中，请读取 `damage.hits`。
 
 响应时附属已经离场，仍可通过 `context.entity()` 读取其定义和状态。本次响应与独立结算完成后，依次处理 [this_attachment_remove](this_attachment_remove.md) 和 [attachment_removed](attachment_removed.md)。普通移除、免于击倒以及终局跳过清理时均不发送此事件。
 

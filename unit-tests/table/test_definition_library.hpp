@@ -45,12 +45,12 @@ namespace givm::test
         }
 
         const auto program = std::tuple{ givm::end_game{ givm::game_result::both_loss } };
-        return givm_test::require_success(compile(source_library, givm_test::basic_sources, program, program, givm::compile_mode::normal));
+        return givm_test::require_success(compile(source_library, givm_test::basic_sources, program, program, { .mode = givm::compile_mode::normal }));
     }
 
     template<class TInitialization, class TRound, class... TSources>
     auto compile_definitions_with_program(
-        givm::compile_mode mode,
+        const givm::compile_options& options,
         TInitialization&& initialization,
         TRound&& round,
         const TSources&... sources
@@ -65,8 +65,20 @@ namespace givm::test
 
         return givm_test::require_success(compile(source_library, givm_test::basic_sources,
             std::forward<TInitialization>(initialization),
-            std::forward<TRound>(round), mode
+            std::forward<TRound>(round), options
         ));
+    }
+
+    template<class TInitialization, class TRound, class... TSources>
+    auto compile_definitions_with_program(
+        givm::compile_mode mode,
+        TInitialization&& initialization,
+        TRound&& round,
+        const TSources&... sources
+    )
+    {
+        return compile_definitions_with_program({ .mode = mode },
+            std::forward<TInitialization>(initialization), std::forward<TRound>(round), sources...);
     }
 }
 

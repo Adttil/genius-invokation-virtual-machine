@@ -90,7 +90,7 @@ int main()
     if(not sources.add(card)) return 1;
     auto result = compile(sources, givm::genshin_impact::reaction_names_3_3_0,
         std::tuple{}, std::tuple{ givm::draw_cards{ .position = 0 }, givm::settle{},
-            givm::end_game{ givm::game_result::both_loss } }, givm::compile_mode::normal);
+            givm::end_game{ givm::game_result::both_loss } }, { .mode = givm::compile_mode::normal });
     if(not result) return 1;
     const auto [library, ids] = std::move(*result);
     givm::table table{ { .self_player = givm::player_id{ 0 } } };

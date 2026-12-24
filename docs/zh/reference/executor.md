@@ -12,10 +12,12 @@
 
 |  |  |
 | --- | --- |
+| [`compile_options`](executor/compile_options.md) | 本次编译采用的对局规则与观察设置 |
 | [`definition_compile_context`](executor/definition_compile_context.md) | 单项定义的编译上下文 |
 | [`definition_compile_context::definition_view`](executor/definition_compile_context/definition_view.md) | 编译集合中一项定义的元数据视图 |
 | [`definition_library`](executor/definition_library.md) | 对局使用的定义与流程 |
 | [`definition_compile_result`](executor/definition_compile_result.md) | 编译成功的定义库与名称映射 |
+| [`invalid_compile_option`](executor/invalid_compile_option.md) | 编译选项诊断 |
 | [`compile_error`](executor/compile_error.md) | 一项编译诊断 |
 | [`compile_location`](executor/compile_location.md) | 编译诊断的发生位置 |
 | [`definition_resolution_error`](executor/definition_resolution_error.md) | 定义硬依赖的解析诊断 |
@@ -45,10 +47,20 @@
 | --- | --- |
 | [`action_argument`](executor/action_argument.md) | 行动支付参数 |
 
+### 结算整理
+
+| | |
+| --- | --- |
+| [`settlement_view`](executor/settlement_view.md) | 结算开始时可供整理的记录 |
+| [`settlement_record`](executor/settlement_record.md) | 一次命中、一次通知或一项待办工作 |
+| [`damage_summary`](executor/damage_summary.md) | 整理函数选定的一组命中的汇总 |
+| [`settlement_writer`](executor/settlement_writer.md) | 为本次结算安排后续工作 |
+
 ## 类型别名
 
 | | |
 | --- | --- |
+| [`settlement_fn`](executor/settlement_fn.md) | 选择事件的通知顺序和伤害汇总方式 |
 | [`compile_error_reason`](executor/compile_error_reason.md) | 全部具体编译错误的 variant |
 | [`definition_selection`](executor/definition_selection.md) | 按类别指定的定义名称集合 |
 | [`effect_input_error_reason`](executor/effect_input_error_reason.md) | 效果提交协议错误的 variant |
@@ -63,6 +75,9 @@
 
 |  |  |
 | --- | --- |
+| [`official_settlement`](executor/settlement_fn.md#内置函数) | 按目标合并伤害，每段分别通知 |
+| [`unmerged_settlement`](executor/settlement_fn.md#内置函数) | 保留类别优先级，逐击通知 |
+| [`chronological_settlement`](executor/settlement_fn.md#内置函数) | 按记录原顺序执行，逐击通知 |
 | [`compile`](executor/compile.md) | 编译选定定义与对局流程 |
 | [`error_string`](executor/error_string.md) | 格式化编译诊断 |
 | [`load_deck`](executor/load_deck.md) | 装载双方牌组并初始化角色状态与技能 |
@@ -71,6 +86,8 @@
 
 |  |  |
 | --- | --- |
+| [`settlement_record_kind`](executor/settlement_record_kind.md) | 结算记录类别 |
+| [`reaction_ownership`](executor/reaction_ownership.md) | 确定使用哪一方的反应定义 |
 | [`compile_mode`](executor/compile_mode.md) | 编译时选择普通推进或额外观察 |
 | [`compile_stage`](executor/compile_stage.md) | 编译诊断的发生阶段 |
 | [`program_kind`](executor/program_kind.md) | 编译诊断中的程序类别 |

@@ -378,16 +378,16 @@ std::expected<void, std::vector<source_add_error>> definition_source_library::ad
 
 批量诊断先按参数顺序记录冲突，再按输入顺序、每个源的类别与依赖声明顺序记录缺失依赖；同一源和重复依赖诊断去重，已有冲突的名称不再被当作缺失依赖。合并按类别和对方库的登记顺序记录冲突。所有输入索引从零开始；冲突第一位置为空表示接收库，第二位置为空表示被合并库。诊断保留分类、名称和位置等结构化数据；`error_string` 对两种错误列表提供文本输出，保持列表顺序，每条一行且末尾无换行。
 
-源库是普通定义源集合，默认构造后通过 `add` 登记 source，不再提供带源参数的构造。五个反应定义由独立的 `basic_definition_sources` 配置：草原核、激化领域与护盾使用 combat status source view，燃烧烈焰使用 summon source view，冻结使用 attachment source view。`compile` 显式接收此配置，临时并入五个基础源而不修改原源库；所需其他依赖须由源库或五个基础源满足。绑定来自调用方配置的源对象，不通过固定名称、标签或版本字符串识别。普通 source 的按名依赖仍在 `add` 时验证；基础源冲突、依赖缺失和选择错误通过编译结果的结构化诊断报告。
+源库通过 `add` 登记定义源。默认反应按 17 个槽位提供名称，编译前须把对应定义及其依赖加入源库。可直接合并 `genshin_impact::reaction_sources_3_3_0()` 返回的源库，再向 `compile` 提供 `genshin_impact::reaction_names_3_3_0`。
 
 `make_definition_source_library(sources...)` 提供创建并登记的工厂：默认构造一个库，执行一次批量 `add`，然后返回 `expected<definition_source_library, vector<source_add_error>>`。不传源时返回空库，登记验证失败时返回全部诊断，不因此抛出异常；合并已有库仍使用 `add(library)`。
 
-单项定义编译通过 context 的 `dendro_core_id()`、`catalyzing_field_id()`、`burning_flame_id()`、`frozen_id()`、`shield_id()` 引用本次配置的基础定义，无须声明具体版本的名称依赖。context 与最终 definition library 使用同一组已解析 ID。
+反应生成的实体由反应定义声明名称依赖，在其编译期间通过 `resolve_id` 取得。反应定义表的选择由 `compile_options::reaction_owner` 决定。
 
-整库编译可以使用源库中的全部定义，也可以通过 `definition_selection` 按类别指定需要的 definition。五个默认反应定义始终属于选择根，与显式选中的定义一起求依赖闭包。源库利用登记时保留的声明信息，在私有准备算法中完成选择、依赖闭包和 ID 分配；executor 中的整库编译通过已有的 `definition_library` 友元关系使用它，再通过 source view 完成最终编译。初始化程序、回合程序与 `compile_mode` 必须在同一次编译中提供；所有响应程序继承该编译模式。编译后的库不能通过合并增补定义；改变定义集合后需要重新编译。
+整库编译可以使用源库中的全部定义，也可以提供 `definition_selection`，把选择的定义与 17 个默认反应一起作为依赖闭包的根。初始化和回合程序及所有响应效果使用同一份 `compile_options`。变更定义集合或全局规则后需要重新编译。
 
 ```cpp
-auto result = compile(source_library, basics, initialization_program, round_program, givm::compile_mode::normal);
+auto result = compile(source_library, basics, initialization_program, round_program, { .mode = givm::compile_mode::normal });
 if(not result)
 {
     std::println("{}", error_string(result.error()));

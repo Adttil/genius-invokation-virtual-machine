@@ -4,6 +4,7 @@
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <givm/givm.hpp>
 
 #include "../test_source_library.hpp"
@@ -81,7 +82,9 @@ TEST_CASE("reaction maps persist after character death and distinguish origin fr
 {
     using namespace givm;
     reaction_log log;
-    const reaction_source ordinary{ "Ordinary", 1 };
+    const bool from_source = GENERATE(false, true);
+    const bool direct = GENERATE(false, true);
+    const reaction_source ordinary{ "Ordinary", 1, &log };
     const reaction_source lunar{ "Lunar", 4, &log };
     const character_source own{ "Own", ordinary.name(),
         { .max_health = 20, .max_energy = 3, .health = 20, .aura = element_aura::hydro } };
@@ -89,9 +92,15 @@ TEST_CASE("reaction maps persist after character death and distinguish origin fr
     definition_source_library sources;
     REQUIRE(sources.add(ordinary, lunar, own, fallen));
     reaction_definition_names names{ ordinary.name() };
-    const auto [library, ids] = require_success(compile(sources, names, std::tuple{
-        deal_damage{ .target = { relative_player::self, 0 }, .value = 1, .type = damage_type::electro },
-        settle{}, end_game{ game_result::both_loss } }, std::tuple{}, compile_mode::normal));
+    compile_options options{ .mode = compile_mode::normal };
+    if(from_source) options.reaction_owner = reaction_ownership::source;
+    const any_command trigger = direct
+        ? any_command{ apply_element{ .target = { relative_player::self, 0 }, .element = element::electro } }
+        : any_command{ deal_damage{ .target = { relative_player::self, 0 }, .value = 1, .type = damage_type::electro } };
+    const auto [original, ids] = require_success(compile(sources, names, std::tuple{
+        trigger, settle{}, end_game{ game_result::both_loss } }, std::tuple{}, options));
+    const auto library = original;
+    CHECK(library.reaction_owner() == options.reaction_owner);
     const character_id target{ player_id{ 0 }, 0 };
     givm::table card_table{ { .self_player = player_id{ 0 } }, { .active_character = target }, {} };
     load_deck(card_table, library,
@@ -101,11 +110,12 @@ TEST_CASE("reaction maps persist after character death and distinguish origin fr
         == ids.get_id<givm::definition_category::reaction>(lunar.name()));
     givm::executor execution;
     REQUIRE(execution.start(library, card_table).resume(library, card_table, zero_random) == execution_state::finished);
-    CHECK(card_table[target].state().health == 15);
+    CHECK(card_table[target].state().health == (direct ? 20 : from_source ? 18 : 15));
     CHECK(card_table[target].state().aura == element_aura::dendro);
     CHECK(card_table[target].state().energy == 1);
     CHECK(log.origins == std::vector{ player_id{ 0 } });
-    CHECK(log.reactions == std::vector{ reaction_id{ player_id{ 1 }, elemental_reaction::electro_charged } });
+    const auto owner = from_source ? player_id{ 0 } : player_id{ 1 };
+    CHECK(log.reactions == std::vector{ reaction_id{ owner, elemental_reaction::electro_charged } });
 }
 
 TEST_CASE("deck reaction overrides follow character order and later definitions replace earlier ones", "[reactions][deck]")
@@ -118,7 +128,7 @@ TEST_CASE("deck reaction overrides follow character order and later definitions 
     definition_source_library sources;
     REQUIRE(sources.add(ordinary, lunar, first, second));
     reaction_definition_names names{ ordinary.name() };
-    const auto [library, ids] = require_success(compile(sources, names, std::tuple{}, std::tuple{}, compile_mode::normal));
+    const auto [library, ids] = require_success(compile(sources, names, std::tuple{}, std::tuple{}, { .mode = compile_mode::normal }));
     const auto a = ids.get_id<givm::definition_category::character>(first.name());
     const auto b = ids.get_id<givm::definition_category::character>(second.name());
     givm::table ordered;

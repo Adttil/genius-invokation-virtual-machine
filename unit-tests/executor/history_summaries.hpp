@@ -466,7 +466,7 @@ TEST_CASE("starting initializes history after both decks and copies preserve ini
     REQUIRE(sources.add(summary, first, second));
     const auto [library, ids] = givm_test::require_success(compile(sources, givm_test::basic_sources,
         std::tuple{ givm::start_round{}, givm::settle{}, givm::end_game{ givm::game_result::both_loss } },
-        std::tuple{}, givm::compile_mode::normal));
+        std::tuple{}, { .mode = givm::compile_mode::normal }));
     const auto id = ids.get_id<givm::definition_category::history_summary>(mixed_name);
     const auto small = library.history_field<std::uint8_t>(id, "small");
     const auto wide = library.history_field<std::uint64_t>(id, "wide");
@@ -525,7 +525,7 @@ TEST_CASE("history without initialization writes fields before reading them", "[
     REQUIRE(sources.add(summary));
     const auto [library, ids] = givm_test::require_success(compile(sources, givm_test::basic_sources,
         std::tuple{ givm::start_round{}, givm::settle{}, givm::end_game{ givm::game_result::both_loss } },
-        std::tuple{}, givm::compile_mode::normal));
+        std::tuple{}, { .mode = givm::compile_mode::normal }));
     givm::table table;
     load_deck(table, library, {}, {});
     givm_test::executor_driver executor;
@@ -550,7 +550,7 @@ TEST_CASE("history dependencies select only needed summaries and validate field 
     givm::definition_selection selection{};
     selection[static_cast<std::size_t>(givm::definition_category::card)] = roots;
     const auto program = std::tuple{ givm::settle{}, givm::end_game{ givm::game_result::both_loss } };
-    const auto [library, ids] = givm_test::require_success(compile(sources, givm_test::basic_sources, selection, program, std::tuple{}, givm::compile_mode::normal));
+    const auto [library, ids] = givm_test::require_success(compile(sources, givm_test::basic_sources, selection, program, std::tuple{}, { .mode = givm::compile_mode::normal }));
     CHECK(ids.has<givm::definition_category::history_summary>(mixed_name));
     CHECK_FALSE(ids.has<givm::definition_category::history_summary>(unused.name()));
     CHECK_FALSE(ids.has<givm::definition_category::card>(unrelated.name()));
@@ -569,7 +569,7 @@ TEST_CASE("history dependencies select only needed summaries and validate field 
     const invalid_consumer_source invalid{ error };
     auto invalid_sources = givm_test::make_source_library();
     REQUIRE(invalid_sources.add(invalid, summary));
-    const auto result = compile(invalid_sources, givm_test::basic_sources, program, std::tuple{}, givm::compile_mode::normal);
+    const auto result = compile(invalid_sources, givm_test::basic_sources, program, std::tuple{}, { .mode = givm::compile_mode::normal });
     REQUIRE_FALSE(result);
     REQUIRE(result.error().size() == 1);
     const auto& diagnostic = result.error().front();
@@ -612,7 +612,7 @@ TEST_CASE("dynamic history adapters update once after resumable ordinary respons
     REQUIRE(sources.add(observer, enabled, disabled));
     const auto [library, ids] = givm_test::require_success(compile(sources, givm_test::basic_sources,
         std::tuple{ givm::start_round{}, givm::settle{}, givm::start_round{}, givm::settle{}, givm::end_game{ givm::game_result::both_loss } },
-        std::tuple{}, mode));
+        std::tuple{}, { .mode = mode }));
     REQUIRE(capability_checks != 0);
     const auto compiled_checks = capability_checks;
     const auto enabled_id = ids.get_id<givm::definition_category::history_summary>(enabled.name());
@@ -649,7 +649,7 @@ TEST_CASE("history copy assignment and moves preserve different runtime layouts"
         REQUIRE(sources.add(summary));
         return givm_test::require_success(compile(sources, givm_test::basic_sources,
             std::tuple{ givm::start_round{}, givm::settle{}, givm::end_game{ givm::game_result::both_loss } },
-            std::tuple{}, givm::compile_mode::normal));
+            std::tuple{}, { .mode = givm::compile_mode::normal }));
     };
     const auto [small_library, small_ids] = make_library(1);
     const auto [large_library, large_ids] = make_library(33);
@@ -698,7 +698,7 @@ TEST_CASE("history copy assignment and moves preserve different runtime layouts"
         auto sources = givm_test::make_source_library();
         REQUIRE(sources.add(scalar_summary_source<T>{ value }));
         return givm_test::require_success(compile(sources, givm_test::basic_sources, std::tuple{ givm::settle{}, givm::end_game{ givm::game_result::both_loss } },
-            std::tuple{}, givm::compile_mode::normal));
+            std::tuple{}, { .mode = givm::compile_mode::normal }));
     };
     const auto [double_library, double_ids] = make_scalar_library(1.25);
     const auto [integer_library, integer_ids] = make_scalar_library(std::int32_t{ 42 });
@@ -731,7 +731,7 @@ TEST_CASE("card history excludes initial decks and is available to cards generat
     auto sources = givm_test::make_source_library();
     REQUIRE(sources.add(driver, future, summary, initial, first, second, character));
     const auto [library, ids] = givm_test::require_success(compile(sources, givm_test::basic_sources,
-        std::tuple{ givm::draw_cards{ .position = 0, .count = 1 }, givm::start_round{}, givm::settle{}, givm::begin_action{} }, std::tuple{}, mode));
+        std::tuple{ givm::draw_cards{ .position = 0, .count = 1 }, givm::start_round{}, givm::settle{}, givm::begin_action{} }, std::tuple{}, { .mode = mode }));
     givm::table table{ { .self_player = givm::player_id{ 0 } },
         { .active_character = givm::character_id{ givm::player_id{ 0 }, 0 } },
         { .active_character = givm::character_id{ givm::player_id{ 1 }, 0 } } };
@@ -793,7 +793,7 @@ TEST_CASE("defeat history records confirmed nonterminal defeats before ordinary 
         .value = 1, .type = givm::damage_type::physical } };
     const auto [library, ids] = givm_test::require_success(compile(sources, givm_test::basic_sources,
         std::tuple{ damages[0], givm::settle{}, givm::end_game{ givm::game_result::both_loss } },
-        std::tuple{}, mode));
+        std::tuple{}, { .mode = mode }));
     const auto victim_id = ids.get_id<givm::definition_category::character>(victim.name());
     givm::linked_deck defenders{ .characters = { victim_id } };
     if(expected == outcome::defeated) defenders.characters.push_back(victim_id);

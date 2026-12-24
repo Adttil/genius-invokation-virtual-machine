@@ -12,7 +12,7 @@
 namespace givm
 {
     enum class program_kind { initialization, round, effect, null };
-    enum class compile_stage { source_selection, history_layout, definition, program };
+    enum class compile_stage { source_selection, history_layout, definition, program, options };
 
     struct compile_location
     {
@@ -21,6 +21,12 @@ namespace givm
         definition_name source;
         optional_index program_index;
         optional_index command_index;
+    };
+
+    struct invalid_compile_option
+    {
+        enum class reason { invalid_mode, invalid_reaction_owner, null_settlement };
+        reason cause;
     };
 
     struct definition_resolution_error
@@ -96,7 +102,8 @@ namespace givm
         using common_compile_error_types = type_list<source_conflict, source_missing_dependency, source_selection_error,
             definition_resolution_error, definition_metadata_error, history_field_empty_name, history_field_duplicate_name,
             history_field_layout_overflow, history_storage_layout_overflow, history_field_access_error,
-            history_field_not_found, history_field_type_mismatch, fixed_effect_input_error, effect_command_not_allowed>;
+            history_field_not_found, history_field_type_mismatch, fixed_effect_input_error, effect_command_not_allowed,
+            invalid_compile_option>;
     }
 
     using compile_error_reason = type_list_cat<detail::common_compile_error_types, detail::command_error_types>::apply<std::variant>;
@@ -106,6 +113,17 @@ namespace givm
         compile_error_reason reason;
     };
 
+    inline std::string error_string(const invalid_compile_option& error)
+    {
+        using reason = invalid_compile_option::reason;
+        switch(error.cause)
+        {
+        case reason::invalid_mode: return "mode must be normal or observed";
+        case reason::invalid_reaction_owner: return "reaction_owner must be opponent_of_target or source";
+        case reason::null_settlement: return "settlement must not be null";
+        }
+        return {};
+    }
     inline std::string error_string(const definition_resolution_error& error)
     {
         return std::string{ error.cause == definition_resolution_error::reason::undeclared_dependency
@@ -138,7 +156,8 @@ namespace givm
     }
     inline std::string error_string(const compile_error& error)
     {
-        constexpr std::string_view stages[]{ "source selection", "history layout", "definition compilation", "program compilation" };
+        constexpr std::string_view stages[]{ "source selection", "history layout", "definition compilation",
+            "program compilation", "compile options" };
         std::string result{ stages[static_cast<std::size_t>(error.location.stage)] };
         if(error.location.source) result += ": " + detail::source_definition_name_text(error.location.source);
         if(error.location.program != program_kind::null)

@@ -21,7 +21,7 @@ namespace givm_test::interface_layers
         const std::array<givm::any_command, 3> round{
             givm::start_round{}, givm::settle{}, givm::end_game{ givm::game_result::player_0_win } };
         auto compiled = givm::compile(sources, basics, std::span<const givm::any_command>{}, round,
-            observed ? givm::compile_mode::observed : givm::compile_mode::normal);
+            { .mode = observed ? givm::compile_mode::observed : givm::compile_mode::normal });
         if(not compiled) throw std::logic_error{ givm::error_string(compiled.error()) };
         auto linked = givm::link_deck(compiled->id_map, std::array<std::string_view, 0>{},
             std::array<std::string_view, 1>{ "LayeredCharacter" });

@@ -63,9 +63,9 @@ struct apply_element_error;
 
 判定发生反应时先登记 [`after_elemental_reaction`](../events/after_elemental_reaction.md)，再立即广播 [`elemental_reaction_will_occur`](../events/elemental_reaction_will_occur.md)。其 `new_aura` 已由选中反应定义预填，普通响应可直接修改最终附着；将 `cancel_default_effects` 设为 true 可取消反应定义的默认后续。写入附着后执行未取消的默认效果，反应事实及反应后通知始终保留。
 
-独立附着默认使用 `element_application_cause::effect`，没有主伤害和反应加伤。随库提供的超导、感电和扩散仅在 `cause` 为 `damage` 时造成派生伤害。独立附着仍可引发反应并触发其他默认后续效果。来源玩家从原始 `source` 取得，反应定义表则使用目标对手的本局映射。
+独立附着默认使用 `element_application_cause::effect`，没有主伤害和反应加伤。随库提供的超导、感电和扩散仅在 `cause` 为 `damage` 时造成派生伤害。独立附着仍可引发反应并触发其他默认后续效果。来源玩家从原始 `source` 取得，[`reaction_ownership`](../../executor/reaction_ownership.md) 决定使用哪一方的反应表，默认为反应目标的对手，也可指定为来源玩家。
 
-默认结晶在反应目标的对方生成一点护盾，采用所选结晶反应定义声明依赖并按名称解析的出战状态定义；独立附着不产生结晶的 1 点反应加伤。随库提供的护盾重复生成时累加至两层，已有超出上限的层数不会因此降低。
+随库提供的结晶会为所选反应表的玩家生成一点护盾，采用所选结晶反应定义声明依赖并按名称解析的出战状态定义；独立附着不产生结晶的 1 点反应加伤。随库提供的护盾重复生成时累加至两层，已有超出上限的层数不会因此降低。
 
 默认超载在写入附着后检查目标是否仍为出战角色。若是，从该位置起循环选择下一名生命值大于零的存活角色并强制切换。找不到目标或当前出战角色免疫控制时跳过切换。切换产生的 `active_character_changed` 通知排在本次反应通知之后。观察模式另行报告切换现场。
 
@@ -73,7 +73,7 @@ struct apply_element_error;
 
 默认冻结在附着处理后，向仍存活的目标施加定义库指定的冻结附属；同样遵守 [`attach`](attach.md) 的免控与重复施加规则。独立附着没有主伤害，因而不额外扣除冻结反应的 1 点加伤。随库提供的冻结具有 `control` 标签，物理或火伤害会触发其加伤与解除，详见[基础定义源](../../basic_definitions.md#冻结与控制)。
 
-激化、燃烧、绽放分别在发生反应角色的对方请求生成定义库指定的激化领域、燃烧烈焰、草原核。归属由目标决定，与附着来源和当前行动玩家无关；为己方角色附着元素引起反应时，默认实体也生成在对方。已有同定义实体时按其重复生成响应处理，燃烧烈焰遵守召唤物容量限制。默认生成在对应反应的附着处理时完成；重复生成响应若提交程序，先完成它再继续后续伤害或完成通知。替代标签非空时不执行默认生成。其他默认反应后果尚未全部实现。
+随库提供的激化、燃烧、绽放分别为所选反应表的玩家生成激化领域、燃烧烈焰、草原核。例如为己方角色附着元素引发燃烧时，默认在对方召唤燃烧烈焰，采用 `reaction_ownership::source` 时则在己方召唤。已有同定义实体时按重复生成规则处理，燃烧烈焰遵守召唤物容量限制。若重复生成响应提交效果，先完成该效果，再处理后续工作。
 
 ## 示例
 
@@ -109,7 +109,7 @@ int main()
     auto library_result = compile(
         sources, basics,
         std::tuple{ givm::select_active_character_both{}, givm::apply_element{ .source = givm::relative_character_target{ givm::relative_player::self, 0 }, .target = givm::relative_character_target{ givm::relative_player::opponent, 0 }, .element = givm::element::hydro } },
-        std::tuple{}, givm::compile_mode::normal);
+        std::tuple{}, { .mode = givm::compile_mode::normal });
     if(not library_result)
     {
         std::println("{}", error_string(library_result.error()));

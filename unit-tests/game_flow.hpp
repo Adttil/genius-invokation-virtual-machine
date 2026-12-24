@@ -178,7 +178,7 @@ TEST_CASE("minimal game reaches the max-round result", "[game-flow]")
         givm::draw_cards{ .player = givm::relative_player::self, .position = 0, .count = 2 },
         givm::draw_cards{ .player = givm::relative_player::opponent, .position = 0, .count = 2 }
     };
-    const auto [library, id_map] = givm_test::require_success(compile(source_library, givm_test::basic_sources, initialization, round, givm::compile_mode::normal));
+    const auto [library, id_map] = givm_test::require_success(compile(source_library, givm_test::basic_sources, initialization, round, { .mode = givm::compile_mode::normal }));
     std::array<std::string_view, 10> card_names;
     card_names.fill(card_source.name());
     std::array<std::string_view, 3> character_names;
@@ -295,7 +295,7 @@ TEST_CASE("step skips replacements and observes simultaneous initial active choi
             givm::select_active_character_both{},
             givm::begin_action{}
         },
-        std::tuple{}, givm::compile_mode::observed
+        std::tuple{}, { .mode = givm::compile_mode::observed }
     ));
     std::array<std::string_view, 10> cards;
     cards.fill(card_source.name());

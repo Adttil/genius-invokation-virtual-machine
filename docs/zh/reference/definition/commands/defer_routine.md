@@ -12,7 +12,7 @@ struct defer_routine
 };
 ```
 
-在当前段的混合队列中登记一次[例程调用](../routine_call.md)。轮到该请求时，执行器直接向指定例程发送 [`this_routine_call`](../events/this_routine_call.md)。例程读取当时的牌桌，完成响应及其派生结算后，执行器继续处理外层队列。
+在当前段的事件队列中登记一次[例程调用](../routine_call.md)。轮到该请求时，执行器直接向指定例程发送 [`this_routine_call`](../events/this_routine_call.md)。例程读取当时的牌桌，完成响应及其派生结算后，执行器继续处理外层队列。
 
 ## 成员类型
 

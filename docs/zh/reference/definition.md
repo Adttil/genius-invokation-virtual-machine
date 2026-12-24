@@ -25,6 +25,8 @@
 | [`effect<Category>`](definition/effect.md) | 响应效果的入口 |
 | [`effect_inputs`](definition/effect_inputs.md) | 已准备并拥有的效果输入 |
 | [`fixed_defer_effect_input`](definition/fixed_defer_effect_input.md) | 固定延迟命令的编译用参数 |
+| [`damage_hit`](definition/events/damage_hit.md) | 单次命中的最终伤害、来源与反应 |
+| [`damage_hits_view`](definition/events/damage_hits_view.md) | 一次伤害后通知关联的逐击记录 |
 | [`routine_call`](definition/routine_call.md) | 一项挑选候选或延迟调用所用的例程及参数 |
 | [`history_scalar_field<T>`](definition/history_summary.md#类) | 历史摘要的标量字段描述 |
 | [`history_array_field<T>`](definition/history_summary.md#类) | 历史摘要的数组字段描述 |
@@ -76,7 +78,7 @@
 
 ## [命令](definition/commands.md)
 
-组合游戏流程和实体响应效果的核心操作。
+组合游戏流程和实体响应效果的核心操作。每个结算点可以单独指定[伤害汇总范围](definition/damage_summary_scope.md)。
 
 ## [命令输入](definition/command_inputs.md)
 

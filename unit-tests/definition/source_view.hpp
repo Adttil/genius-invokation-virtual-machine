@@ -550,7 +550,7 @@ TEST_CASE("definition compile context resolves declared dependencies", "[source_
     auto source_library = givm_test::make_source_library();
     REQUIRE(source_library.add(card, alpha, beta));
     const auto program = std::tuple{ givm::draw_cards{ .position = 0, .count = 1 }, givm::start_round{}, givm::settle{}, givm::end_game{ givm::game_result::both_loss } };
-    const auto [library, id_map] = givm_test::require_success(compile(source_library, givm_test::basic_sources, program, program, givm::compile_mode::normal));
+    const auto [library, id_map] = givm_test::require_success(compile(source_library, givm_test::basic_sources, program, program, { .mode = givm::compile_mode::normal }));
     const auto card_id = id_map.get_id<givm::definition_category::card>(card.name());
 
     givm::table table{ { .self_player = givm::player_id{ 0 } } };
@@ -579,7 +579,7 @@ TEST_CASE("definition compile context rejects undeclared dependency queries", "[
     auto source_library = givm_test::make_source_library();
     REQUIRE(source_library.add(source, support));
     const auto program = std::tuple{ givm::end_game{ givm::game_result::both_loss } };
-    const auto result = compile(source_library, givm_test::basic_sources, program, program, givm::compile_mode::normal);
+    const auto result = compile(source_library, givm_test::basic_sources, program, program, { .mode = givm::compile_mode::normal });
     REQUIRE_FALSE(result);
     REQUIRE(result.error().size() == 1);
     const auto& error = result.error().front();
@@ -607,7 +607,7 @@ TEST_CASE("compiled definitions expose only enabled source handlers", "[source_v
     auto source_library = givm_test::make_source_library();
     REQUIRE(source_library.add(enabled, disabled));
     const auto program = std::tuple{ givm::end_game{ givm::game_result::both_loss } };
-    const auto [library, id_map] = givm_test::require_success(compile(source_library, givm_test::basic_sources, program, program, givm::compile_mode::normal));
+    const auto [library, id_map] = givm_test::require_success(compile(source_library, givm_test::basic_sources, program, program, { .mode = givm::compile_mode::normal }));
 
     CHECK(library[id_map.get_id<givm::definition_category::support>(enabled.name())].can_handle<givm::round_started, givm::entity_category::support>());
     CHECK_FALSE(
@@ -631,7 +631,7 @@ TEST_CASE("static handler availability depends on the implementation alone", "[s
     const explicitly_static_handler_source explicit_source{ { "ExplicitStatic", &capability_checks } };
     auto sources = givm_test::make_source_library();
     REQUIRE(sources.add(implicit_source, explicit_source));
-    const auto [library, ids] = givm_test::require_success(compile(sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, givm::compile_mode::normal));
+    const auto [library, ids] = givm_test::require_success(compile(sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal }));
 
     CHECK(library[ids.get_id<givm::definition_category::support>(implicit_source.name())]
         .can_handle<givm::round_started, givm::entity_category::support>());
@@ -660,8 +660,8 @@ TEST_CASE("definition metadata reuses registered declarations before every layou
     givm::definition_selection selection{};
     selection[static_cast<std::size_t>(givm::definition_category::history_summary)] = roots;
     const auto [library, ids] = givm_test::require_success(selected
-        ? compile(sources, givm_test::basic_sources, selection, std::tuple{}, std::tuple{}, givm::compile_mode::normal)
-        : compile(sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, givm::compile_mode::normal));
+        ? compile(sources, givm_test::basic_sources, selection, std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal })
+        : compile(sources, givm_test::basic_sources, std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal }));
     CHECK(observation.declaration_reads == registered_reads);
     CHECK(observation.layout_reads == 1);
     CHECK(observation.compile_reads == 5);
@@ -688,7 +688,7 @@ TEST_CASE("definition compile context accepts heterogeneous tuples and homogeneo
     auto source_library = givm_test::make_source_library();
     REQUIRE(source_library.add(card, support));
     const auto program = std::tuple{ givm::end_game{ givm::game_result::both_loss } };
-    const auto [library, id_map] = givm_test::require_success(compile(source_library, givm_test::basic_sources, program, program, givm::compile_mode::normal));
+    const auto [library, id_map] = givm_test::require_success(compile(source_library, givm_test::basic_sources, program, program, { .mode = givm::compile_mode::normal }));
 
     CHECK(observation.event_compiled);
     CHECK(observation.onpay_compiled);
@@ -725,9 +725,9 @@ TEST_CASE("root programs reject commands that consume invocation inputs", "[sour
     const auto check = [&](const auto& invalid)
     {
         if(initialization)
-            check_result(compile(sources, givm_test::basic_sources, invalid, valid, mode));
+            check_result(compile(sources, givm_test::basic_sources, invalid, valid, { .mode = mode }));
         else
-            check_result(compile(sources, givm_test::basic_sources, valid, invalid, mode));
+            check_result(compile(sources, givm_test::basic_sources, valid, invalid, { .mode = mode }));
     };
     if(runtime_commands)
         check(std::vector<givm::any_command>{ givm::set_active_character{} });

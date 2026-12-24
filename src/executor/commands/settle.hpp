@@ -8,15 +8,15 @@
 
 namespace givm::detail
 {
-    inline execution_state execute_settle(
-        const definition_library& library, unrestricted_table& table, execution_context& context, random_fn& random)
+    inline void compile(program_writer& writer, const givm::settle& command, compile_mode)
     {
-        return begin_settlement(library, table, context, random);
+        compile_settlement(writer, begin_settlement, command.damage);
     }
 
-    inline void compile(program_writer& writer, const givm::settle&, compile_mode)
+    inline std::vector<settle_error> check(const givm::settle& command, const definition_compile_context&, program_kind)
     {
-        compile_settlement(writer, execute_settle);
+        if(command.damage > damage_summary_scope::segment) return { { command.damage } };
+        return {};
     }
 }
 

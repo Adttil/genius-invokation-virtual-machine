@@ -92,7 +92,7 @@ TEST_CASE("deck linking resolves names and table loading preserves input order",
     auto sources = givm_test::make_source_library();
     REQUIRE(sources.add(alpha, beta, first, second));
     const auto program = std::tuple{ givm::end_game{ .result = givm::game_result::both_loss } };
-    const auto [library, id_map] = givm_test::require_success(compile(sources, givm_test::basic_sources, program, program, givm::compile_mode::normal));
+    const auto [library, id_map] = givm_test::require_success(compile(sources, givm_test::basic_sources, program, program, { .mode = givm::compile_mode::normal }));
     const auto deck = givm_test::require_success(link_deck(
         id_map,
         std::array<std::string_view, 3>{ "Beta", "Alpha", "Beta" },
@@ -152,7 +152,7 @@ TEST_CASE("shuffle_deck changes only logical order", "[deck][instruction]")
     REQUIRE(sources.add(alpha, beta, gamma, delta));
     const auto [library, id_map] = givm_test::require_success(compile(sources, givm_test::basic_sources,
         std::tuple{ givm::shuffle_deck{ .player = givm::player_id{ 0 } } },
-        std::tuple{ givm::end_game{ .result = givm::game_result::both_loss } }, givm::compile_mode::normal
+        std::tuple{ givm::end_game{ .result = givm::game_result::both_loss } }, { .mode = givm::compile_mode::normal }
     ));
     const givm::linked_deck deck{
         .cards = {
@@ -214,7 +214,7 @@ TEST_CASE("loading decks immediately initializes characters from cached states i
     REQUIRE(sources.add(alpha, beta));
     const auto [library, id_map] = givm_test::require_success(compile(sources, givm_test::basic_sources,
         std::tuple{},
-        std::tuple{ givm::end_game{ .result = givm::game_result::both_loss } }, givm::compile_mode::normal
+        std::tuple{ givm::end_game{ .result = givm::game_result::both_loss } }, { .mode = givm::compile_mode::normal }
     ));
     CHECK(initial_state_queries == 2);
     const givm::linked_deck deck{

@@ -2,9 +2,9 @@
 
 # givm::after_elemental_reaction
 
-反应事实的只读通知，在当前段混合通知中按创建顺序处理。含 `source`、`target`、`incoming_element`、`reacted_aura`、`reaction_id reaction` 和 `cause`。取消默认后续效果不会删除本事件。
+反应事实的只读通知，在判定反应时登记。含 `source`、`target`、`incoming_element`、`reacted_aura`、`reaction_id reaction` 和 `cause`。取消默认后续效果不会删除本事件。
 
-`source` 和 `flags` 保留引发反应的原始来源和该次命中的标志。直接附着时 `flags` 为空。`source_player()` 返回引发玩家，`reaction.slot()` 返回元素组合槽位。该槽位的实际定义可以按玩家映射替换。多种扩散和结晶分别保留自己的槽位。
+`source` 和 `flags` 保留引发反应的原始来源和该次命中的标志。直接附着时 `flags` 为空。`source_player()` 返回引发玩家，`reaction.slot()` 返回元素组合槽位。[`reaction_ownership`](../../executor/reaction_ownership.md) 选定的映射所属玩家可通过 `reaction.player_id()` 取得，实际定义可通过 `table[event.reaction].definition_id()` 读取。多种扩散和结晶分别保留自己的槽位。
 
 伤害在 `damage_preparation` 后、`damage_calculation` 前判定反应，直接附着在 `elemental_reaction_will_occur` 前判定。判定发生反应时即登记通知，等到结算点才广播。例如扩散冰元素引发超导时，先通知扩散，再通知超导。
 

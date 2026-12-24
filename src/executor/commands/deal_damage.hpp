@@ -45,7 +45,7 @@ namespace givm::detail
         execution_position instructions;
     };
 
-    struct damage_hit
+    struct pending_reaction
     {
         damage_source_id source;
         character_id target;
@@ -138,7 +138,7 @@ namespace givm::detail
             if(not character || not character.state().alive)
                 return advance_target(library, table, context, random);
             const auto aura = character.state().aura;
-            const auto reaction = reaction_driver::record(context, event.source, event.target,
+            const auto reaction = reaction_driver::record(library, context, event.source, event.target,
                 element_from_damage_type(event.type), aura, element_application_cause::damage, event.flags);
             const auto position = get<0>(context.stack().top<damage_progress>()).instructions + damage_calculation_offset;
             prepare_broadcast(library, damage_calculation{ event.source, event.target, event.value,
@@ -180,7 +180,7 @@ namespace givm::detail
 #endif
             const auto value = calculate_damage_value(event.value, event.multiplier_numerator, event.multiplier_denominator);
             const auto position = get<0>(context.stack().top<damage_progress>()).instructions + damage_effect_offset;
-            context.stack().push(damage_hit{ event.source, event.target, event.reaction, event.type,
+            context.stack().push(pending_reaction{ event.source, event.target, event.reaction, event.type,
                 event.reacted_aura, event.flags });
             prepare_broadcast(library, damage_effect{ event.source, event.target, value, event.type, event.flags, event.reaction },
                 table, context.stack(), position);
@@ -204,7 +204,7 @@ namespace givm::detail
                 if constexpr(Observed)
                 {
                     if(state.health == health) return apply_reaction(library, table, context, random);
-                    const auto progress = get<0>(get<0>(context.stack().top<frame<damage_progress>, frame<damage_hit>>()));
+                    const auto progress = get<0>(get<0>(context.stack().top<frame<damage_progress>, frame<pending_reaction>>()));
                     context.stack().push(event);
                     context.jump(progress.instructions + damage_health_resume_offset);
                     return context.yield(execution_state::health_reduced);
@@ -223,7 +223,7 @@ namespace givm::detail
         static execution_state apply_reaction(const definition_library& library, unrestricted_table& table,
             execution_context& context, random_fn& random)
         {
-            const auto frames = context.stack().top<frame<damage_progress>, frame<damage_hit>>();
+            const auto frames = context.stack().top<frame<damage_progress>, frame<pending_reaction>>();
             const auto progress = get<0>(get<0>(frames));
             const auto hit = get<0>(get<1>(frames));
             return reaction_driver::start(library, table, context, random, hit.source, hit.target,
@@ -234,7 +234,7 @@ namespace givm::detail
         static execution_state finish(const definition_library& library, unrestricted_table& table,
             execution_context& context, random_fn& random)
         {
-            context.stack().pop<damage_hit>();
+            context.stack().pop<pending_reaction>();
             return advance_target(library, table, context, random);
         }
 

@@ -47,7 +47,7 @@ struct modify_combat_status_state
 
 例如当前值为 3、定义上限为 2，普通模式增加 1 仍为 3，减少 1 得到 2；忽略上限时增加 1 得到 4。
 
-命令立即写入状态，并将 [this_combat_status_state_change](../events/this_combat_status_state_change.md) 加入混合队列。后续命令可直接读取新状态。结算时由原实体响应，层数或本回合次数归零时是否离场由定义决定。
+命令立即写入状态，并将 [this_combat_status_state_change](../events/this_combat_status_state_change.md) 加入事件队列。后续命令可直接读取新状态。结算时由原实体响应，层数或本回合次数归零时是否离场由定义决定。
 
 例如，动态输入 `modify_combat_status_state_input{ .status = target, .round_usages = -1 }` 会在本命令实际执行时扣除一次可用次数；另一个字段的增量默认是零。
 

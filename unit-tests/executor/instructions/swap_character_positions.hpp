@@ -155,7 +155,7 @@ TEST_CASE("position swaps require fixed single-character targets on the same sid
             givm::swap_character_positions{ { static_cast<givm::relative_player>(7), 0, givm::character_selection::all },
                 { static_cast<givm::relative_player>(8), 1, givm::character_selection::others } },
             givm::swap_character_positions{ .second = { givm::relative_player::opponent, 1 } }
-        }, std::tuple{}, givm::compile_mode::normal);
+        }, std::tuple{}, { .mode = givm::compile_mode::normal });
     REQUIRE_FALSE(result);
     const auto& errors = result.error();
     REQUIRE(errors.size() == 6);

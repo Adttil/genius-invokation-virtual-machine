@@ -8,7 +8,7 @@
 
 namespace givm::detail
 {
-    // Offsets into the mixed queue survive both relocation and executor copies.
+    // Offsets into the event records survive both relocation and executor copies.
     struct selection_window
     {
         std::size_t offset;
@@ -17,7 +17,7 @@ namespace givm::detail
 
         std::span<const routine_call> options(const execution_context& context) const noexcept
         {
-            return { reinterpret_cast<const routine_call*>(context.mixed_events().data() + offset), count };
+            return { reinterpret_cast<const routine_call*>(context.event_records().data() + offset), count };
         }
     };
 }

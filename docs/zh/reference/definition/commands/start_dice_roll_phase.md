@@ -95,7 +95,7 @@ int main()
     auto library_result = compile(
         sources, basics,
         std::tuple{ givm::start_dice_roll_phase{ .count = 8 } },
-        std::tuple{}, givm::compile_mode::normal);
+        std::tuple{}, { .mode = givm::compile_mode::normal });
     if(not library_result)
     {
         std::println("{}", error_string(library_result.error()));

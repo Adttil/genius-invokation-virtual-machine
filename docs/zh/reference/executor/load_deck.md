@@ -64,7 +64,7 @@ int main()
     const example_source<givm::definition_category::card> card_source{};
     const example_source<givm::definition_category::character> character_source{};
     if(not sources.add(card_source, character_source)) return 1;
-    auto library_result = compile(sources, basics, std::tuple{}, std::tuple{}, givm::compile_mode::normal);
+    auto library_result = compile(sources, basics, std::tuple{}, std::tuple{}, { .mode = givm::compile_mode::normal });
     if(not library_result)
     {
         std::println("{}", error_string(library_result.error()));

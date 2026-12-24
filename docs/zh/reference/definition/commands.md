@@ -76,7 +76,7 @@
 | [`set_character_element`](commands/set_character_element.md) | 设置一名角色自身的元素 |
 | [`set_energy`](commands/set_energy.md) | 角色充能的赋值命令 |
 | [`modify_energy`](commands/modify_energy.md) | 按有符号增量修改单角色或多个角色充能的命令 |
-| [`deal_damage`](commands/deal_damage.md) | 造成单体或范围伤害，按目标汇总并逐段通知 |
+| [`deal_damage`](commands/deal_damage.md) | 造成单体或范围伤害，逐次登记命中 |
 | [`heal`](commands/heal.md) | 逐目标处理治疗，通知预期和实际恢复量 |
 | [`set_health`](commands/set_health.md) | 直接设定生命值，不触发伤害和治疗事件 |
 | [`increase_max_health`](commands/increase_max_health.md) | 增加生命上限，可附带一次治疗 |
@@ -117,7 +117,7 @@
 | --- | --- |
 | [`return_response`](commands/return_response.md) | 返回下一响应编号或结束响应链 |
 | [`end_segment`](commands/end_segment.md) | 结束当前段而不立即执行后续工作 |
-| [`settle`](commands/settle.md) | 完成已登记的后续工作再继续程序 |
+| [`settle`](commands/settle.md) | 完成已登记的后续工作再继续程序，可指定[伤害汇总范围](damage_summary_scope.md) |
 | [`defer_effect`](commands/defer_effect.md) | 登记稍后执行的效果及其参数 |
 | [`select`](commands/select.md) | 登记一次挑选，结算时等待玩家选择一个例程调用 |
 | [`defer_routine`](commands/defer_routine.md) | 登记一次例程调用，结算时直接处理 |
