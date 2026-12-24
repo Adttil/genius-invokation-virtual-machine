@@ -17,10 +17,9 @@
 | [`dispatch`](settlement_writer/dispatch.md) | 在选定响应者和通知它们之间安排其他工作 |
 | [`record_history`](settlement_writer/record_history.md) | 单独安排一次历史摘要更新 |
 | [`send`](settlement_writer/send.md) | 只通知一个指定实体 |
-| [`send_removed`](settlement_writer/send_removed.md) | 只通知已经离场或被舍弃的实体自身 |
-| [`clear_defeated_attachments`](settlement_writer/clear_defeated_attachments.md) | 独立安排击倒后的角色附属清理 |
-| [`check_active_characters`](settlement_writer/check_active_characters.md) | 在本次结算末尾检查是否需要重新选择出战 |
+| [`ensure_active_characters_alive`](settlement_writer/ensure_active_characters_alive.md) | 在指定位置为尚未复苏的出战角色请求换人 |
+| [`end_game`](settlement_writer/end_game.md) | 在指定位置以给定结果结束对局 |
 
 整理期间可以重复引用同一份输入记录。收尾与普通通知独立安排。若过滤某项广播，请一并考虑相应的收尾是否仍须执行。
 
-安排 [`after_damage`](../definition/events/after_damage.md) 的通知、历史更新或附属清理时，使用本次整理中 `make_after_damage`、`make_after_damage_without_defeat` 生成的事件或它们通过 [`with_defeated`](../definition/events/after_damage/with_defeated.md) 返回的事件。Debug 构建中传入未关联本次结算命中的事件会抛出 `std::invalid_argument`。
+安排 [`after_damage`](../definition/events/after_damage.md) 的通知或历史更新时，使用本次整理中 `make_after_damage`、`make_after_damage_without_defeat` 生成的事件或它们通过 [`with_defeated`](../definition/events/after_damage/with_defeated.md) 返回的事件。Debug 构建中传入未关联本次结算命中的事件会抛出 `std::invalid_argument`。

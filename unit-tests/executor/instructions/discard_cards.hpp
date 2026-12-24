@@ -73,27 +73,6 @@ namespace
                 givm::discard_hand_card_input{ std::array{ hand_card } },
                 givm::discard_deck_cards_input{ .player = givm::player_id{ 0 }, .count = 2 });
         }
-        static givm::normal_effect handle(const definition_type& data,
-            givm::this_hand_card_discard& event, givm::handle_context<givm::hand_card_view>& context, std::uint32_t = 0)
-        {
-            const auto self = context.entity();
-            CHECK_FALSE(self.is_valid());
-            CHECK(self.state().cost.energy == 3);
-            data.log->order.push_back('h');
-            return data.log->self_effects ? context.invoke(data.effect) : givm::normal_effect{};
-        }
-        static givm::normal_effect handle(const definition_type& data,
-            givm::this_deck_card_discard& event, givm::handle_context<givm::deck_card_view>& context, std::uint32_t = 0)
-        {
-            const auto self = context.entity();
-            CHECK_FALSE(self.is_valid());
-            CHECK(self.state().cost.energy == 3);
-            if(data.log->effect_cards.empty())
-                CHECK(context.table()[givm::player_id{ 0 }].deck_card_count() == (data.log->self_effects ? 2 : 3));
-            data.log->effect_cards.push_back(context.entity().id());
-            data.log->order.push_back('d');
-            return data.log->self_effects ? context.invoke(data.effect) : givm::normal_effect{};
-        }
         template<class TView, class TEvent>
             requires((std::same_as<TView, givm::hand_card_view> || std::same_as<TView, givm::deck_card_view>)
                 && (std::same_as<TEvent, givm::hand_card_discarded> || std::same_as<TEvent, givm::deck_card_discarded>))
@@ -105,6 +84,21 @@ namespace
             CHECK_FALSE(discarded.is_valid());
             CHECK(discarded.state().cost.energy == 3);
             CHECK(discarded.definition_id() == self.definition_id());
+            if constexpr(std::same_as<decltype(self), decltype(discarded)>)
+            {
+                if(self.id() == event.card)
+                {
+                    if constexpr(std::same_as<TView, givm::deck_card_view>)
+                    {
+                        if(data.log->effect_cards.empty())
+                            CHECK(context.table()[givm::player_id{ 0 }].deck_card_count() == (data.log->self_effects ? 2 : 3));
+                        data.log->effect_cards.push_back(self.id());
+                        data.log->order.push_back('d');
+                    }
+                    else data.log->order.push_back('h');
+                    return data.log->self_effects ? context.invoke(data.effect) : givm::normal_effect{};
+                }
+            }
             CHECK(self.is_valid());
             if(self.player().id() == givm::player_id{ 1 })
             {
@@ -140,9 +134,10 @@ namespace
             return { log, context.add_normal_effect(std::tuple{ givm::apply_element{}, givm::deal_damage{} }) };
         }
         static givm::normal_effect handle(const definition_type& data,
-            givm::this_deck_card_discard& event, givm::handle_context<givm::deck_card_view>& context, std::uint32_t = 0)
+            givm::deck_card_discarded& event, givm::handle_context<givm::deck_card_view>& context, std::uint32_t = 0)
         {
             const auto self = context.entity();
+            if(event.card != self.id()) return {};
             CHECK_FALSE(self.is_valid());
             data.log->card = self.id();
             data.log->order.push_back('E');
@@ -394,9 +389,10 @@ namespace
             }) };
         }
         static givm::normal_effect handle(const definition_type& data,
-            givm::this_hand_card_discard& event, givm::handle_context<givm::hand_card_view>& context, std::uint32_t = 0)
+            givm::hand_card_discarded& event, givm::handle_context<givm::hand_card_view>& context, std::uint32_t = 0)
         {
             const auto self = context.entity();
+            if(event.card != self.id()) return {};
             for(const auto id : data.log->selected) CHECK_FALSE(context.table()[id].is_valid());
             data.log->effects.push_back(context.entity().id());
             data.log->order.push_back('E');

@@ -28,17 +28,11 @@ struct discard_deck_cards;
 
 ## 结算
 
-先确定牌堆顶的本批卡牌，并将全部卡牌及其附属状态标记为离场。随后按从牌堆顶向下的顺序逐张结算：
+先确定牌堆顶的本批卡牌，将全部卡牌及其附着状态标记为离场，按从牌堆顶向下的顺序逐张登记 [`deck_card_discarded`](../events/deck_card_discarded.md)。内置规则在结算点处理每条通知时，先更新历史摘要，再通知被舍弃的牌自身，最后通知其他实体。第一张牌的响应也能看到本批卡牌全部离场。
 
-1. 仅向该牌发送 [`this_deck_card_discard`](../events/this_deck_card_discard.md)，完整执行其舍弃效果。
-2. 全场广播 [`deck_card_discarded`](../events/deck_card_discarded.md)，完整执行全部响应。
-3. 再处理本批的下一张牌。
+以 `compile_mode::observed` 编译时，整批离场后、处理舍弃通知前，报告 [`execution_state::deck_cards_discarded`](../../executor/execution_state.md)；其[视图](../../executor/execution_view/deck_cards_discarded.md)给出本批全部卡牌 ID。若实际没有舍弃任何牌，则无观察现场、效果或通知。
 
-前一张牌的效果不会改变本批已经选定的卡牌。所有效果与通知都能观察到本批已经全部离场。
-
-以 `compile_mode::observed` 编译时，整批离场后、第一张牌的自身效果前，报告 [`execution_state::deck_cards_discarded`](../../executor/execution_state.md)；其[视图](../../executor/execution_view/deck_cards_discarded.md)给出本批全部卡牌 ID。若实际没有舍弃任何牌，则无观察现场、效果或通知。
-
-本命令与[舍弃手牌](discard_hand_card.md)采用不同的效果和通知类型。抽牌溢出造成的牌堆卡牌移除不属于舍弃。
+本命令与[舍弃手牌](discard_hand_card.md)使用不同的舍弃事件。抽牌溢出造成的牌堆卡牌移除不属于舍弃。
 
 ## 编译检查
 

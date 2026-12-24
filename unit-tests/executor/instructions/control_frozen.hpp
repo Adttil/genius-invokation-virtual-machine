@@ -463,17 +463,26 @@ TEST_CASE("frozen remains through the end phase and is removed by the next round
     CHECK(std::ranges::empty(table[target].attachments()));
 }
 
-TEST_CASE("a lethal frozen reaction does not attach control to the defeated character", "[control][frozen][defeat]")
+TEST_CASE("defeat removes existing frozen but lethal freezing never attaches it", "[control][frozen][defeat]")
 {
+    const bool already_frozen = GENERATE(false, true);
     control_log log;
-    const std::array damages{ givm::deal_damage{ .source = givm::relative_character_target{ givm::relative_player::self, 0 }, .target = givm::relative_character_target{ givm::relative_player::opponent, 0 }, .value = 20, .type = givm::damage_type::cryo } };
     const auto [library, ids] = compile_scenario(log, false, [&](givm::definition_compile_context&)
     {
+        constexpr givm::relative_character_target source{ givm::relative_player::self, 0 };
+        constexpr givm::relative_character_target victim{ givm::relative_player::opponent, 0 };
         std::vector<givm::any_command> commands;
-        commands.emplace_back(givm::apply_element{ .source = givm::relative_character_target{ givm::relative_player::self, 0 }, .target = givm::relative_character_target{ givm::relative_player::opponent, 0 }, .element = givm::element::hydro });
-        for(const auto& item : damages) commands.emplace_back(item);
+        commands.emplace_back(givm::apply_element{ .source = source, .target = victim, .element = givm::element::hydro });
+        commands.emplace_back(givm::deal_damage{ .source = source, .target = victim,
+            .value = already_frozen ? 1u : 20u, .type = givm::damage_type::cryo });
+        if(already_frozen)
+        {
+            commands.emplace_back(givm::settle{});
+            commands.emplace_back(givm::deal_damage{ .source = source, .target = victim,
+                .value = 20, .type = givm::damage_type::piercing });
+        }
         commands.emplace_back(givm::settle{});
-    commands.emplace_back(givm::end_game{ givm::game_result::both_loss });
+        commands.emplace_back(givm::end_game{ givm::game_result::both_loss });
         return commands;
     });
     givm::table table{ { .round_number = 1, .self_player = givm::player_id{ 0 } },
@@ -489,7 +498,9 @@ TEST_CASE("a lethal frozen reaction does not attach control to the defeated char
     CHECK(table[reserve].state().health == 20);
     CHECK_FALSE(library.is_controlled(table[target]));
     CHECK(std::ranges::empty(table[target].attachments()));
-    CHECK(log.controlled_after_damage == std::vector<bool>{ false });
+    CHECK(log.frozen_removed == (already_frozen ? 1 : 0));
+    if(already_frozen) CHECK(log.controlled_after_damage == std::vector<bool>{ true, false });
+    else CHECK(log.controlled_after_damage == std::vector<bool>{ false });
 }
 
 TEST_CASE("round start responses wait for both rerolls and resume independently after copying", "[frozen][round-start][dice]")

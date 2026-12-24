@@ -53,11 +53,11 @@ enum class execution_state : std::uint8_t
 | `initial_card_selection` | 开局尚未接受任何一方换牌选择的现场 |
 | `initial_active_character_selection` | 开局尚未接受任何一方出战角色选择的现场 |
 | `remaining_active_character_selection0`、`remaining_active_character_selection1` | 开局已经接受一方选择、等待另一方选择出战角色的现场 |
-| `active_character_selection0`、`active_character_selection1` | 结算域处理完通知后，等待被击倒出战角色一方选择新出战角色 |
+| `active_character_selection0`、`active_character_selection1` | 等待出战角色被击倒的一方[重新选择出战](settlement_writer/ensure_active_characters_alive.md) |
 | `dice_selection_both`、`dice_selection0`、`dice_selection1` | 双方投骰阶段等待重投选择的现场 |
 | `action_selection0`、`action_selection1` | 等待选择行动的现场 |
 | [`selection0`、`selection1`](execution_view/selection.md) | 等待指定玩家从候选中挑选一项的现场 |
-| `deck_cards_discarded` | 一批牌堆牌全部被舍弃、自身效果尚未开始的现场 |
+| `deck_cards_discarded` | 一批牌堆牌全部被舍弃、尚未处理舍弃通知的现场 |
 | `health_reduced` | 非零伤害扣除生命后的现场 |
 | `active_character_changed` | 一名玩家即将设置出战角色的现场 |
 | `initial_active_characters_selected` | 开局双方出战角色已经同时设置完成的现场 |

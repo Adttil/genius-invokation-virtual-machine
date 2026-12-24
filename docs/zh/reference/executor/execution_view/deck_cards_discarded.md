@@ -9,9 +9,9 @@ template<role Role>
 class execution_view<execution_state::deck_cards_discarded, Role>;
 ```
 
-一批牌堆顶的卡牌已经全部舍弃、尚未开始任何自身舍弃效果时的观察视图。仅在 `compile_mode::observed` 下报告；实际舍弃零张牌时不报告。
+一批牌堆顶的卡牌已经全部舍弃、尚未处理舍弃通知时的观察视图。仅在 `compile_mode::observed` 下报告；实际舍弃零张牌时不报告。
 
-视图不需要输入。下一次推进从第一张牌的自身效果开始，然后广播其舍弃通知，再依次处理剩余卡牌。
+视图不需要输入。下一次推进继续执行，结算点按所选规则处理每张牌的[舍弃通知](../../definition/events/deck_card_discarded.md)。
 
 ## 成员函数
 

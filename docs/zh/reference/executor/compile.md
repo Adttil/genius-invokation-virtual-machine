@@ -105,7 +105,7 @@ auto compile(
 
 两段流程只能使用[核心给定的命令](../definition/commands.md)，也可用 [`any_command`](../definition/any_command.md) 保存。两段流程中的命令均不得消费响应输入；支持两种方式的命令必须提供固定参数。此限制在所有构建模式下检查，错误通过返回值报告。空回合流程也会自动推进回合，直至超过牌桌配置的上限而结束。
 
-`options.mode` 应用于初始化、回合流程和定义源登记的所有响应效果。两种模式共用 [`definition_library`](definition_library.md) 类型。[`options.dying`](dying_order.md) 控制濒死广播顺序，[`options.simultaneous_defeat`](simultaneous_defeat_rule.md) 决定同段双方全员被击倒时的胜负。[`options.settlement`](settlement_fn.md) 选择结算点的通知顺序和伤害汇总方式。
+`options.mode` 应用于初始化、回合流程和定义源登记的所有响应效果。两种模式共用 [`definition_library`](definition_library.md) 类型。[`options.dying`](dying_order.md) 控制濒死广播顺序，[`options.defeat`](defeat_rule.md) 决定段末是否按击倒结果结束对局及如何判定胜负。[`options.settlement`](settlement_fn.md) 选择结算点的通知顺序和伤害汇总方式。
 
 编译返回后，初始化和回合流程的输入序列及其中的命令对象可以销毁，不影响定义库的使用。`options.public_tags` 的数组本身也可销毁，但其标签名称的字符存储须在编译产物使用期间保持有效。定义源编译所得配置数据随定义库保持有效；源名称、标签以及配置数据借用的对象仍须由调用方保证存活。
 

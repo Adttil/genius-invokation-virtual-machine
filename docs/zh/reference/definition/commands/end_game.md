@@ -8,7 +8,7 @@
 struct end_game;
 ```
 
-以指定胜负结果结束对局的命令，可用于游戏流程或事件响应中的终局判定。
+以指定胜负结果结束对局的命令，可用于游戏流程或事件响应中的终局判定。自定义整理函数可通过 [`settlement_writer::end_game`](../../executor/settlement_writer/end_game.md) 在结算队列的指定位置结束对局。
 
 ## 成员类型
 

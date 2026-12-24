@@ -45,7 +45,7 @@ class definition_library;
 | [`history_field<T>(summary_id, name)`](../definition/history_summary.md#更新与读取) | 取得牌桌历史字段的读取键 |
 | [`reaction_owner`](definition_library/reaction_owner.md) | 取得反应映射的选择规则 |
 | [`settlement`](definition_library/settlement.md) | 取得结算点使用的整理函数 |
-| [`simultaneous_defeat`](definition_library/simultaneous_defeat.md) | 取得双方同段全员被击倒时的胜负规则 |
+| [`defeat`](definition_library/defeat.md) | 取得段末根据击倒结果判定胜负的规则 |
 | [`dying`](definition_library/dying.md) | 取得段收尾时的濒死广播顺序 |
 | [`default_reaction_id`](definition_library/default_reaction_id.md) | 取得一个槽位的默认反应定义 ID |
 

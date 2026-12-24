@@ -66,7 +66,7 @@ namespace givm::detail
         });
         prepare_single_response(this_skill_use{
             .skill = event.skill, .definition_id = event.definition_id, .flags = flags, .targets = event.targets
-        }, event.skill, event.definition_id, table, context, context.position(), false, not event.effect_cancelled);
+        }, event.skill, event.definition_id, table, context, context.position(), response_filter::active, not event.effect_cancelled);
         return finish_skill_effect<ActionSelection>(library, table, context, random);
     }
 

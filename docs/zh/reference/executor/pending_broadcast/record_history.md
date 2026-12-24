@@ -8,4 +8,4 @@
 void record_history() const;
 ```
 
-例如，先安排清理被击倒角色的附属，再调用 `pending.record_history()`。清理期间的响应看不到本次伤害的历史更新，之后的伤害响应可以看到。省略调用时 `dispatch` 不自动更新历史。
+例如，先[单播给离场的支援](../settlement_writer/dispatch.md#先通知离场的支援)，再调用 `pending.record_history()`。支援自身响应时看不到本次离场的历史更新，之后收到广播的实体可以看到。省略调用时 `dispatch` 不自动更新历史。

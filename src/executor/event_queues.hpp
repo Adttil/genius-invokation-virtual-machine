@@ -7,7 +7,7 @@
 
 namespace givm::detail
 {
-    inline constexpr std::size_t settlement_instruction_count = 6;
+    inline constexpr std::size_t settlement_instruction_count = 5;
     inline constexpr std::size_t settlement_extent = settlement_instruction_count * sizeof(execute_fn);
 
     struct deferred_record
@@ -27,7 +27,6 @@ namespace givm::detail
         std::size_t cursor;
         std::size_t current;
         execution_position resume;
-        bool check_active;
     };
 
     inline auto& current_settlement(execution_context& context) noexcept

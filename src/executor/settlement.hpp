@@ -62,7 +62,7 @@ namespace givm::detail
         }
     };
 
-    template<class TEvent, class TId, bool AllowRemoved = true>
+    template<class TEvent, class TId>
     struct queued_single_response
     {
         static execution_state resume(const definition_library& library, unrestricted_table& table,
@@ -85,43 +85,12 @@ namespace givm::detail
 
         static execution_state start(const definition_library& library, unrestricted_table& table,
             execution_context& context, random_fn& random, const response_payload<TEvent>& event, TId handler,
-            execute_fn next, execution_position response_position)
+            execute_fn next, execution_position response_position, response_filter filter = response_filter::active)
         {
             context.stack().push(notification_continuation{ next, context.position() });
             prepare_single_response(event, handler, table, context,
-                response_position - sizeof(execute_fn), AllowRemoved);
+                response_position - sizeof(execute_fn), filter);
             return resume(library, table, context, random);
-        }
-    };
-
-    template<class TSelfEvent, class TEvent, class TId>
-    struct queued_removal
-    {
-        static execution_state begin_notification(const definition_library& library, unrestricted_table& table,
-            execution_context& context, random_fn& random)
-        {
-            const auto event = get<2>(context.stack().top<broadcast_target<TEvent>[], broadcast_progress, response_payload<TEvent>, response_return>());
-            library.record_history(event, table);
-            return queued_broadcast<TEvent>::resume(library, table, context, random);
-        }
-
-        static void prepare(const definition_library& library, unrestricted_table& table,
-            execution_context& context, TId entity, const TEvent& event,
-            execute_fn next, execution_position response_position)
-        {
-            const auto targets = collect_all_broadcast_targets<TEvent>(library, table);
-            context.stack().push(notification_continuation{ next, context.position() });
-            prepare_broadcast<TEvent>(targets, event, table, context.stack(), response_position - sizeof(execute_fn));
-            context.stack().push(notification_continuation{ begin_notification, context.position() });
-            prepare_single_response(TSelfEvent{}, entity, table, context, response_position - sizeof(execute_fn), true);
-        }
-
-        static execution_state start(const definition_library& library, unrestricted_table& table,
-            execution_context& context, random_fn& random, TId entity, const TEvent& event,
-            execute_fn next, execution_position response_position)
-        {
-            prepare(library, table, context, entity, event, next, response_position);
-            return queued_single_response<TSelfEvent, TId>::resume(library, table, context, random);
         }
     };
 
@@ -160,17 +129,8 @@ namespace givm::detail
         optional_index last_defeat;
     };
 
-    struct defeated_attachment_progress
-    {
-        character_id target;
-        damage_notice damage;
-        std::size_t cursor = 0;
-    };
-
     struct active_selection_progress
     {
-        execution_position resume;
-        execution_position loop;
         std::array<optional_entity_id<entity_category::character>, 2> selected{};
         player_id first_player;
         std::uint8_t cursor = 0;
@@ -189,22 +149,7 @@ namespace givm::detail
                 if(progress.cursor == end)
                 {
                     const auto resume = progress.resume;
-                    const auto check_active = progress.check_active;
                     clear_current_domain(context);
-                    if(not check_active) return context.jump(resume);
-                    for(std::uint8_t index = 0; index != 2; ++index)
-                    {
-                        const player_id player{ index };
-                        const auto active = table[player].state().active_character;
-                        if(not active || table[*active].state().alive) continue;
-                        context.stack().push(active_selection_progress{ .resume = resume, .loop = context.position(),
-                            .first_player = table.state().active_player,
-                            .previous_resolving_defeat_switch = std::exchange(table.state().resolving_defeat_switch, true) });
-                        context.stack().push(player, character_id{});
-                        context.advance(2 * sizeof(execute_fn));
-                        return context.yield(player == player_id{ 0 }
-                            ? execution_state::active_character_selection0 : execution_state::active_character_selection1);
-                    }
                     return context.jump(resume);
                 }
                 GIVM_ASSERT(progress.cursor < end);
@@ -261,24 +206,14 @@ namespace givm::detail
             return std::nullopt;
         }
 
-        template<class TEvent, class TId, bool AllowRemoved = false>
+        template<class TEvent, class TId>
         static std::optional<execution_state> process_single_event(const definition_library& library,
             unrestricted_table& table, execution_context& context, random_fn& random)
         {
             const auto offset = current_settlement(context).current;
             const auto record = read_record<directed_event<response_payload<TEvent>, TId>>(context, offset);
-            return queued_single_response<TEvent, TId, AllowRemoved>::start(library, table, context, random,
-                record.event, record.entity, continue_records, context.position() + sizeof(execute_fn));
-        }
-
-        template<class TSelfEvent, class TEvent, class TId>
-        static std::optional<execution_state> process_removal(const definition_library& library, unrestricted_table& table,
-            execution_context& context, random_fn& random)
-        {
-            const auto progress = current_settlement(context);
-            const auto record = read_record<directed_event<TEvent, TId>>(context, progress.current);
-            return queued_removal<TSelfEvent, TEvent, TId>::start(library, table, context, random,
-                record.entity, record.event, continue_records, context.position() + sizeof(execute_fn));
+            return queued_single_response<TEvent, TId>::start(library, table, context, random,
+                record.event, record.entity, continue_records, context.position() + sizeof(execute_fn), record.filter);
         }
 
         static std::optional<execution_state> process_deferred(const definition_library&, unrestricted_table& table,
@@ -434,13 +369,13 @@ namespace givm::detail
             const auto resume = progress.resume;
             const auto last_defeat = progress.last_defeat;
             context.stack().pop<segment_seal_progress, substack_t>();
-            if(last_defeat)
+            if(last_defeat && library.defeat() != defeat_rule::none)
             {
                 const auto player0 = all_defeated(table, player_id{ 0 });
                 const auto player1 = all_defeated(table, player_id{ 1 });
                 if(player0 && player1)
                 {
-                    if(library.simultaneous_defeat() == simultaneous_defeat_rule::both_loss)
+                    if(library.defeat() == defeat_rule::both_loss)
                         return context.end_game(table, game_result::both_loss);
                     // Record offsets follow hit order even when notifications run in a different order.
                     const auto last = read_record<damage_hit>(context, *last_defeat).target.player_id();
@@ -486,52 +421,47 @@ namespace givm::detail
             return std::nullopt;
         }
 
-        static std::optional<execution_state> process_cleanup(const definition_library& library, unrestricted_table& table,
-            execution_context& context, random_fn& random)
+        static std::optional<execution_state> end_game(const definition_library&, unrestricted_table& table,
+            execution_context& context, random_fn&)
         {
-            const damage_notice notice{ current_settlement(context).current, true };
-            context.stack().push(notification_continuation{ continue_records, context.position() });
-            context.stack().push(defeated_attachment_progress{ notice.event(context.event_records()).target, notice });
-            return clear_defeated_attachments(library, table, context, random);
+            return context.end_game(table, read_record<game_result>(context, current_settlement(context).current));
         }
 
-        static execution_state clear_defeated_attachments(const definition_library& library, unrestricted_table& table,
-            execution_context& context, random_fn& random)
+        static bool needs_selection(const definition_library& library, const unrestricted_table& table, player_id player)
         {
-            auto& progress = get<0>(context.stack().top<defeated_attachment_progress>());
-            const auto attachments = table[progress.target].template attachments<false>();
-            while(progress.cursor != attachments.size())
-            {
-                const auto attachment = attachments[progress.cursor++];
-                if(not attachment) continue;
-                const auto id = attachment.id();
-                attachment.erase();
-                using removal = queued_removal<this_attachment_remove, attachment_removed, attachment_id>;
-                const auto position = context.position() + sizeof(execute_fn);
-                if(not library[attachment.definition_id()].can_handle<this_character_defeated, entity_category::attachment>())
-                    return removal::start(library, table, context, random, id, attachment_removed{ id },
-                        clear_defeated_attachments, position);
+            const auto active = table[player].state().active_character;
+            if(not active || table[*active].state().alive) return false;
+            return library.defeat() != defeat_rule::none || not all_defeated(table, player);
+        }
 
-                const auto notice = progress.damage;
-                removal::prepare(library, table, context, id, attachment_removed{ id }, clear_defeated_attachments, position);
-                return queued_single_response<this_character_defeated, attachment_id>::start(library, table, context,
-                    random, notice, id, queued_single_response<this_attachment_remove, attachment_id>::resume, position);
+        static std::optional<execution_state> ensure_active_characters_alive(const definition_library& library,
+            unrestricted_table& table, execution_context& context, random_fn&)
+        {
+            for(std::uint8_t index = 0; index != 2; ++index)
+            {
+                const player_id player{ index };
+                if(not needs_selection(library, table, player)) continue;
+                context.stack().push(active_selection_progress{ .first_player = table.state().active_player,
+                    .previous_resolving_defeat_switch = std::exchange(table.state().resolving_defeat_switch, true) });
+                context.stack().push(player, character_id{});
+                context.advance(2 * sizeof(execute_fn));
+                return context.yield(player == player_id{ 0 }
+                    ? execution_state::active_character_selection0 : execution_state::active_character_selection1);
             }
-            context.stack().pop<defeated_attachment_progress>();
-            return context.jump(get<0>(context.stack().top<notification_continuation>()).resume);
+            return std::nullopt;
         }
 
         static execution_state start_records(execution_context& context, execution_position resume,
-            execution_position loop, bool check_active)
+            execution_position loop)
         {
             const auto& queue = context.event_queue();
             const auto size = get<0>(queue.top<substack_t>()).size();
-            if(size == 0 && not check_active)
+            if(size == 0)
             {
                 clear_current_domain(context);
                 return context.jump(resume);
             }
-            current_settlement(context) = { records_end(queue) - size, 0, resume, check_active };
+            current_settlement(context) = { records_end(queue) - size, 0, resume };
             context.stack().push(notification_continuation{ continue_records, loop });
             return context.jump(loop);
         }
@@ -558,8 +488,8 @@ namespace givm::detail
             queue.push(settlement_progress{}, substack());
             settlement_writer output{ storage, queue, context.stack() };
             library.settlement()(input, output);
-            return start_records(context, context.position() + 5 * sizeof(execute_fn),
-                context.position() + sizeof(execute_fn), output.check_active_);
+            return start_records(context, context.position() + (settlement_instruction_count - 1) * sizeof(execute_fn),
+                context.position() + sizeof(execute_fn));
         }
 
         static execution_state accept_active_selection(const definition_library& library, unrestricted_table& table,
@@ -573,13 +503,13 @@ namespace givm::detail
             for(std::uint8_t index = player.index() + 1; index != 2; ++index)
             {
                 const player_id next{ index };
-                const auto active = table[next].state().active_character;
-                if(not active || table[*active].state().alive) continue;
+                if(not needs_selection(library, table, next)) continue;
                 context.stack().push(next, character_id{});
                 return context.yield(next == player_id{ 0 }
                     ? execution_state::active_character_selection0 : execution_state::active_character_selection1);
             }
-            return context.enter_next();
+            context.jump(context.position() - 2 * sizeof(execute_fn));
+            return apply_active_selections(library, table, context, random);
         }
 
         static execution_state apply_active_selections(const definition_library& library, unrestricted_table& table,
@@ -595,15 +525,14 @@ namespace givm::detail
                 const auto previous = state.active_character;
                 state.active_character = selected;
                 state.plunging = plunging_status::eligible;
-                context.event_queue().push(settlement_progress{}, substack());
-                settlement_writer output{ context.event_records(), context.event_queue(), context.stack() };
-                output.broadcast(active_character_changed{ selected, previous });
-                return start_records(context, context.position(), progress.loop, false);
+                const auto targets = collect_all_broadcast_targets<active_character_changed>(library, table);
+                return queued_broadcast<active_character_changed>::start(library, table, context, random,
+                    active_character_changed{ selected, previous }, targets, apply_active_selections,
+                    context.position() + sizeof(execute_fn));
             }
-            const auto resume = progress.resume;
             table.state().resolving_defeat_switch = progress.previous_resolving_defeat_switch;
             context.stack().pop<active_selection_progress>();
-            return context.jump(resume);
+            return continue_records(library, table, context, random);
         }
     };
 
@@ -652,15 +581,6 @@ namespace givm::detail
         register_record(context, descriptor, store_record(context.event_records(), record{ event, entity }));
     }
 
-    template<queued_event TSelfEvent, queued_event TEvent, class TId>
-    void append_removal_record(execution_context& context, TId entity, const TEvent& event)
-    {
-        using record = directed_event<TEvent, TId>;
-        static constexpr record_descriptor descriptor{ settlement_driver::process_removal<TSelfEvent, TEvent, TId>,
-            &record_type<TEvent>, settlement_record_kind::removal, TId::category, offsetof(record, entity) };
-        register_record(context, descriptor, store_record(context.event_records(), record{ event, entity }));
-    }
-
     inline void append_deferred_record(execution_context& context, normal_effect entry, optional_player_id player,
         std::span<const unsigned char> inputs)
     {
@@ -679,7 +599,6 @@ namespace givm::detail
         writer.write(execute_fn{ resume_notification });
         writer.write(execute_fn{ complete_queued_response });
         writer.write(execute_fn{ settlement_driver::accept_active_selection });
-        writer.write(execute_fn{ settlement_driver::apply_active_selections });
     }
 }
 

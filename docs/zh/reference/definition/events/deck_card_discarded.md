@@ -12,8 +12,8 @@ struct deck_card_discarded
 };
 ```
 
-[舍弃命令](../commands/discard_deck_cards.md)在该牌的 [`this_deck_card_discard`](this_deck_card_discard.md) 响应效果执行完成后发送的全场通知。
+[舍弃命令](../commands/discard_deck_cards.md)为每张被舍弃的牌登记一次本事件。三种[内置整理函数](../../executor/settlement_fn.md)都先更新历史摘要，再通知被舍弃的牌自身，接着通知场上的其他实体。
 
-`card` 是被舍弃牌的强类型 ID。该牌及其附属状态已经离场，不参加此次全场广播；其定义和状态在安全清理前仍可通过 ID 读取。
+同类卡牌可以用 `event.card == context.entity().id()` 判断是否为自身被舍弃。此时整批牌及其附着状态都已离场，安全清理前仍可按 ID 读取定义和状态。
 
-只有明确的舍弃命令产生此事件。打出牌、元素调和和手牌溢出的移除均不产生舍弃通知。响应全场通知不等于该牌具有自身舍弃效果。
+只有明确的舍弃命令产生本事件。打出牌、元素调和和手牌溢出均不产生舍弃通知。

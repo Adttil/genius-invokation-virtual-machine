@@ -20,7 +20,7 @@ struct remove_hand_card
 
 固定指定 `definition` 时，选择 `player` 一方首张匹配的有效手牌。没有匹配时跳过。省略 `definition` 时使用[动态输入 `remove_hand_card_input`](../command_inputs/remove_hand_card_input.md)。
 
-指定的手牌和附属状态失效，跳过舍弃时的自身效果及全场通知。需要舍弃时使用 [`discard_hand_card`](discard_hand_card.md)。
+指定的手牌和附属状态失效，不产生舍弃通知。需要舍弃时使用 [`discard_hand_card`](discard_hand_card.md)。
 
 ## 编译检查
 

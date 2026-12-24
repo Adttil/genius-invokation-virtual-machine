@@ -4,7 +4,7 @@
 
 定义于头文件 `<givm/definition.hpp>`
 
-使一个角色附属实体离场，并通知其他实体处理相应效果。
+使一个角色附属实体离场，并登记离场通知。
 
 ```cpp
 struct remove_attachment_error;
@@ -35,7 +35,7 @@ struct remove_attachment
 
 ## 结算
 
-移除指定实体，再广播 [attachment_removed](../events/attachment_removed.md)，完整结算离场响应后继续下一条命令。实体离场后不再参与通常的遍历和广播；在 cleanup 前，其定义和状态仍可由旧 ID 读取。
+移除指定实体，将 [attachment_removed](../events/attachment_removed.md) 登记到当前段。内置规则在结算点先更新历史，再通知已离场实体自身和其他响应者。安全清理前仍可按旧 ID 读取其定义和状态。
 
 ## 编译检查
 

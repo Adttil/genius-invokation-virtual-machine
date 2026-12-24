@@ -5,11 +5,14 @@
 将一个实体追加到本次广播的候选名单。接受当前牌桌的实体 ID 或只读实体视图，该实体类别须能[订阅](../../definition/subscribed_events.md)本事件。
 
 ```cpp
-template<class T> // 可订阅 TEvent 的实体 ID 或实体视图
-void add(T entity);
+template<class T> // 可订阅 TEvent 的实体视图
+void add(T entity, response_filter filter = response_filter::active);
+
+template<class TId> // 可订阅 TEvent 的实体 ID
+void add(TId id, response_filter filter = response_filter::active);
 ```
 
-已失效的实体、已被击倒的角色所持有的技能或附属，以及定义未响应本事件的实体都会被跳过。每次添加都保留自己的位置。同一实体重复添加时，可以多次响应。
+[`filter`](../response_filter.md) 决定是否要求实体有效、所属角色存活。默认跳过失效实体以及被击倒角色的技能和附属。定义未订阅事件时，任何取值都不会将它加入名单。每次添加都保留自己的位置。同一实体重复添加时，可以多次响应。
 
 例如，以下收集函数只让受伤角色一方的召唤物响应。
 

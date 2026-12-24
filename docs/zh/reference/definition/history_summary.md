@@ -78,7 +78,7 @@ static void handle(const D& definition, givm::history_summary_state state, const
 
 ## 更新与读取
 
-内置整理函数安排广播时先更新订阅它的摘要，再调用普通响应，因此普通响应读取的历史包含当前通知。通知暂停和继续不会重复记录。离场通知先完成自身效果，再更新普通离场历史。
+内置整理函数安排广播时先更新订阅它的摘要，再调用普通响应，因此普通响应读取的历史包含当前通知。通知暂停和继续不会重复记录。已离场实体响应自己的离场或舍弃通知时，也能读到本次更新。
 
 自定义整理函数使用 [`broadcast`](../executor/settlement_writer/broadcast.md) 时也会在普通响应前更新摘要。使用 [`dispatch`](../executor/settlement_writer/dispatch.md) 时可通过 `pending.record_history()` 指定更新时机，还可用 [`settlement_writer::record_history`](../executor/settlement_writer/record_history.md) 单独安排摘要更新。
 

@@ -2,7 +2,7 @@
 
 # givm::settlement_writer::make_after_damage
 
-将一次命中或同一角色受到的多次命中整理为 [`after_damage`](../../definition/events/after_damage.md)。返回事件可以直接[广播](broadcast.md)或[单播](send.md)，也可交给 [`dispatch`](dispatch.md) 安排清理和通知。只构造事件不会发送通知。
+将一次命中或同一角色受到的多次命中整理为 [`after_damage`](../../definition/events/after_damage.md)。返回事件可以直接[广播](broadcast.md)或[单播](send.md)，也可交给 [`dispatch`](dispatch.md) 在选定响应者后安排其他工作。只构造事件不会发送通知。
 
 ```cpp
 after_damage make_after_damage(settlement_record hit);

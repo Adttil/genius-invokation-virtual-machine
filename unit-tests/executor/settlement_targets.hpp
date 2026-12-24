@@ -217,8 +217,9 @@ namespace
                     if(candidate.state().alive && candidate.state().health != 0)
                     {
                         execution.submitted(view.select(library, table, zero_random, candidate.id()));
-                        break;
+                        return;
                     }
+                FAIL("active character selection requires a living candidate");
             });
         }
     }
@@ -471,7 +472,7 @@ TEST_CASE("simultaneous defeat compares each team's last fatal hit independently
     const auto self = GENERATE(0u, 1u);
     const givm::test::initialized_character_source fragile{ "Fragile", { .max_health = 10, .health = 2 } };
     const auto [library, ids] = givm::test::compile_definitions_with_program(
-        { .mode = mode, .simultaneous_defeat = simultaneous_defeat_rule::first_defeated_loses, .dying = order }, std::tuple{
+        { .mode = mode, .defeat = defeat_rule::first_defeated_loses, .dying = order }, std::tuple{
             deal_damage{ .target = { relative_player::self, 0 }, .value = 1, .type = damage_type::physical },
             deal_damage{ .target = { relative_player::self, 1 }, .value = 2, .type = damage_type::physical },
             deal_damage{ .target = { relative_player::opponent, 1 }, .value = 2, .type = damage_type::physical },
@@ -480,7 +481,7 @@ TEST_CASE("simultaneous defeat compares each team's last fatal hit independently
             end_segment{}, end_game{ game_result::both_loss } }, std::tuple{}, fragile);
     const auto copy = library;
     CHECK(copy.dying() == order);
-    CHECK(copy.simultaneous_defeat() == simultaneous_defeat_rule::first_defeated_loses);
+    CHECK(copy.defeat() == defeat_rule::first_defeated_loses);
     givm::table table{ { .self_player = player_id{ self } }, { .active_character = character(0, 0) },
         { .active_character = character(1, 0) } };
     const auto id = ids.get_id<definition_category::character>(fragile.name());
@@ -490,6 +491,51 @@ TEST_CASE("simultaneous defeat compares each team's last fatal hit independently
     CHECK(finish(execution, copy, table) == 0);
     CHECK(execution.view_in<execution_state::finished>().result() ==
         (self == 0 ? game_result::player_0_win : game_result::player_1_win));
+}
+
+TEST_CASE("active selection resumes the queued broadcast and end_game skips later work", "[settlement][defeat-selection]")
+{
+    const auto mode = GENERATE(compile_mode::normal, compile_mode::observed);
+    const bool reserve = GENERATE(false, true);
+    constexpr settlement_fn settle_defeat = [](settlement_view input, settlement_writer& output)
+    {
+        for(const auto record : input.records())
+        {
+            if(not record.holds<damage_hit>())
+            {
+                output.forward(record);
+                continue;
+            }
+            const auto event = output.make_after_damage(record);
+            CHECK(event.defeated);
+            output.dispatch(event, [&](auto& pending)
+            {
+                output.ensure_active_characters_alive();
+                pending.record_history();
+            });
+            output.end_game(game_result::player_1_win);
+            output.broadcast(event);
+        }
+    };
+    flow_log log;
+    const auto observer = givm::test::with_passive_skill(observer_source{ &log });
+    const givm::test::initialized_character_source fragile{ "Fragile", { .max_health = 10, .health = 1 } };
+    const auto [library, ids] = givm::test::compile_definitions_with_program(
+        { .mode = mode, .settlement = settle_defeat, .defeat = defeat_rule::none }, std::tuple{
+            deal_damage{ .target = { relative_player::opponent, 0 }, .value = 1, .type = damage_type::physical },
+            end_segment{}, settle{}, end_game{ game_result::both_loss } }, std::tuple{}, observer, fragile);
+    givm::table table{ { .self_player = player_id{ 0 } }, { .active_character = character(0, 0) },
+        { .active_character = character(1, 0) } };
+    const auto id = ids.get_id<definition_category::character>(fragile.name());
+    linked_deck defenders{ .characters = { id } };
+    if(reserve) defenders.characters.push_back(id);
+    load_deck(table, library, { .characters = { ids.get_id<definition_category::character>(observer.name()) } }, defenders);
+    executor_driver execution;
+    execution.start(library, table);
+    CHECK(finish(execution, library, table) == (reserve ? 1 : 0));
+    CHECK_FALSE(table[character(1, 0)].state().alive);
+    CHECK(log.order == (reserve ? std::vector{ 3, 5, 0 } : std::vector{ 0 }));
+    CHECK(execution.view_in<execution_state::finished>().result() == game_result::player_1_win);
 }
 
 TEST_CASE("segment boundaries keep dead active positions until an explicit settlement completes", "[settlement][damage-target][checkpoint]")

@@ -32,11 +32,11 @@
 
 ## 段收尾和通知
 
-扣血不会立即广播濒死。段收尾时，对本段仍待处理且生命为零的存活角色依[所选顺序](../../executor/dying_order.md)广播 [`character_will_be_defeated`](../events/character_will_be_defeated.md)。免于击倒效果使用 `healing_kind::prevent_defeat` 恢复生命。响应结束后仍为零才确认击倒、清空充能和附着。整段濒死处理完成后统一判断终局。若双方全员都被击倒，应用[同段胜负规则](../../executor/simultaneous_defeat_rule.md)。
+扣血不会立即广播濒死。段收尾时，对本段仍待处理且生命为零的存活角色依[所选顺序](../../executor/dying_order.md)广播 [`character_will_be_defeated`](../events/character_will_be_defeated.md)。免于击倒效果使用 `healing_kind::prevent_defeat` 恢复生命。响应结束后仍为零才确认击倒、清空充能和附着。整段濒死处理完成后，按 [`defeat_rule`](../../executor/defeat_rule.md) 决定是否结束对局及如何判定胜负。
 
 每次命中登记一条 [`damage_hit`](../events/damage_hit.md)。结算点由[整理函数](../../executor/settlement_fn.md)根据这些记录安排 [`after_damage`](../events/after_damage.md) 通知。默认按段向每个受伤目标通知一次，同一目标在本次结算的多个段之间共享汇总。使用 `settle{ .damage = damage_summary_scope::segment }` 可让各段独立汇总。逐击通知时，每次通知只包含一击。
 
-默认规则每段先处理普通记录，再处理保留的入手记录，最后处理伤害通知。先通知本段未击倒的目标，再通知本段已击倒的目标，同组按本段首次命中顺序处理。对已击倒目标，先确定伤害响应者及顺序，再逐个清理角色附属并依次完成 [`this_character_defeated`](../events/this_character_defeated.md)、自身离场和普通离场通知，最后按预定顺序处理伤害响应。
+默认规则每段先处理普通记录，再处理保留的入手记录，最后处理伤害通知。先通知本段未击倒的目标，再通知本段已击倒的目标，同组按本段首次命中顺序处理。若本次通知报告击倒且目标尚未复苏，先更新历史，再让目标的技能和附属优先响应。附属定义自行决定是否[移除自身](remove_attachment.md)。
 
 ## 观察
 

@@ -15,6 +15,6 @@
 | [`holds<T>`](settlement_record/holds.md) | 判断记录是否携带指定类型的数据 |
 | [`get<T>`](settlement_record/get.md) | 读取指定类型的数据 |
 | [`in_hand_at_segment_end`](settlement_record/in_hand_at_segment_end.md) | 查看段末该次入手的牌是否仍在接收方手上 |
-| [`recipient<TId>`](settlement_record/recipient.md) | 取得单播或离场的目标实体 |
+| [`recipient<TId>`](settlement_record/recipient.md) | 取得单播的目标实体 |
 
 记录只在本次整理期间有效。用 [`forward`](settlement_writer/forward.md) 保留一条现有工作，或用 [`make_after_damage`](settlement_writer/make_after_damage.md) 为一次或多次命中准备伤害通知。

@@ -112,13 +112,11 @@ namespace givm
         struct combat_status_removed,
         struct attachment_added,
         struct attachment_removed,
-        struct this_card_play,
-        struct this_hand_card_discard
+        struct this_card_play
     >{};
 
     template<>
     struct subscribed_events<entity_category::deck_card> : type_list<
-        struct this_deck_card_discard,
         struct action_phase_started,
         struct battle_started,
         struct round_started,
@@ -223,7 +221,6 @@ namespace givm
         struct attachment_added,
         struct attachment_removed,
         struct this_support_enter,
-        struct this_support_remove,
         struct this_support_state_change
     >{};
 
@@ -279,7 +276,6 @@ namespace givm
         struct attachment_added,
         struct attachment_removed,
         struct this_summon_enter,
-        struct this_summon_remove,
         struct this_summon_resummon
     >{};
 
@@ -334,7 +330,6 @@ namespace givm
         struct combat_status_removed,
         struct attachment_added,
         struct attachment_removed,
-        struct this_combat_status_remove,
         struct this_combat_status_regenerate,
         struct this_combat_status_state_change
     >{};
@@ -453,8 +448,6 @@ namespace givm
         struct combat_status_removed,
         struct attachment_added,
         struct attachment_removed,
-        struct this_character_defeated,
-        struct this_attachment_remove,
         struct this_attachment_reapply,
         struct this_attachment_state_change,
         struct this_technique_use,

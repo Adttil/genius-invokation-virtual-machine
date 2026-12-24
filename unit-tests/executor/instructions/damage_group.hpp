@@ -167,19 +167,27 @@ namespace
     struct death_attachment_source
     {
         static constexpr auto category = givm::definition_category::attachment;
-        struct definition_type { death_log* log; };
+        struct definition_type { death_log* log; givm::normal_effect remove; };
         death_log* log;
         std::string_view source_name;
         std::vector<std::string_view> source_tags;
 
         std::string_view name() const { return source_name; }
         const auto& tags() const { return source_tags; }
-        definition_type compile(givm::definition_compile_context&) const { return { log }; }
-        static givm::normal_effect handle(const definition_type& data,
-            givm::after_damage&, givm::handle_context<givm::attachment_view>&, std::uint32_t = 0)
+        definition_type compile(givm::definition_compile_context& context) const
         {
+            return { log, context.add_normal_effect(givm::remove_attachment{}) };
+        }
+        static givm::normal_effect handle(const definition_type& data,
+            givm::after_damage& event, givm::handle_context<givm::attachment_view>& context, std::uint32_t = 0)
+        {
+            const auto self = context.entity();
+            CHECK(self.is_valid());
+            REQUIRE(event.target == self.character().id());
+            REQUIRE(event.defeated);
+            CHECK(data.log->completed == std::vector{ event.target });
             ++data.log->attachment_responses;
-            return {};
+            return context.invoke(data.remove, givm::remove_attachment_input{ self.id() });
         }
     };
 
@@ -230,10 +238,12 @@ namespace
         {
             const auto self = context.entity().character();
             CHECK(self.is_valid());
+            CHECK(event.target == self.id());
+            CHECK(event.defeated);
             CHECK(self.state().health == 0);
             CHECK(self.state().energy == 0);
-            CHECK(std::ranges::empty(self.attachments()));
-            CHECK_FALSE(self.has(givm::equipment_type::artifact));
+            CHECK(std::ranges::distance(self.attachments()) == 2);
+            CHECK(self.has(givm::equipment_type::artifact));
             CHECK(std::ranges::distance(self.skills()) == 2);
             data.log->completed.push_back(event.target);
             return {};
@@ -347,7 +357,7 @@ TEST_CASE("all damage broadcast phases resume after their effects", "[deal_damag
     CHECK(table[victim(1)].state().health == 6);
 }
 
-TEST_CASE("segment sealing clears defeated energy before game end and defers attachment cleanup", "[deal_damage][group][defeat][observation]")
+TEST_CASE("defeat clears energy before game end and attachments remove themselves on damage notification", "[deal_damage][group][defeat][observation]")
 {
     const bool observed = GENERATE(false, true);
     const bool terminal = GENERATE(false, true);
@@ -398,7 +408,7 @@ TEST_CASE("segment sealing clears defeated energy before game end and defers att
     CHECK(table[victim(0)].is_valid());
     CHECK(table[victim(0)].state().health == 0);
     CHECK(std::ranges::distance(table[victim(0)].skills()) == 2);
-    CHECK(log.attachment_responses == 0);
+    CHECK(log.attachment_responses == (terminal ? 0 : 2));
     CHECK(table[attacker].state().health == (terminal ? 9 : 10));
     if(terminal)
     {
@@ -413,7 +423,7 @@ TEST_CASE("segment sealing clears defeated energy before game end and defers att
         CHECK(table[victim(0)].state().energy == 0);
         CHECK(std::ranges::empty(table[victim(0)].attachments()));
         CHECK_FALSE(table[victim(0)].has(givm::equipment_type::artifact));
-        CHECK(log.completed.empty());
+        CHECK(log.completed == std::vector{ victim(0) });
         CHECK(table[victim(1)].state().health == 9);
     }
 }

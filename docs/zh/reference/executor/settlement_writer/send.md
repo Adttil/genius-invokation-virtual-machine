@@ -6,10 +6,10 @@
 
 ```cpp
 template<class TId, class TEvent>
-    requires std::same_as<TId, entity_id<TId::category>> /* 限该类别可订阅的普通事件，排除 this_character_defeated */
-void send(TId id, const TEvent& event);
+    requires std::same_as<TId, entity_id<TId::category>> /* 限该类别可订阅的普通事件 */
+void send(TId id, const TEvent& event, response_filter filter = response_filter::active);
 ```
 
-传入 `player_id` 和 [`this_routine_call`](../../definition/events/this_routine_call.md) 可指定一方调用例程。单播 [`after_damage`](../../definition/events/after_damage.md) 时使用本次整理中生成的事件。击倒清理由 [`clear_defeated_attachments`](clear_defeated_attachments.md) 另行安排。
+传入 `player_id` 和 [`this_routine_call`](../../definition/events/this_routine_call.md) 可指定一方调用例程。单播 [`after_damage`](../../definition/events/after_damage.md) 时使用本次整理中生成的事件。
 
-已失效的实体不会响应普通单播。若要触发刚离场实体的自身效果，请用 [`send_removed`](send_removed.md)。
+[`filter`](../response_filter.md) 决定这次单播的响应条件。默认跳过已失效实体和已被击倒角色的技能、附属。若要让支援响应自身的离场通知，可以传入 `response_filter::unconditional`，见 [`dispatch`](dispatch.md#先通知离场的支援)。

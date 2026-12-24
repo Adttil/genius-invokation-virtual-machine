@@ -51,7 +51,13 @@ namespace
     struct revival_attachment
     {
         static constexpr auto category = givm::definition_category::attachment;
-        struct definition_type { dying_log* log; givm::immediate_effect entry; givm::normal_effect on_defeat; };
+        struct definition_type
+        {
+            dying_log* log;
+            givm::immediate_effect entry;
+            givm::normal_effect on_defeat;
+            givm::normal_effect remove;
+        };
         dying_log* log;
         std::string_view name() const { return "RevivalAttachment"; }
         auto combat_status_dependencies() const { return std::array{ std::string_view{ "DefeatStatus" } }; }
@@ -62,7 +68,7 @@ namespace
                 : context.add_immediate_effect(std::tuple{ givm::heal{} });
             return { log, entry, context.add_normal_effect(
                 givm::add_combat_status{ .definition = context.resolve_id<givm::definition_category::combat_status>("DefeatStatus") },
-                givm::return_response{ 1 }) };
+                givm::return_response{ 1 }), context.add_normal_effect(givm::remove_attachment{}) };
         }
         static givm::immediate_effect handle(const definition_type& data,
             givm::character_will_be_defeated& event, givm::handle_context<givm::attachment_view, givm::event_category::immediate>& context, std::uint32_t = 0)
@@ -77,37 +83,37 @@ namespace
             return context.invoke(data.entry, givm::heal_input{ std::array{ givm::heal_input::item{ .source = self.id(), .target = event.target, .value = 2 , .kind = givm::healing_kind::prevent_defeat} } });
         }
         static givm::normal_effect handle(const definition_type& data,
-            givm::this_character_defeated& event, givm::handle_context<givm::attachment_view>& context, std::uint32_t index = 0)
+            givm::after_damage& event, givm::handle_context<givm::attachment_view>& context, std::uint32_t index = 0)
         {
-            CHECK_FALSE(context.entity().is_valid());
-            CHECK(context.entity().character().id() == event.damage.target);
-            CHECK(event.damage.defeated);
-            CHECK(event.damage.source == attacker);
-            CHECK(event.damage.reaction[givm::elemental_reaction::vaporize] == data.log->pause_defeat);
-            REQUIRE(event.damage.hits.size() == 1);
-            CHECK(event.damage.hits[0].defeated);
-            CHECK(event.damage.hits[0].target == victim);
-            CHECK(event.damage.hits[0].source == attacker);
-            CHECK(event.damage.hits[0].value == event.damage.value);
+            const auto self = context.entity();
+            CHECK(self.is_valid());
+            CHECK(self.character().id() == event.target);
+            if(not event.defeated)
+            {
+                ++data.log->attachment_completions;
+                CHECK(self.character().state().health == 2);
+                return {};
+            }
+            CHECK_FALSE(self.character().state().alive);
+            CHECK(event.source == attacker);
+            CHECK(event.reaction[givm::elemental_reaction::vaporize] == data.log->pause_defeat);
+            REQUIRE(event.hits.size() == 1);
+            CHECK(event.hits[0].defeated);
+            CHECK(event.hits[0].target == victim);
+            CHECK(event.hits[0].source == attacker);
+            CHECK(event.hits[0].value == event.value);
             data.log->cleanup.push_back(index);
             if(index == 0) return context.invoke(data.on_defeat);
-            return {};
+            return context.invoke(data.remove, givm::remove_attachment_input{ self.id() });
         }
         static givm::normal_effect handle(const definition_type& data,
-            givm::this_attachment_remove&, givm::handle_context<givm::attachment_view>&, std::uint32_t = 0)
+            givm::attachment_removed& event, givm::handle_context<givm::attachment_view>& context, std::uint32_t = 0)
         {
+            CHECK(event.attachment == context.entity().id());
+            CHECK_FALSE(context.entity().is_valid());
             data.log->cleanup.push_back(2);
             return {};
         }
-        static givm::normal_effect handle(const definition_type& data,
-            givm::after_damage&, givm::handle_context<givm::attachment_view>& context, std::uint32_t = 0)
-        {
-            const auto self = context.entity();
-            ++data.log->attachment_completions;
-            CHECK(self.character().state().health == 2);
-            return {};
-        }
-
     };
 
     struct dying_observer
@@ -189,7 +195,128 @@ namespace
 
     };
 
+    struct armed_victim
+    {
+        static constexpr auto category = givm::definition_category::character;
+        struct definition_type { dying_log* log; givm::normal_effect setup; givm::normal_effect remove; };
+        dying_log* log;
+        bool remove_first;
+        std::string_view name() const { return "ArmedVictim"; }
+        auto attachment_dependencies() const
+        {
+            return std::array<std::string_view, 2>{ "RevivalAttachment", "Persistent" };
+        }
+        definition_type compile(givm::definition_compile_context& context) const
+        {
+            return { log, context.add_normal_effect(
+                givm::add_attachment{ .definition = context.resolve_id<givm::definition_category::attachment>("RevivalAttachment") },
+                givm::add_attachment{ .definition = context.resolve_id<givm::definition_category::attachment>("Persistent") }),
+                remove_first ? context.add_normal_effect(givm::remove_attachment{}) : givm::normal_effect{} };
+        }
+        static givm::character_state query(const definition_type&, const givm::character_initial_state&)
+        {
+            return { .max_health = 10, .max_energy = 3, .health = 1, .energy = 2 };
+        }
+        static givm::normal_effect handle(const definition_type& data,
+            givm::round_started&, givm::handle_context<givm::skill_view>& context, std::uint32_t)
+        {
+            return context.invoke(data.setup);
+        }
+        static givm::normal_effect handle(const definition_type& data,
+            givm::after_damage& event, givm::handle_context<givm::skill_view>& context, std::uint32_t)
+        {
+            const auto character = context.entity().character();
+            CHECK(event.defeated);
+            CHECK(event.target == character.id());
+            CHECK_FALSE(character.state().alive);
+            data.log->cleanup.push_back(-1);
+            auto attachments = character.attachments();
+            REQUIRE(std::ranges::distance(attachments) == 2);
+            if(data.remove) return context.invoke(data.remove, givm::remove_attachment_input{ attachments.front().id() });
+            return {};
+        }
+    };
+
+    template<bool CollectFirst>
+    void notify_attachments(givm::settlement_view input, givm::settlement_writer& output)
+    {
+        for(auto record : input.records())
+        {
+            if(record.holds<givm::attachment_removed>())
+            {
+                const auto event = record.get<givm::attachment_removed>();
+                output.dispatch(event, [&](auto& pending)
+                {
+                    output.send(event.attachment, event, givm::response_filter::unconditional);
+                    pending.record_history();
+                });
+                continue;
+            }
+            if(not record.holds<givm::damage_hit>())
+            {
+                output.forward(record);
+                continue;
+            }
+            const auto damage = output.make_after_damage(record);
+            if(not damage.defeated)
+            {
+                output.broadcast(damage);
+                continue;
+            }
+            if constexpr(CollectFirst)
+            {
+                output.dispatch(damage, [&](auto& pending)
+                {
+                    for(auto attachment : input.table()[damage.target].attachments())
+                        output.send(attachment.id(), damage, givm::response_filter::valid);
+                    pending.record_history();
+                });
+            }
+            else
+            {
+                output.dispatch(damage, [](auto&) {}, [](givm::responder_collector<givm::after_damage>& collect)
+                {
+                    REQUIRE(collect.event().hits.size() == 1);
+                    CHECK(collect.event().hits.front().defeated);
+                    for(auto attachment : collect.table()[collect.event().target].attachments())
+                        collect.add(attachment, givm::response_filter::valid);
+                });
+                output.broadcast(damage);
+            }
+            output.ensure_active_characters_alive();
+        }
+    }
+
     struct zero_random { std::uint32_t operator()() const { return 0; } };
+}
+
+TEST_CASE("the defeated skill acts before attachments and may remove a pending responder", "[dying][defeat]")
+{
+    const auto settlement = GENERATE(&givm::official_settlement, &givm::unmerged_settlement, &givm::chronological_settlement);
+    const bool remove_first = GENERATE(false, true);
+    dying_log log;
+    const auto target = givm::test::with_passive_skill(armed_victim{ &log, remove_first });
+    const givm::test::initialized_character_source other{ "Other" };
+    const givm::test::named_definition_source<givm::definition_category::attachment> persistent{ "Persistent" };
+    const auto [library, ids] = givm::test::compile_definitions_with_program(
+        { .mode = givm::compile_mode::normal, .settlement = settlement }, std::tuple{
+            givm::start_round{}, givm::settle{},
+            givm::deal_damage{ .target = { givm::relative_player::opponent, 0 }, .value = 1, .type = givm::damage_type::physical },
+            givm::settle{}, givm::end_game{ givm::game_result::both_loss } }, std::tuple{},
+        target, other, revival_attachment{ &log }, defeat_status{ &log }, persistent);
+    const auto other_id = ids.get_id<givm::definition_category::character>(other.name());
+    givm::table table{ { .self_player = givm::player_id{ 0 } },
+        { .active_character = attacker }, { .active_character = victim } };
+    load_deck(table, library, { .characters = { other_id } },
+        { .characters = { ids.get_id<givm::definition_category::character>(target.name()), other_id } });
+    givm_test::executor_driver execution;
+    execution.start(library, table);
+    zero_random random;
+    REQUIRE(givm_test::advance_selecting_first_alive(execution, library, table, random) == givm::execution_state::finished);
+    CHECK(log.cleanup == (remove_first ? std::vector{ -1, 2 } : std::vector{ -1, 0, 1, 2 }));
+    auto remaining = table[victim].attachments();
+    REQUIRE(std::ranges::distance(remaining) == 1);
+    CHECK(remaining.front().definition_id() == ids.get_id<givm::definition_category::attachment>(persistent.name()));
 }
 
 TEST_CASE("dying broadcasts allow the target's attachment to revive before defeat and cleanup", "[dying]")
@@ -304,51 +431,7 @@ TEST_CASE("dying response inputs survive suspension and independent executor cop
 TEST_CASE("defeat can collect responders before or after cleanup and resume with the original hits", "[dying][defeat][copy]")
 {
     const bool observed = GENERATE(false, true);
-    constexpr givm::settlement_fn cleanup_first = [](givm::settlement_view input, givm::settlement_writer& output)
-    {
-        for(auto record : input.records())
-        {
-            if(not record.holds<givm::damage_hit>()) output.forward(record);
-            else
-            {
-                const auto damage = output.make_after_damage(record);
-                if(damage.defeated)
-                {
-                    output.clear_defeated_attachments(damage);
-                    output.check_active_characters();
-                }
-                output.broadcast(damage);
-            }
-        }
-    };
-    constexpr givm::settlement_fn collect_first = [](givm::settlement_view input, givm::settlement_writer& output)
-    {
-        for(auto record : input.records())
-        {
-            if(not record.holds<givm::damage_hit>()) output.forward(record);
-            else
-            {
-                const auto damage = output.make_after_damage(record);
-                if(!damage.defeated) output.broadcast(damage);
-                else
-                {
-                    output.dispatch(damage, [&](auto& pending)
-                    {
-                        output.clear_defeated_attachments(damage);
-                        pending.record_history();
-                    }, [](givm::responder_collector<givm::after_damage>& collect)
-                    {
-                        REQUIRE(collect.event().hits.size() == 1);
-                        CHECK(collect.event().hits.front().defeated);
-                        CHECK_FALSE(collect.table()[collect.event().target].attachments().empty());
-                        collect.add_default();
-                    });
-                    output.check_active_characters();
-                }
-            }
-        }
-    };
-    const auto settlement = GENERATE_COPY(&givm::official_settlement, cleanup_first, collect_first);
+    const auto settlement = GENERATE(&givm::official_settlement, &notify_attachments<false>, &notify_attachments<true>);
     dying_log log{ .pause_defeat = true };
     const revival_attachment attachment{ &log };
     const auto observer = givm::test::with_passive_skill(dying_observer{ &log });
@@ -404,7 +487,7 @@ TEST_CASE("defeat can collect responders before or after cleanup and resume with
         }
         REQUIRE(next == givm::execution_state::finished);
         CHECK(branch_table[victim.player_id()].state().active_character == givm::character_id{ victim.player_id(), 1 });
-        CHECK(log.status_hits == (settlement == cleanup_first ? std::vector{ victim, attacker } : std::vector{ attacker }));
+        CHECK(log.status_hits == (settlement == notify_attachments<false> ? std::vector{ victim, attacker } : std::vector{ attacker }));
         log.status_hits.clear();
     };
     resume(executor, table);

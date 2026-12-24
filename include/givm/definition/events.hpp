@@ -179,16 +179,6 @@ namespace givm
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(card_drawn);
     };
 
-    struct this_hand_card_discard
-    {
-        static constexpr event_category category = event_category::normal;
-    };
-
-    struct this_deck_card_discard
-    {
-        static constexpr event_category category = event_category::normal;
-    };
-
     struct hand_card_discarded
     {
         static constexpr event_category category = event_category::normal;
@@ -632,13 +622,6 @@ namespace givm
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(character_will_be_defeated);
     };
 
-    struct this_character_defeated
-    {
-        static constexpr event_category category = event_category::normal;
-        const after_damage damage;
-        GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(this_character_defeated);
-    };
-
     struct character_revived
     {
         static constexpr event_category category = event_category::normal;
@@ -676,11 +659,6 @@ namespace givm
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(support_state_changed);
     };
 
-    struct this_support_remove
-    {
-        static constexpr event_category category = event_category::normal;
-    };
-
     struct support_removed
     {
         static constexpr event_category category = event_category::normal;
@@ -709,11 +687,6 @@ namespace givm
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(summoned);
     };
 
-    struct this_summon_remove
-    {
-        static constexpr event_category category = event_category::normal;
-    };
-
     struct summon_removed
     {
         static constexpr event_category category = event_category::normal;
@@ -736,11 +709,6 @@ namespace givm
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(this_combat_status_state_change);
     };
 
-    struct this_combat_status_remove
-    {
-        static constexpr event_category category = event_category::normal;
-    };
-
     struct combat_status_removed
     {
         static constexpr event_category category = event_category::normal;
@@ -761,11 +729,6 @@ namespace givm
         const attachment_state previous;
         const attachment_state current;
         GIVM_CLANG22_TRIVIALLY_COPYABLE_WORKAROUND(this_attachment_state_change);
-    };
-
-    struct this_attachment_remove
-    {
-        static constexpr event_category category = event_category::normal;
     };
 
     struct attachment_added

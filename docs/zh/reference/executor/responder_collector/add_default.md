@@ -9,4 +9,4 @@ void add_default(player_id player);
 void add_default();
 ```
 
-可以按需要依次调用两次单方版本，例如[让受伤方优先响应](../collect_fn.md)。每次调用都会在已有名单后继续追加，不排除已添加的实体。
+按 [`response_filter::active`](../response_filter.md) 选择实体。可以按需要依次调用两次单方版本，例如[让受伤方优先响应](../collect_fn.md)。每次调用都会在已有名单后继续追加，不排除已添加的实体。

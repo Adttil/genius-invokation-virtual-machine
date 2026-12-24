@@ -594,7 +594,7 @@ namespace givm::detail
             .effect_cancelled = event.effect_cancelled
         });
         prepare_single_response(this_technique_use{ .technique = event.technique, .targets = event.targets },
-            event.technique, table, context, context.position(), false, not event.effect_cancelled);
+            event.technique, table, context, context.position(), response_filter::active, not event.effect_cancelled);
         return finish_technique_effect<Observed>(library, table, context, random);
     }
 

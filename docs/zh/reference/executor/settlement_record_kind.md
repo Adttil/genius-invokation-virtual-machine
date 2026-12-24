@@ -8,9 +8,8 @@
 
 | 枚举项 | 语义 |
 | --- | --- |
-| `broadcast` | 普通全场广播 |
+| `broadcast` | 普通广播，包括离场和舍弃通知 |
 | `single` | 指定实体的单播，包括通过 [`defer_routine`](../definition/commands/defer_routine.md) 登记的例程调用 |
-| `removal` | [原样转发](settlement_writer/forward.md)时先选定广播响应者，再执行自身离场或舍弃效果，最后更新历史并发送广播 |
 | `deferred_effect` | 已准备入口及输入的[延迟效果](../definition/commands/defer_effect.md) |
 | `selection` | 请求玩家[挑选](../definition/commands/select.md)，随后执行所选例程 |
 | `hand_entry` | [`hand_card_added`](../definition/events/hand_card_added.md) 或 [`card_drawn`](../definition/events/card_drawn.md) |

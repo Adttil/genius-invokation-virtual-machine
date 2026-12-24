@@ -26,7 +26,7 @@ namespace givm::detail
         const auto offset = current_settlement(context).current;
         const auto record = read_record<selection_record>(context, offset);
         const auto call = window.options(context)[window.selection];
-        return queued_single_response<this_routine_call, player_id, false>::start(library, table, context, random,
+        return queued_single_response<this_routine_call, player_id>::start(library, table, context, random,
             this_routine_call{ call, record.source, record.targets }, record.player,
             settlement_driver::continue_records, context.position() + sizeof(execute_fn));
     }

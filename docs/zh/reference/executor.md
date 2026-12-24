@@ -88,10 +88,11 @@
 
 |  |  |
 | --- | --- |
+| [`response_filter`](executor/response_filter.md) | 选择实体响应事件所需的有效性和存活条件 |
 | [`settlement_record_kind`](executor/settlement_record_kind.md) | 结算记录类别 |
 | [`reaction_ownership`](executor/reaction_ownership.md) | 确定使用哪一方的反应定义 |
 | [`dying_order`](executor/dying_order.md) | 段收尾时多名角色的濒死广播顺序 |
-| [`simultaneous_defeat_rule`](executor/simultaneous_defeat_rule.md) | 同段双方全员被击倒时的胜负规则 |
+| [`defeat_rule`](executor/defeat_rule.md) | 段末是否按击倒结果结束对局及如何判定胜负 |
 | [`compile_mode`](executor/compile_mode.md) | 编译时选择普通推进或额外观察 |
 | [`compile_stage`](executor/compile_stage.md) | 编译诊断的发生阶段 |
 | [`program_kind`](executor/program_kind.md) | 编译诊断中的程序类别 |

@@ -1,11 +1,17 @@
 #ifndef GIVM_EXECUTOR_RESPONDER_COLLECTOR_HPP
 #define GIVM_EXECUTOR_RESPONDER_COLLECTOR_HPP
 
+#include <cstdint>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
 #include "library.hpp"
+
+namespace givm
+{
+    enum class response_filter : std::uint8_t { active, valid, unconditional };
+}
 
 namespace givm::detail
 {
@@ -33,7 +39,15 @@ namespace givm::detail
     struct response_target
     {
         TId entity;
-        std::uint64_t definition_index;
+        // The entity already identifies the category, so those bits can hold the filter.
+        std::uint64_t definition_and_filter;
+
+        response_target(TId id, std::uint64_t index, response_filter filter) noexcept
+        : entity{ id }, definition_and_filter{ index | (std::uint64_t(filter) << definition_id_bit_width) }
+        {}
+
+        std::uint64_t definition_index() const noexcept { return definition_and_filter & definition_index_mask; }
+        response_filter filter() const noexcept { return static_cast<response_filter>(definition_and_filter >> definition_id_bit_width); }
     };
 
     template<class TEvent>
@@ -42,18 +56,19 @@ namespace givm::detail
 
     template<class TEvent, class TEntity>
     void append_broadcast_target(
-        const definition_library& library, TEntity entity, std::vector<broadcast_target<TEvent>>& targets
+        const definition_library& library, TEntity entity, std::vector<broadcast_target<TEvent>>& targets,
+        response_filter filter = response_filter::active
     )
     {
         if constexpr(requires { subscribed_events<TEntity::category>::template index_of<TEvent>(); })
         {
-            if(not entity) return;
+            if(filter != response_filter::unconditional && not entity) return;
             const auto definition = entity.definition_id();
             if(not library[definition].template can_handle<TEvent, TEntity::category>()) return;
             if constexpr(TEvent::category == event_category::preview)
                 targets.push_back(entity.id());
             else
-                targets.push_back({ entity.id(), definition.value() });
+                targets.emplace_back(entity.id(), definition.value(), filter);
         }
     }
 
@@ -162,18 +177,18 @@ namespace givm
 
         template<class T>
         requires requires { detail::entity_views::index_of<T>(); subscribed_events<T::category>::template index_of<TEvent>(); }
-        void add(T entity)
+        void add(T entity, response_filter filter = response_filter::active)
         {
             if constexpr(requires { entity.character(); })
-                if(not entity.character().state().alive) return;
-            detail::append_broadcast_target<TEvent>(library_, entity, targets_);
+                if(filter == response_filter::active && not entity.character().state().alive) return;
+            detail::append_broadcast_target<TEvent>(library_, entity, targets_, filter);
         }
 
         template<class TId>
         requires requires { detail::entity_ids::index_of<TId>(); subscribed_events<TId::category>::template index_of<TEvent>(); }
-        void add(TId id)
+        void add(TId id, response_filter filter = response_filter::active)
         {
-            add(table_[id]);
+            add(table_[id], filter);
         }
 
         void add_default(player_id player)

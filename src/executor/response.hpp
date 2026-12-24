@@ -53,9 +53,18 @@ namespace givm::detail
     decltype(auto) response_event(response_payload<TEvent>& value, const execution_context& context)
     {
         if constexpr(std::same_as<TEvent, after_damage>) return value.event(context.event_records());
-        else if constexpr(std::same_as<TEvent, this_character_defeated>)
-            return this_character_defeated{ value.event(context.event_records()) };
         else return (value);
+    }
+
+    template<class TEntity>
+    bool can_respond(TEntity entity, response_filter filter)
+    {
+        if(filter == response_filter::unconditional) return true;
+        if constexpr(TEntity::category != entity_category::player)
+            if(not entity) return false;
+        if constexpr(requires { entity.character(); })
+            if(filter == response_filter::active && not entity.character().state().alive) return false;
+        return true;
     }
 
     template<class TEvent, bool Queued = false>
@@ -79,13 +88,11 @@ namespace givm::detail
             const auto entry = handler.entity.visit([&](auto id) -> effect<TEvent::category>
             {
                 const auto entity = std::as_const(table)[id];
-                if(not entity) return {};
-                if constexpr(requires { entity.character(); })
-                    if(not entity.character().state().alive) return {};
+                if(not can_respond(entity, Queued ? handler.filter() : response_filter::active)) return {};
                 player = entity.player().id();
                 auto response = context.make_handle_context<TEvent::category>(library, entity, random);
                 using definition = decltype(entity.definition_id());
-                return library[definition{ handler.definition_index }].template handle<TEvent>(event, response, index);
+                return library[definition{ handler.definition_index() }].template handle<TEvent>(event, response, index);
             });
             if(entry)
             {
@@ -127,7 +134,7 @@ namespace givm::detail
         TId handler;
         definition_id<response_definition_category<TId::category>> definition;
         std::uint32_t response_index = 0;
-        bool allow_removed = false;
+        response_filter filter = response_filter::active;
         bool enabled = true;
     };
 
@@ -139,10 +146,7 @@ namespace givm::detail
         const auto progress = get<0>(frame);
         if(not progress.enabled || progress.response_index == return_response::null) return true;
         const auto entity = std::as_const(table)[progress.handler];
-        if constexpr(not std::same_as<TId, player_id>)
-            if(not progress.allow_removed && not entity) return true;
-        if constexpr(requires { entity.character(); })
-            if(not progress.allow_removed && not entity.character().state().alive) return true;
+        if(not can_respond(entity, progress.filter)) return true;
         const auto definition = library[progress.definition];
         if(not definition.template can_handle<TEvent, std::remove_cvref_t<decltype(entity)>::category>()) return true;
         const auto previous_player = get<2>(frame).previous_player;
@@ -181,20 +185,20 @@ namespace givm::detail
     template<class TEvent, class TId>
     void prepare_single_response(const TEvent& event, TId handler,
         definition_id<response_definition_category<TId::category>> definition, const unrestricted_table& table,
-        execution_context& context, execution_position resume, bool allow_removed, bool enabled)
+        execution_context& context, execution_position resume, response_filter filter, bool enabled)
     {
         const auto saved_event = event;
-        context.stack().push(single_response_progress<TId>{ handler, definition, 0, allow_removed, enabled }, saved_event,
+        context.stack().push(single_response_progress<TId>{ handler, definition, 0, filter, enabled }, saved_event,
             response_return{ table.state().self_player, resume });
     }
 
     template<class TEvent, class TId>
     void prepare_single_response(const TEvent& event, TId handler, const unrestricted_table& table,
-        execution_context& context, execution_position resume, bool allow_removed = false, bool enabled = true)
+        execution_context& context, execution_position resume, response_filter filter = response_filter::active, bool enabled = true)
     {
         if constexpr(std::same_as<TEvent, this_routine_call>)
-            prepare_single_response(event, handler, event.call.routine, table, context, resume, allow_removed, enabled);
-        else prepare_single_response(event, handler, table[handler].definition_id(), table, context, resume, allow_removed, enabled);
+            prepare_single_response(event, handler, event.call.routine, table, context, resume, filter, enabled);
+        else prepare_single_response(event, handler, table[handler].definition_id(), table, context, resume, filter, enabled);
     }
 
     template<class TEvent, class TId>

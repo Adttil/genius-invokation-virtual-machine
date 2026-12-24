@@ -21,6 +21,6 @@ struct discard_hand_card_input
 
 ## 注意
 
-`cards` 按结算顺序指定有效手牌，允许为空，目标不得重复。先将全部目标及其附属状态标记离场，再按输入顺序逐张结算自身舍弃效果和全场舍弃通知。
+`cards` 按结算顺序指定有效手牌，允许为空，目标不得重复。先将全部目标及其附属状态标记离场，再按输入顺序逐张登记 [`hand_card_discarded`](../events/hand_card_discarded.md)。
 
 [`invoke`](../../executor/handle_context/invoke.md) 复制数组内容，返回后不再借用原数组。数组须在复制期间保持有效。目标须在命令开始执行时有效。

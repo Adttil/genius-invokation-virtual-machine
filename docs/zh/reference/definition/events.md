@@ -21,11 +21,11 @@
 
 每名角色先处理技能，再按加入顺序处理所有附属实体，包括装备。角色不订阅事件；被动能力通过角色持有的技能参与。没有出战角色时，先处理出战状态，再按角色位置处理各角色的技能与附属实体。召唤物、支援与出战状态按加入顺序处理；手牌和牌堆使用各自公开遍历顺序，每张牌后紧接其附着状态。
 
-普通和立即事件在准备广播时确定候选响应者、各自的定义及响应顺序。仅将事件加入队列时，尚未确定这些信息。广播过程中换位不会改变本次顺序，新建的实体不会加入，已失效的候选在轮到时跳过。
+普通和立即事件在准备广播时确定候选响应者、各自的定义及响应顺序。仅将事件加入队列时，尚未确定这些信息。广播过程中换位不会改变本次顺序，新建的实体不会加入。默认跳过已失效的实体和被击倒角色的技能、附属。自定义收集函数可为各候选者指定[响应条件](../executor/response_filter.md)。
 
 例如，某张手牌在准备广播时使用定义 A，轮到它之前已[换成定义 B](commands/set_card_definition.md)。本次广播仍调用 A 的响应函数，包括按返回编号继续响应的各次调用。响应函数读取的是当前事件和牌桌，因此 `context.entity().definition_id()` 返回 B。此时发起的另一场广播也按 B 判断该牌能否响应。
 
-内置整理函数安排广播时，先更新订阅本通知的[历史摘要](history_summary.md)，再调用普通响应。普通响应读取的摘要已包含当前通知的更新。自定义规则可通过 [`dispatch`](../executor/settlement_writer/dispatch.md) 选择响应者、调整摘要更新时间并在选定响应者后插入其他工作。
+内置整理函数安排广播时，先更新订阅本通知的[历史摘要](history_summary.md)，再调用普通响应。离场和舍弃时，已离场的实体自身优先响应，接着才轮到场上的其他实体。通知[伤害后](events/after_damage.md)时，若本次伤害造成击倒且目标仍未复苏，目标的技能和附属优先响应。自定义规则可通过 [`dispatch`](../executor/settlement_writer/dispatch.md) 选择响应者、调整摘要更新时间并在选定响应者后插入其他工作。
 
 具体命令也可以只通知单个实体，或采用其他范围。单实体响应通常在调用开始时确定定义，按返回编号继续响应时沿用该定义。[`this_skill_use`](events/this_skill_use.md) 沿用本次使用技能时确定的定义。订阅能力见 [`subscribed_events`](subscribed_events.md)；具有响应能力不表示一定会参与每次广播。
 
@@ -77,10 +77,8 @@
 | [`hand_card_added`](events/hand_card_added.md) | 非抽牌方式加入手牌后的通知 |
 | [`card_status_added`](events/card_status_added.md) | 给手牌或牌堆中的牌附加状态后的通知 |
 | [`card_drawn`](events/card_drawn.md) | 一张牌抽取完成后的通知 |
-| [`this_hand_card_discard`](events/this_hand_card_discard.md) | 仅向手牌自身发送的舍弃效果事件 |
-| [`this_deck_card_discard`](events/this_deck_card_discard.md) | 仅向牌堆牌自身发送的舍弃效果事件 |
-| [`hand_card_discarded`](events/hand_card_discarded.md) | 手牌自身舍弃效果完成后的全场通知 |
-| [`deck_card_discarded`](events/deck_card_discarded.md) | 牌堆牌自身舍弃效果完成后的全场通知 |
+| [`hand_card_discarded`](events/hand_card_discarded.md) | 手牌被舍弃时自身和其他实体收到的通知 |
+| [`deck_card_discarded`](events/deck_card_discarded.md) | 牌堆牌被舍弃时自身和其他实体收到的通知 |
 | [`elemental_tuning_modification`](events/elemental_tuning_modification.md) | 修饰元素调和的转换结果 |
 | [`elemental_tuning_completed`](events/elemental_tuning_completed.md) | 元素调和完成后的通知 |
 | [`card_will_be_played`](events/card_will_be_played.md) | 手牌效果生效前的事件 |
@@ -112,20 +110,19 @@
 | --- | --- |
 | [`active_character_changed`](events/active_character_changed.md) | 出战角色设置完成后的通知 |
 | [`character_will_be_defeated`](events/character_will_be_defeated.md) | 段收尾时确认击倒前的濒死事件 |
-| [`this_character_defeated`](events/this_character_defeated.md) | 击倒清理时逐个通知被移除的附属 |
 | [`character_revived`](events/character_revived.md) | 已击倒角色复苏后的通知 |
 | [`this_support_enter`](events/this_support_enter.md) | 新支援立即响应的自身入场事件 |
 | [`support_added`](events/support_added.md) | 支援加入场上后的全场通知 |
 | [`this_support_state_change`](events/this_support_state_change.md) | 支援状态修改后的自身通知 |
 | [`support_state_changed`](events/support_state_changed.md) | 支援状态写入后的全场通知 |
-| [`support_removed`](events/support_removed.md) | 支援移除后向其他有效实体广播的通知 |
+| [`support_removed`](events/support_removed.md) | 支援离场时自身和其他实体收到的通知 |
 | [`this_summon_enter`](events/this_summon_enter.md) | 新召唤物在结算时响应的自身入场事件 |
 | [`this_summon_resummon`](events/this_summon_resummon.md) | 仅向已有召唤物发送的重复请求 |
 | [`summoned`](events/summoned.md) | 召唤物创建或刷新后的全场通知 |
-| [`summon_removed`](events/summon_removed.md) | 召唤物移除后向其他有效实体广播的通知 |
-| [`combat_status_removed`](events/combat_status_removed.md) | 出战状态移除后向其他有效实体广播的通知 |
+| [`summon_removed`](events/summon_removed.md) | 召唤物离场时自身和其他实体收到的通知 |
+| [`combat_status_removed`](events/combat_status_removed.md) | 出战状态离场时自身和其他实体收到的通知 |
 | [`attachment_added`](events/attachment_added.md) | 新建角色附属实体或装备时登记的通知 |
-| [`attachment_removed`](events/attachment_removed.md) | 角色附属实体或装备移除后向其他有效实体广播的通知 |
+| [`attachment_removed`](events/attachment_removed.md) | 角色附属实体或装备离场时自身和其他实体收到的通知 |
 | [`this_combat_status_regenerate`](events/this_combat_status_regenerate.md) | 仅向已有出战状态发送的重复请求 |
 | [`this_combat_status_state_change`](events/this_combat_status_state_change.md) | 状态修改后的自身通知 |
 | [`this_attachment_reapply`](events/this_attachment_reapply.md) | 仅向已有角色附属实体发送的重复请求 |

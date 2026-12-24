@@ -31,7 +31,7 @@
 | 激化领域 3.3 | 己方来源对对方出战角色造成雷或草伤害时，伤害增加 1，并消耗一层 | `count = 3`；重复生成按本次请求刷新状态 |
 | 激化领域 3.4 | 增伤条件与 3.3 相同 | `count = 2`；重复生成按本次请求刷新状态 |
 | 燃烧烈焰 3.3 | 回合结束时，对对方出战角色造成 `value` 点火伤害，随后消耗一次可用次数 | `value = 1`、`usages = 2`；重复召唤累加本次请求的可用次数，最多两次 |
-| 冻结 3.3 | 角色受控；该角色受到物理或火伤害时加伤 2 并解除冻结；回合开始通知时解除 | `count = 1`、`round_usages = 0`；同定义重复施加保留已有实体 |
+| 冻结 3.3 | 角色受控。受到物理或火伤害时加伤 2 并解除冻结。角色被击倒或回合开始时也解除 | `count = 1`、`round_usages = 0`；同定义重复施加保留已有实体 |
 | 护盾 3.3 | 抵消己方出战角色受到的非穿透伤害，按抵消量消耗层数 | `count = 2`、`round_usages = 0`；重复生成累加本次请求的层数，最多两层；已经超出上限的层数不会因此降低 |
 
 三类效果的伤害元素、增幅和使用次数见[游戏文本资料](https://gensh.honeyhunterworld.com/i_n333013/?lang=EN)。草原核和激化领域只增强对方出战角色受到的伤害，不增强对后台角色或己方角色的伤害；来源可以是己方角色、技能、召唤物等。
@@ -56,7 +56,7 @@
 
 冻结在 [`damage_calculation`](definition/events/damage_calculation.md) 中检查最终伤害类型：自己的角色受到物理或火伤害时，伤害饱和增加 2，并立即通过 [`remove_attachment`](definition/commands/remove_attachment.md) 移除自身，再继续本次数值广播和后续倍率、护盾处理。因此即使最终被护盾抵挡，也已解除冻结。其他类型不触发这一效果；移除冻结不移除角色身上的其他控制附属。
 
-未被上述伤害解除的冻结响应 [`round_started`](definition/events/round_started.md) 离场，因此结束阶段仍保留冻结，期间新产生的冻结也持续到后续回合完成投骰与全部重投后的回合开始通知。冻结移除同样发送 [`attachment_removed`](definition/events/attachment_removed.md)。
+若伤害击倒角色，冻结在收到这次 [`after_damage`](definition/events/after_damage.md) 时移除自身。仍留在角色身上的冻结响应 [`round_started`](definition/events/round_started.md) 离场，因此结束阶段仍保留冻结，期间新产生的冻结也持续到后续回合完成投骰与全部重投后的回合开始通知。冻结移除同样发送 [`attachment_removed`](definition/events/attachment_removed.md)。
 
 
 ## 示例

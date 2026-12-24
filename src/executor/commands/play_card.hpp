@@ -39,7 +39,7 @@ namespace givm::detail
         context.stack().push(event.speed);
         // The played card is already out of hand, but retains its definition and state.
         prepare_single_response(this_card_play{ .card = event.card, .targets = event.targets },
-            event.card, event.definition_id, table, context, context.position(), true, not event.effect_cancelled);
+            event.card, event.definition_id, table, context, context.position(), response_filter::unconditional, not event.effect_cancelled);
         return finish_card_effect<ActionSelection>(library, table, context, random);
     }
 

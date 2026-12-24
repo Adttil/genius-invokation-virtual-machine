@@ -9,6 +9,7 @@
 #include <stdexcept>
 
 #include "../definition_common.hpp"
+#include "../enums/game_result.hpp"
 #include "../utils/stack.hpp"
 #include "compile_options.hpp"
 #include "execution_state.hpp"
@@ -18,7 +19,7 @@ namespace givm
 {
     enum class settlement_record_kind : std::uint8_t
     {
-        broadcast, single, removal, deferred_effect, selection, hand_entry, damage, finish_skill, finish_round
+        broadcast, single, deferred_effect, selection, hand_entry, damage, finish_skill, finish_round
     };
 }
 
@@ -29,7 +30,8 @@ namespace givm::detail
     using record_execute_fn = std::optional<execution_state> (*)(
         const definition_library&, unrestricted_table&, execution_context&, random_fn&);
 
-    extern const record_execute_fn cleanup_defeated;
+    extern const record_execute_fn ensure_active_work;
+    extern const record_execute_fn end_game_work;
 
     struct alignas(max_alignment) queued_work
     {
@@ -87,6 +89,7 @@ namespace givm::detail
     {
         TEvent event;
         TId entity;
+        response_filter filter = response_filter::active;
     };
 
     // Generated from the event subscriptions in the executor translation unit.
@@ -98,7 +101,6 @@ namespace givm::detail
         record_execute_fn custom_collect;
         record_execute_fn dispatch;
         record_execute_fn history;
-        record_execute_fn removed;
         std::array<record_execute_fn, static_cast<std::size_t>(entity_category::null)> single;
     };
 
@@ -108,7 +110,6 @@ namespace givm::detail
     {
         template<class E>
         using with = std::conditional_t<E::category == event_category::normal
-            && !std::same_as<E, this_character_defeated>
             && !(std::same_as<E, T> || ...), event_set<T..., E>, event_set>;
     };
 
@@ -138,11 +139,6 @@ namespace givm::detail
     template<class TEvent>
     concept broadcast_event = queued_event<TEvent> && !std::same_as<TEvent, this_routine_call>;
 
-    template<class TEvent>
-    concept removal_event = std::same_as<TEvent, this_attachment_remove> || std::same_as<TEvent, this_combat_status_remove>
-        || std::same_as<TEvent, this_summon_remove> || std::same_as<TEvent, this_support_remove>
-        || std::same_as<TEvent, this_hand_card_discard> || std::same_as<TEvent, this_deck_card_discard>;
-
     template<class TId, class TEvent>
     concept recipient_for = std::same_as<TId, entity_id<TId::category>>
         && requires { subscribed_events<TId::category>::template index_of<TEvent>(); };
@@ -163,8 +159,7 @@ namespace givm::detail
     };
 
     template<class TEvent>
-    using response_payload = std::conditional_t<std::same_as<TEvent, after_damage>
-        || std::same_as<TEvent, this_character_defeated>, damage_notice, TEvent>;
+    using response_payload = std::conditional_t<std::same_as<TEvent, after_damage>, damage_notice, TEvent>;
 
     template<class TEvent>
     struct custom_notification
@@ -291,7 +286,6 @@ namespace givm
         frame_stack& records_;
         frame_stack& queue_;
         frame_stack& scratch_;
-        bool check_active_ = false;
 
         settlement_writer(frame_stack& records, frame_stack& queue, frame_stack& scratch) noexcept
         : records_{ records }, queue_{ queue }, scratch_{ scratch }
@@ -409,19 +403,12 @@ namespace givm
         }
 
         template<class TId, detail::queued_event TEvent> requires detail::recipient_for<TId, TEvent>
-        void send(TId id, const TEvent& event)
+        void send(TId id, const TEvent& event, response_filter filter = response_filter::active)
         {
             const auto& routes = detail::event_routes[detail::queued_events::index_of<TEvent>()];
             using record = detail::directed_event<detail::response_payload<TEvent>, TId>;
             detail::schedule(queue_, routes.single[static_cast<std::size_t>(TId::category)],
-                detail::store_record(records_, record{ payload(event), id }));
-        }
-
-        template<class TId, detail::removal_event TEvent> requires detail::recipient_for<TId, TEvent>
-        void send_removed(TId id, const TEvent& event)
-        {
-            const auto& routes = detail::event_routes[detail::queued_events::index_of<TEvent>()];
-            detail::schedule(queue_, routes.removed, detail::store_record(records_, detail::directed_event<TEvent, TId>{ event, id }));
+                detail::store_record(records_, record{ payload(event), id, filter }));
         }
 
         after_damage make_after_damage(settlement_record hit) { return merge_damage<true>(hit); }
@@ -435,12 +422,19 @@ namespace givm
         requires std::same_as<std::ranges::range_value_t<Range>, settlement_record>
         after_damage make_after_damage_without_defeat(Range&& hits) { return merge_damage<false>(hits); }
 
-        void clear_defeated_attachments(const after_damage& event)
+        void ensure_active_characters_alive()
         {
-            detail::schedule(queue_, detail::cleanup_defeated, payload(event).total);
+            detail::schedule(queue_, detail::ensure_active_work, 0);
         }
 
-        void check_active_characters() noexcept { check_active_ = true; }
+        void end_game(game_result result)
+        {
+#ifndef NDEBUG
+            if(result == game_result::no_result || result > game_result::both_loss)
+                throw std::invalid_argument{ "end_game requires a final game result" };
+#endif
+            detail::schedule(queue_, detail::end_game_work, detail::store_record(records_, result));
+        }
     };
 }
 

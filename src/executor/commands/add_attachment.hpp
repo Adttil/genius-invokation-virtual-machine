@@ -39,7 +39,7 @@ namespace givm::detail
         {
             const auto old = character.get(type).id();
             table[old].erase();
-            append_removal_record<this_attachment_remove>(context, old, attachment_removed{ old });
+            append_event_record(context, attachment_removed{ old });
         }
         const auto added = type == equipment_type::none
             ? character.add(input.definition, input.state)

@@ -64,10 +64,15 @@ namespace
             data.log->cost_responders.emplace_back(data.name);
             return {};
         }
-        static givm::normal_effect handle(const definition_type&, givm::this_attachment_remove& event, givm::handle_context<givm::attachment_view>& context, std::uint32_t = 0)
+        static givm::normal_effect handle(const definition_type& data, givm::attachment_removed& event, givm::handle_context<givm::attachment_view>& context, std::uint32_t = 0)
         {
             const auto self = context.entity();
-            CHECK_FALSE(self.is_valid());
+            if(self.id() == event.attachment)
+            {
+                CHECK_FALSE(self.is_valid());
+                data.log->events.push_back("self:" + std::to_string(self.state().count));
+            }
+            else CHECK(self.is_valid());
             return {};
         }
     };
@@ -386,7 +391,7 @@ TEST_CASE("equipment cards validate targets and resume replacement after the rem
     log.pause_after_removal = true;
     execution.submitted(action.play_card_with_cached_cost(library, table, zero_random, quote_1, {}));
     REQUIRE(givm_test::is_card_selection(advance(execution, library, table)));
-    CHECK(log.events == std::vector<std::string>{ "left:7" });
+    CHECK(log.events == std::vector<std::string>{ "self:7", "left:7" });
     CHECK_FALSE(table[old_weapon].is_valid());
     CHECK(table[equipped_character].has(givm::equipment_type::weapon));
     CHECK(table[old_weapon].state().count == 7);
@@ -398,7 +403,7 @@ TEST_CASE("equipment cards validate targets and resume replacement after the rem
         log = paused_log;
         branch.submitted(branch.with_view<givm::execution_state::card_selection0, givm::execution_state::card_selection1>([&](auto view) -> decltype(auto) { return view.select(library, branch_table, zero_random, {}); }));
         REQUIRE(givm_test::is_action_selection(advance(branch, library, branch_table)));
-        CHECK(log.events == std::vector<std::string>{ "left:7" });
+        CHECK(log.events == std::vector<std::string>{ "self:7", "left:7" });
         CHECK(log.responders == std::vector<std::string>{ "OrdinaryA", "Technique", "Talent", "OrdinaryB", "Artifact", "NewWeapon" });
         CHECK_FALSE(branch_table[old_weapon].is_valid());
         CHECK(branch_table[old_weapon].definition_id() == ids.get_id<givm::definition_category::attachment>("Weapon"));
@@ -412,7 +417,7 @@ TEST_CASE("equipment cards validate targets and resume replacement after the rem
         log.events.clear();
         branch.submitted(next_action.play_card(library, branch_table, zero_random, removal_index, {}, targets));
         REQUIRE(givm_test::is_action_selection(advance(branch, library, branch_table)));
-        CHECK(log.events == std::vector<std::string>{ "left:9" });
+        CHECK(log.events == std::vector<std::string>{ "self:9", "left:9" });
         CHECK_FALSE(branch_table[equipped_character].has(givm::equipment_type::weapon));
         CHECK_FALSE(branch_table[new_weapon].is_valid());
         CHECK(branch_table[new_weapon].state().count == 9);
@@ -453,7 +458,7 @@ TEST_CASE("equipment replacement handles a nested replacement in the removal bro
     const std::array<givm::action_target_id, 1> targets{ equipped_character };
     execution.submitted(action.play_card(library, table, zero_random, index, {}, targets));
     REQUIRE(givm_test::is_action_selection(advance(execution, library, table)));
-    CHECK(log.events == std::vector<std::string>{ "left:7", "left:9" });
+    CHECK(log.events == std::vector<std::string>{ "self:7", "left:7", "self:9", "left:9" });
     REQUIRE(log.removed.size() == 2);
     CHECK_FALSE(table[log.removed[0]].is_valid());
     CHECK_FALSE(table[log.removed[1]].is_valid());

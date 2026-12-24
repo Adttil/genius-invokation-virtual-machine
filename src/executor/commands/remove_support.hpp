@@ -65,7 +65,7 @@ namespace givm::detail
     {
         const auto support = read_support_target<remove_support, Fixed>(library, table, context, "remove_support");
         table[support].erase();
-        append_removal_record<this_support_remove>(context, support, support_removed{ support });
+        append_event_record(context, support_removed{ support });
         return continue_execution;
     }
 

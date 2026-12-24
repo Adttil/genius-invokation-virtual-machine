@@ -44,8 +44,8 @@
 | [`remove_card_status`](commands/remove_card_status.md) | 移除指定的卡牌附属状态 |
 | [`set_card_count`](commands/set_card_count.md) | 设置一张牌自身的计数 |
 | [`set_card_definition`](commands/set_card_definition.md) | 原位更换手牌或牌堆中一张牌的定义 |
-| [`discard_hand_card`](commands/discard_hand_card.md) | 整批舍弃手牌，再逐张处理自身效果和全场通知 |
-| [`discard_deck_cards`](commands/discard_deck_cards.md) | 整批舍弃牌堆顶的牌，再逐张处理自身效果和全场通知 |
+| [`discard_hand_card`](commands/discard_hand_card.md) | 整批舍弃手牌，逐张登记舍弃通知 |
+| [`discard_deck_cards`](commands/discard_deck_cards.md) | 整批舍弃牌堆顶的牌，逐张登记舍弃通知 |
 | [`replace_cards`](commands/replace_cards.md) | 单方换牌命令 |
 | [`replace_cards_both`](commands/replace_cards_both.md) | 双方开局换牌命令 |
 

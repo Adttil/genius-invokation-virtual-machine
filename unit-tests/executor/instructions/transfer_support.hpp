@@ -49,12 +49,6 @@ namespace
             if(data.dynamic) return context.invoke(data.move, transfer_support_input{ self });
             return context.invoke(data.move);
         }
-        static normal_effect handle(const definition_type&, this_support_remove&,
-            handle_context<support_view>&, std::uint32_t = 0)
-        {
-            FAIL("transferring a support must not run its removal effect");
-            return {};
-        }
         static normal_effect handle(const definition_type&, support_removed&,
             handle_context<support_view>&, std::uint32_t = 0)
         {

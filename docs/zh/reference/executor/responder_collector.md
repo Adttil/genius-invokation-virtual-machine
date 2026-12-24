@@ -21,4 +21,4 @@ class responder_collector;
 | [`add`](responder_collector/add.md) | 追加指定实体 |
 | [`add_default`](responder_collector/add_default.md) | 以默认顺序追加一方或双方的响应者 |
 
-候选名单保留收集时的定义和顺序。收集后即使发生换位或定义变更，也按原顺序调用原定义。轮到时已经失效的候选会被跳过。
+候选名单保留收集时的定义和顺序。收集后即使发生换位或定义变更，也按原顺序调用原定义。轮到每个候选者时，按添加它时指定的[条件](response_filter.md)判断能否响应。

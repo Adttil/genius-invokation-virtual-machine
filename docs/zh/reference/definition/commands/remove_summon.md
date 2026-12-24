@@ -4,7 +4,7 @@
 
 定义于头文件 `<givm/definition.hpp>`
 
-使一个或多个召唤物依次离场，并通知其他实体处理相应效果。
+使一个或多个召唤物依次离场，并登记离场通知。
 
 ```cpp
 struct remove_summon_error;
@@ -36,11 +36,11 @@ struct remove_summon
 
 ## 结算
 
-按目标顺序，先移除一个召唤物，再广播 [summon_removed](../events/summon_removed.md)，完整结算所有响应后继续下一目标。与批量舍弃手牌不同，本命令不会预先将全部目标标记离场。
+按目标顺序逐个移除召唤物并登记 [summon_removed](../events/summon_removed.md)。到结算点处理第一条离场通知时，整批目标都已离场。
 
-命令不清空可用次数，也不改变效果量，不检查 `remove_at_zero_usages` 标签。目标的离场状态就是移除时的当前状态；需要统一归零等处理时，应在本命令之前显式安排 [set_summon_state](set_summon_state.md)。
+命令不清空可用次数，也不改变效果量，不检查 `remove_at_zero_usages` 标签。目标的离场状态就是移除时的当前状态。需要统一归零等处理时，应在本命令之前显式安排 [set_summon_state](set_summon_state.md)。
 
-前面响应已移除的后续目标跳过；新产生的召唤物不加入本批。离场后不再参与通常遍历和广播，但在 cleanup 前，其定义和状态仍可由旧 ID 读取。空目标列表无效果。
+新产生的召唤物不加入本批。安全清理前仍可按旧 ID 读取离场召唤物的定义和状态。空目标列表无效果。
 
 ## 编译检查
 

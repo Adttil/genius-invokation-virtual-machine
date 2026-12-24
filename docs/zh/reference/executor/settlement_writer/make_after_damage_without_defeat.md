@@ -16,7 +16,7 @@ after_damage make_after_damage_without_defeat(Range&& hits);
 
 ## 示例
 
-对方有一名 5 点生命的后台角色。先打 2 点，再在下一段打 3 点。下面的整理函数只适用于这个单一伤害目标的例子。它把其他记录原样转发，再将两次命中一起汇总。两段通知的总伤害相同，只有后一段触发击倒处理。
+对方有一名 5 点生命的后台角色。先打 2 点，再在下一段打 3 点。下面的整理函数只适用于这个单一伤害目标的例子。它把其他记录原样转发，再将两次命中一起汇总。两段通知的总伤害相同，只有后一段报告击倒。示例使用默认广播范围，未额外加入被击倒角色的技能和附属。需要通知它们时，见[自定义整理示例](../settlement_fn.md#示例)。
 
 ```cpp
 #include <algorithm>
@@ -58,12 +58,9 @@ void resolve(givm::settlement_view input, givm::settlement_writer& output)
         });
         auto event = total.with_defeated(defeated);
         std::println("合计 {} 点，击倒 {}", event.value, event.defeated);
-        if (event.defeated)
-        {
-            output.clear_defeated_attachments(event);
-            output.check_active_characters();
-        }
         output.broadcast(event);
+        if (event.defeated)
+            output.ensure_active_characters_alive();
     }
 }
 

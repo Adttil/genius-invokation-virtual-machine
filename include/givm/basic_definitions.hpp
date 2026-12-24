@@ -123,6 +123,15 @@ namespace givm::genshin_impact
 
         static normal_effect handle(
             const definition_type& definition,
+            after_damage& event, handle_context<attachment_view>& context, std::uint32_t = 0)
+        {
+            const auto attachment = context.entity();
+            if(not event.defeated || event.target != attachment.character().id()) return {};
+            return context.invoke(definition.expire, remove_attachment_input{ attachment.id() });
+        }
+
+        static normal_effect handle(
+            const definition_type& definition,
             round_started&, handle_context<attachment_view>& context, std::uint32_t = 0)
         {
             const auto attachment = context.entity();

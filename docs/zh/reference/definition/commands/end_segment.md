@@ -12,7 +12,7 @@ struct end_segment {};
 
 ## 注意
 
-段收尾时，按[濒死广播顺序](../../executor/dying_order.md)处理待救角色，确认每次击倒并[判断终局](../../executor/simultaneous_defeat_rule.md)。若对局继续，记录每次入手的牌[是否仍在手中](../../executor/settlement_record/in_hand_at_segment_end.md)。逐击、入手和其他记录都留到 [`settle`](settle.md) 时交给整理函数。
+段收尾时，按[濒死广播顺序](../../executor/dying_order.md)处理待救角色，确认每次击倒，并按 [`defeat_rule`](../../executor/defeat_rule.md) 决定是否结束对局。若对局继续，记录每次入手的牌[是否仍在手中](../../executor/settlement_record/in_hand_at_segment_end.md)。逐击、入手和其他记录都留到 [`settle`](settle.md) 时交给整理函数。
 
 没有记录的空段不产生额外效果。普通效果（含延迟执行）和实际执行的预览效果在返回前自动完成末段及结算。初始化和回合根程序须使用 `settle` 明确完成其登记的后续工作。
 

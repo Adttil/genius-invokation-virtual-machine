@@ -236,6 +236,21 @@ namespace
         std::vector<char> order;
     };
 
+    struct discard_history_source
+    {
+        static constexpr auto category = givm::definition_category::history_summary;
+        struct definition_type { hand_log* log; };
+        hand_log* log;
+        std::string_view name() const { return "DiscardHistory"; }
+        history_summary_layout layout(const definition_compile_context&) const { return {}; }
+        definition_type compile(definition_compile_context&) const { return { log }; }
+        static void handle(const definition_type& data, history_summary_state,
+            const hand_card_discarded&, const givm::table&, const definition_library&)
+        {
+            data.log->order.push_back('R');
+        }
+    };
+
     template<bool Gate>
     struct card_source
     {
@@ -256,9 +271,10 @@ namespace
                     .definition = context.resolve_id<givm::definition_category::card>("Retained") }) };
             else return { log, {} };
         }
-        static normal_effect handle(const definition_type& data, this_hand_card_discard&,
+        static normal_effect handle(const definition_type& data, hand_card_discarded& event,
             handle_context<hand_card_view>& context, std::uint32_t = 0)
         {
+            if(event.card != context.entity().id()) return {};
             if constexpr(Gate)
             {
                 CHECK_FALSE(context.entity().is_valid());
@@ -536,9 +552,8 @@ TEST_CASE("damage summaries retain the first recorded source for each target unt
             const auto lethal = shared.with_defeated(true);
             CHECK_FALSE(shared.defeated);
             output.send(skill_id{ source, 0 }, shared);
-            output.clear_defeated_attachments(lethal);
             output.broadcast(lethal);
-            output.check_active_characters();
+            output.ensure_active_characters_alive();
         });
         for(const auto& hits : log.hits)
         {
@@ -837,10 +852,14 @@ TEST_CASE("hand entry notifications can include removed cards or filter by segme
             if(record.holds<damage_hit>()) output.broadcast(output.make_after_damage(record));
             else if(record.holds<hand_card_discarded>())
             {
+                CHECK(record.kind() == settlement_record_kind::broadcast);
                 const auto event = record.get<hand_card_discarded>();
                 output.dispatch(event, [&](auto& pending)
                 {
-                    output.send_removed(event.card, this_hand_card_discard{});
+                    // Only unconditional delivery reaches a card that already left the hand.
+                    output.send(event.card, event);
+                    output.send(event.card, event, response_filter::valid);
+                    output.send(event.card, event, response_filter::unconditional);
                     pending.record_history();
                 });
             }
@@ -852,7 +871,7 @@ TEST_CASE("hand entry notifications can include removed cards or filter by segme
     const auto observer = givm::test::with_passive_skill(hand_observer_source{ &log });
     const auto [library, ids] = givm::test::compile_definitions_with_program({ .mode = compile_mode::normal, .settlement = settlement },
         std::tuple{ start_round{}, settle{}, end_game{ game_result::both_loss } }, std::tuple{},
-        observer, card_source<true>{ "Gate", &log }, card_source<false>{ "Retained", &log },
+        observer, discard_history_source{ &log }, card_source<true>{ "Gate", &log }, card_source<false>{ "Retained", &log },
         card_source<false>{ "Overflow", &log });
     givm::table table{ { .self_player = player_id{ 0 } }, { .active_character = source, .hand_limit = 1 }, {} };
     load_deck(table, library, { .characters = { ids.get_id<givm::definition_category::character>(observer.name()) } }, {});
@@ -866,19 +885,19 @@ TEST_CASE("hand entry notifications can include removed cards or filter by segme
     {
         CHECK(log.definitions == std::vector{ gate, retained, overflow });
         CHECK(log.overflow == std::vector<bool>{ false, false, true });
-        CHECK(log.order == std::vector<char>{ 'A', 'G', 'D', 'D', 'X', 'A', 'O', 'H' });
+        CHECK(log.order == std::vector<char>{ 'A', 'R', 'G', 'R', 'D', 'D', 'X', 'A', 'O', 'H' });
     }
     else if(settlement == present_only)
     {
         CHECK(log.definitions == std::vector{ retained });
         CHECK(log.overflow == std::vector<bool>{ false });
-        CHECK(log.order == std::vector<char>{ 'G', 'D', 'D', 'X', 'A', 'H' });
+        CHECK(log.order == std::vector<char>{ 'G', 'R', 'D', 'R', 'D', 'X', 'A', 'H' });
     }
     else
     {
         CHECK(log.definitions == std::vector{ retained, overflow });
         CHECK(log.overflow == std::vector<bool>{ false, true });
-        CHECK(log.order == std::vector<char>{ 'G', 'D', 'D', 'H', 'A', 'O', 'X' });
+        CHECK(log.order == std::vector<char>{ 'R', 'G', 'R', 'D', 'D', 'H', 'A', 'O', 'X' });
     }
     CHECK(log.valid == std::vector<bool>(log.definitions.size(), false));
     CHECK(table[player_id{ 0 }].hand_card_count() == 0);
